@@ -3877,8 +3877,19 @@ function tydenText(nedele) {
   if (t.tcDnu) dalsi.push(`TČ ${kwh(t.tcTopeni + t.tcVoda)} (topení ${kwh(t.tcTopeni)}, voda ${kwh(t.tcVoda)})`);
   if (t.sauna >= 1) dalsi.push(`sauna ${kwh(t.sauna)}`);
   if (dalsi.length) casti.push(dalsi.join(', '));
-  return { titul: `📊 Týden ${datum(dny[0])} – ${datum(dny[6])}`, text: casti.join(' · ') + '.' };
+  return { titul: `📊 Týden ${datum(dny[0])} – ${datum(dny[6])}`, text: casti.join(' · ') + '.', casti };
 }
+
+// Pro appku: poslední hotový týden (od neděle 20:00) a ten před ním. Počítá se znovu
+// z denních řad, takže se nic navíc neukládá; starší týdny řady nedrží.
+function tydenPrehled(now = Date.now()) {
+  const dnes = pragueDateString(now);
+  const den = new Date(dnes + 'T12:00:00Z').getUTCDay();
+  const zpet = (den - TYDEN_REPORT_DEN + 7) % 7 || (pragueTime(now).hour < TYDEN_REPORT_HODINA ? 7 : 0);
+  const nedele = d => new Date(Date.parse(dnes + 'T12:00:00Z') - d * 86400000).toISOString().slice(0, 10);
+  return [nedele(zpet), nedele(zpet + 7)].map(n => ({ nedele: n, ...(tydenText(n) || {}) })).filter(t => t.titul);
+}
+app.get('/api/tyden', (req, res) => { res.json({ tydny: tydenPrehled() }); });
 
 async function tydenReportTik(now = Date.now()) {
   const dnes = pragueDateString(now);
@@ -3888,6 +3899,7 @@ async function tydenReportTik(now = Date.now()) {
   const r = tydenText(dnes);
   state.tydenReport = dnes;          // i bez dat — ať se to každých 5 min nezkouší znovu
   if (!r) return false;
+  addLog(`${r.titul}: ${r.text}`);     // ať se dá přečíst i v appce (Log)
   await sendPushToAll(r.titul, r.text);
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   return true;

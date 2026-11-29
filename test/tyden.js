@@ -11,7 +11,7 @@ const T = (d, h) => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)
 const dny = (od, n) => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 9, od + i)).toISOString().slice(0, 10));
 
 function build(o = {}) {
-  const pushe = [];
+  const pushe = [], logy = [], routy = {};
   let ulozeno = 0;
   // Tento týden 2.–8. 11., minulý 26. 10.–1. 11.
   const ted = dny(33, 7), loni = dny(26, 7);
@@ -23,10 +23,11 @@ function build(o = {}) {
     saunaDays: [{ d: ted[5], wh: 12000 }],
     tcSpotreba: { dny: ted.map(d => ({ d, topeni: 10, voda: 2 })) }
   };
-  const api = new Function('state', 'sendPushToAll', 'storeUlozBrzy',
-    CODE + '\n; return { tydenDny, tydenSouhrn, tydenText, tydenReportTik };')(
-    state, async (t, b) => pushe.push(t + ' | ' + b), () => { ulozeno++; });
-  return { api, state, pushe, ulozeno: () => ulozeno };
+  const api = new Function('state', 'sendPushToAll', 'storeUlozBrzy', 'app', 'addLog',
+    CODE + '\n; return { tydenDny, tydenSouhrn, tydenText, tydenReportTik, tydenPrehled };')(
+    state, async (t, b) => pushe.push(t + ' | ' + b), () => { ulozeno++; },
+    { get: (c, f) => { routy[c] = f; } }, t => logy.push(t));
+  return { api, state, pushe, logy, routy, ulozeno: () => ulozeno };
 }
 
 (async () => {
@@ -47,12 +48,25 @@ function build(o = {}) {
   check('v neděli ve 20:00 ano', await h.api.tydenReportTik(T(NEDELE, 20)), true);
   check('  jedna notifikace s nadpisem', h.pushe.length + ' ' + h.pushe[0].split(' | ')[0], '1 📊 Týden 2. 11. – 8. 11.');
   check('  a uloží se, že odešel', [h.state.tydenReport, h.ulozeno()].join(' '), NEDELE + ' 1');
+  check('  a je i v Logu (dá se přečíst v appce)', h.logy.length + ' ' + h.logy[0].startsWith('📊 Týden 2. 11. – 8. 11.: Spotřeba 246 kWh'), '1 true');
   check('podruhé ten den už ne', await h.api.tydenReportTik(T(NEDELE, 21)), false);
   const prazdny = build({ state: { usageDays: [], poolDays: [], wbDays: [], pvDays: [], saunaDays: [], tcSpotreba: { dny: [] } } });
   check('bez dat nic, ale už to nezkouší', [await prazdny.api.tydenReportTik(T(NEDELE, 20)), prazdny.pushe.length, prazdny.state.tydenReport].join(' '), 'false 0 ' + NEDELE);
   const bezMinula = build();
   bezMinula.state.usageDays = bezMinula.state.usageDays.filter(x => x.d >= '2026-11-02');
   check('bez minulého týdne bez srovnání', /proti minulému/.test(bezMinula.api.tydenText(NEDELE).text), false);
+
+  nadpis('V appce (Spotřeba → Týdenní shrnutí)');
+  const p = (d, hod) => h.api.tydenPrehled(T(d, hod)).map(t => t.nedele).join(' ');
+  check('v neděli od 20:00 tenhle týden a minulý', p(NEDELE, 20), '2026-11-08 2026-11-01');
+  check('v neděli před 20:00 ještě minulý (starší bez dat vynechá)', p(NEDELE, 19), '2026-11-01');
+  check('v úterý poslední neděle', p('2026-11-10', 9), '2026-11-08 2026-11-01');
+  const tyd = h.api.tydenPrehled(T(NEDELE, 21));
+  check('  týden bez dat se vynechá', tyd.length, 2);
+  check('  s nadpisem a řádky', tyd[0].titul + ' | ' + tyd[0].casti.length + ' | ' + tyd[0].casti[0], '📊 Týden 2. 11. – 8. 11. | 4 | Spotřeba 246 kWh (+17 % proti minulému týdnu)');
+  let vystup = null;
+  h.routy['/api/tyden']({}, { json: j => { vystup = j; } });
+  check('  adresa /api/tyden', Array.isArray(vystup && vystup.tydny), true);
 
   nadpis('Zapojení');
   const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');

@@ -138,6 +138,19 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   spotrebaData = { mesice: HISTORIE.slice(0, 3), rucneDo: null };
   renderSpotreba();
   check('málo měsíců: nadpis podle počtu', document.getElementById('spSouhrnTitul').textContent, 'Posledních 3 měsíců');
+
+  // Týdenní shrnutí (totéž co nedělní notifikace) — dole na stránce, sbalené
+  const tyTl = slide.querySelector('.sbal-btn[data-sbal="tyden"]');
+  const tlacitka = [...slide.querySelectorAll('.page > .sbal-btn')];
+  check('týdenní shrnutí: poslední sekce na Spotřebě', tlacitka[tlacitka.length - 1] === tyTl && tyTl.textContent.startsWith('Týdenní shrnutí'), true);
+  renderTyden([{ titul: '📊 Týden 23. 11. – 29. 11.', casti: ['Spotřeba 246 kWh (+17 % proti minulému týdnu)', 'ze sítě 182 kWh, z FVE 64 kWh'] },
+    { titul: '📊 Týden 16. 11. – 22. 11.', casti: ['Spotřeba 210 kWh'] }]);
+  const ty = document.getElementById('tydenObsah');
+  check('  dva týdny s nadpisy', [...ty.querySelectorAll('.tyden-titul')].map(x => x.textContent).join(' | '), '📊 Týden 23. 11. – 29. 11. | 📊 Týden 16. 11. – 22. 11.');
+  check('  každý údaj na řádku, s velkým písmenem', [...ty.querySelectorAll('.tyden-tyden')[0].querySelectorAll('.tyden-radek')].map(x => x.textContent).join(' | '),
+    'Spotřeba 246 kWh (+17 % proti minulému týdnu) | Ze sítě 182 kWh, z FVE 64 kWh');
+  renderTyden([]);
+  check('  bez dat vysvětlí', /neděli ve 20:00/.test(ty.textContent), true);
  } catch (e) { OUT.push('CHYBA výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const bad = OUT.filter(l => l.startsWith('CHYBA')).length;
