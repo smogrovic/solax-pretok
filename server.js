@@ -1782,7 +1782,8 @@ const TOPENI_ZMENY = [
   { d: '2026-11-14', co: 'Program vody v SMGhome večer upraven: 4:30 → 48 °C, 7:00 → vypnuto (po ranní sprše se nedohřívá), 11:00 → 50 °C až když FVE vyrábí aspoň 1,5 kW (nejpozději 14:00), 16:00 → 40 °C přes noc. Pozor: polední posun topení +1 (11–17 h, z výchozího programu) podle dat (`tcPosun`) zůstal v programu a platil každý den 14.–17. 11.; období po změně je tím v poledne o kus teplejší, než mělo být. Jestli je zapnuté „topení podle předpovědi“, říká `program.predpoved` v exportu.' },
   { d: '2026-11-17', co: 'Večer: polední posun +1 smazán, topení v programu SMGhome celý den 0. Zapnuto „topení podle předpovědi“ (jasný den 9–15 h −1, ochlazení o 5 °C+ do 12 h +1 předem). Ranní voda 4:30 → 50 °C místo 48 (při 44–47 °C v nádrži se čerpadlo kvůli hysterezi nerozjelo a ohřívalo až při sprše). Zbytek vody beze změny: 7:00 vyp., 11:00 → 50 °C ze slunce (nejpozději 14:00), 16:00 → 40 °C.' },
   { d: '2026-11-20', co: 'Program vody v SMGhome: přidáno 21:00 → vypnuto (16:00–21:00 zůstává 40 °C na večerní sprchy). Cíl: žádné noční dohřevy (nádrž ztrácí ~1 °C/h a při 40 °C přes noc se ohřívala ve 23–3 h a pak znovu ve 4:30 na 50 °C; voda 6–6,6 kWh/den). Ekvitermní křivka beze změny. Pozn.: 19.–20. 11. v noci se nejspíš větralo v dětských pokojích (Elenka 18,8, Miky 19,2 °C ráno).' },
-  { d: '2026-11-26', co: 'Program vody v SMGhome: smazán polední ohřev 11:00 → 50 °C ze slunce (v listopadu FVE skoro nikdy nedala 1,5 kW, takže ve 14:00 ohříval ze sítě a nádrž pak celé odpoledne ztrácela teplo při 50 °C; voda ~6 kWh/den). Večerní úsek 16:00 → 45 °C místo 40 (při rozdílu 1–3 °C se čerpadlo kvůli hysterezi nerozjede). Týž den vrácen jako 11:00 → 50 °C „jen ze slunce“: až FVE dá 1,5 kW, nejpozději 14:00, jinak se ten den vynechá (žádný ohřev ze sítě; nová volba, platí celoročně). Nově: 4:30 → 50 °C, 7:00 vyp., 11:00 → 50 °C jen ze slunce do 14:00, 16:00 → 45 °C, 21:00 vyp. Cíl: voda ~4,5–5 kWh/den, v 6:30 aspoň 45 °C, v 18:00 ~44 °C. Topení beze změny.' }
+  { d: '2026-11-26', co: 'Program vody v SMGhome: smazán polední ohřev 11:00 → 50 °C ze slunce (v listopadu FVE skoro nikdy nedala 1,5 kW, takže ve 14:00 ohříval ze sítě a nádrž pak celé odpoledne ztrácela teplo při 50 °C; voda ~6 kWh/den). Večerní úsek 16:00 → 45 °C místo 40 (při rozdílu 1–3 °C se čerpadlo kvůli hysterezi nerozjede). Týž den vrácen jako 11:00 → 50 °C „jen ze slunce“: až FVE dá 1,5 kW, nejpozději 14:00, jinak se ten den vynechá (žádný ohřev ze sítě; nová volba, platí celoročně). Nově: 4:30 → 50 °C, 7:00 vyp., 11:00 → 50 °C jen ze slunce do 14:00, 16:00 → 45 °C, 21:00 vyp. Cíl: voda ~4,5–5 kWh/den, v 6:30 aspoň 45 °C, v 18:00 ~44 °C. Topení beze změny.' },
+  { d: '2026-11-30', co: 'Polední ohřev vody „jen ze slunce“ (11:00 → 50 °C, nejpozději 14:00) se nově spouští podle PŘEBYTKU (do sítě + do baterie) aspoň 1,5 kW nepřetržitě 10 minut, ne podle výroby FVE. 29. 11. se podle výroby (3 kW) spustil, ale dům ji celou spotřeboval a čerpadlo hřálo hlavně ze sítě. Program vody i topení jinak beze změny.' }
 ];
 
 // Porovnání týdne před změnou nastavení a týdne po ní (den změny se nepočítá, dnešek
@@ -8893,11 +8894,13 @@ function aquareaProgramOver(p) {
 
 // ---- Ohřev vody podle slunce a posun topení podle předpovědi ----
 // Úsek vody se `slunce: 'HH:MM'` nezačne hned: do té doby platí předchozí úsek a čeká
-// se, až FVE vyrábí aspoň AQ_SLUNCE_W (nádrž se ohřeje z vlastní elektřiny a za
-// tepla). Nejpozději v zadaný čas začne tak jako tak — s `jenSlunce` se místo toho ten
+// se, až je přebytek (co jde do sítě nebo do baterie, tedy nad spotřebu domu) aspoň
+// AQ_SLUNCE_W nepřetržitě AQ_SLUNCE_MIN minut — samotná výroba nestačí, v zimě ji
+// spolkne dům a čerpadlo by pak hřálo ze sítě; krátké probliknutí slunce taky ne.
+// Nejpozději v zadaný čas začne tak jako tak — s `jenSlunce` se místo toho ten
 // den vynechá a dál platí předchozí úsek (v zimě bez slunce žádný ohřev ze sítě, takže
 // úsek může zůstat celý rok). Jednou začatý platí do konce.
-const AQ_SLUNCE_W = 1500;
+const AQ_SLUNCE_W = 1500, AQ_SLUNCE_MIN = 10;
 // Předpověď: jasný den (9–15 h, oblačnost ≤ 30 %) → posun −1, slunce okny dům ohřeje;
 // večer a v noci, když má během 12 h přijít ochlazení aspoň o 5 °C → posun +1 předem
 // (podlahovka reaguje pomalu).
@@ -8919,13 +8922,24 @@ function aquareaPredpovedKorekce(now = Date.now(), sloty = pocasiSloty, w = stat
   }
   return { korekce: 0, duvod: null };
 }
-function aquareaFveW() {
+function aquareaPrebytekW() {
   const sx = state.solax;
-  return sx && cerstve(sx.fetchedAt) && typeof sx.fveKw === 'number' ? sx.fveKw * 1000 : null;
+  if (!sx || !cerstve(sx.fetchedAt) || typeof sx.feedinKw !== 'number') return null;
+  return Math.round((Math.max(0, sx.feedinKw) + Math.max(0, typeof sx.batPowerKw === 'number' ? sx.batPowerKw : 0)) * 1000);
+}
+// Od kdy přebytek nepřetržitě drží nad prahem (null = teď ne / bez dat). Mezera mezi
+// kontrolami delší než 5 min = nevíme, co bylo mezitím → počítá se znovu.
+let aqPrebytekOd = null, aqPrebytekNaposled = 0;
+function aquareaSviti(prebytekW, now) {
+  const mezera = now - aqPrebytekNaposled > 5 * 60000 || now < aqPrebytekNaposled;
+  aqPrebytekNaposled = now;
+  if (typeof prebytekW !== 'number' || prebytekW < AQ_SLUNCE_W) { aqPrebytekOd = null; return false; }
+  if (aqPrebytekOd === null || mezera) aqPrebytekOd = now;
+  return now - aqPrebytekOd >= AQ_SLUNCE_MIN * 60000;
 }
 
 // Aktuální úsek obou seznamů (pražský čas) → { topeni, voda, klic, stav }
-// `kontext` jde v testech podvrhnout: { fveW, korekce }.
+// `kontext` jde v testech podvrhnout: { prebytekW, korekce }.
 function aquareaProgramUsek(program, now = Date.now(), kontext = null) {
   const pt = pragueTime(now);
   const ted = String(pt.hour).padStart(2, '0') + ':' + String(pt.minute).padStart(2, '0');
@@ -8940,8 +8954,7 @@ function aquareaProgramUsek(program, now = Date.now(), kontext = null) {
   // Voda podle slunce: dokud nezačne, platí předchozí úsek
   if (voda.slunce && vi >= 0) {
     const zacal = state.aquareaSlunce && state.aquareaSlunce.den === den && state.aquareaSlunce.od === voda.od;
-    const fve = kontext && 'fveW' in kontext ? kontext.fveW : aquareaFveW();
-    const sviti = typeof fve === 'number' && fve >= AQ_SLUNCE_W;
+    const sviti = aquareaSviti(kontext && 'prebytekW' in kontext ? kontext.prebytekW : aquareaPrebytekW(), now);
     if (!zacal && voda.jenSlunce && ted >= voda.slunce && ted >= voda.od) {
       // Nezasvítilo včas → dnes bez ohřevu, platí předchozí úsek
       vynechano = true;
