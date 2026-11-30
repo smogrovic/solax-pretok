@@ -1664,21 +1664,14 @@ function topeniAnalyza(now = Date.now()) {
       .map(x => ({ d: x.d, kwh: x.topeniKwh, venku: x.venkuC }));
   }
   const out = { zdroj, dnu: dny.length };
-  // Regrese jen přes dny, kdy se opravdu topí (teplé dny by přímku zploštily)
-  const r = dny.filter(x => x.venku < 15 && x.kwh > 0);
-  if (r.length >= 5) {
-    const n = r.length, sx = r.reduce((a, x) => a + x.venku, 0), sy = r.reduce((a, x) => a + x.kwh, 0);
-    const sxx = r.reduce((a, x) => a + x.venku * x.venku, 0), sxy = r.reduce((a, x) => a + x.venku * x.kwh, 0);
-    const jm = n * sxx - sx * sx;
-    if (jm > 0) {
-      const sklon = (n * sxy - sx * sy) / jm, posun = (sy - sklon * sx) / n;
-      if (sklon < 0) {
-        out.kwhNaK = Math.round(-sklon * 100) / 100;
-        out.bodZlomuC = Math.round(-posun / sklon * 10) / 10;
-        out.wNaK = Math.round(-sklon * 1000 / 24);
-        out.regreseDnu = n;
-      }
-    }
+  const model = topeniRegrese(dny);
+  if (model) {
+    out.kwhNaK = Math.round(-model.b * 100) / 100;
+    out.bodZlomuC = Math.round(-(model.a + model.c * model.fvePrumer) / model.b * 10) / 10;
+    out.wNaK = Math.round(-model.b * 1000 / 24);
+    out.regreseDnu = model.n;
+    out.rozptylKwhDen = Math.round(model.sd * 10) / 10;
+    if (model.c) out.slunceKwhNaKwhFve = Math.round(-model.c * 100) / 100;
   }
   const tyden = (odDni, doDni) => {
     const a = pragueDateString(now - odDni * 86400000), b = pragueDateString(now - doDni * 86400000);
@@ -1688,15 +1681,76 @@ function topeniAnalyza(now = Date.now()) {
     const ds = t.reduce((s, x) => s + Math.max(0, TOPENI_DENOSTUPNE_ZAKLAD - x.venku), 0);
     return { dnu: t.length, kwhDen: Math.round(kwh / t.length * 10) / 10,
       venkuC: Math.round(t.reduce((s, x) => s + x.venku, 0) / t.length * 10) / 10,
-      kwhNaDenostupen: ds > 0 ? Math.round(kwh / ds * 100) / 100 : null };
+      kwhNaDenostupen: ds > 0 ? Math.round(kwh / ds * 100) / 100 : null,
+      ...topeniProtiPocasi(model, t) };
   };
   out.tyden = tyden(7, 0);
   out.minuly = tyden(14, 7);
   const cop = topeniCopSouhrn(now);
   if (cop) out.cop = cop;
-  const porovnani = topeniPorovnani(now);
+  const porovnani = topeniPorovnani(now, model);
   if (porovnani.length) out.porovnani = porovnani;
   return out;
+}
+
+// Regrese denní spotřeby topení: kWh = a + b·venku (+ c·výroba FVE v kWh, pokud slunce
+// přímku zpřesní — sluneční teplo okny ubírá topení). Jen dny, kdy se topí; teplé dny
+// by přímku zploštily. sd = rozptyl skutečných dní kolem přímky (kWh/den).
+const TOPENI_REGRESE_MIN_DNU = 5, TOPENI_SLUNCE_MIN_DNU = 10;
+function topeniRegrese(dny) {
+  const r = dny.filter(x => x.venku < 15 && x.kwh > 0);
+  if (r.length < TOPENI_REGRESE_MIN_DNU) return null;
+  const fit = (body, sloupcu) => {   // nejmenší čtverce, normální rovnice + Gaussova eliminace
+    const k = sloupcu + 1;
+    const M = Array.from({ length: k }, () => new Array(k + 1).fill(0));
+    for (const p of body) {
+      const x = [1, p.venku, p.fve].slice(0, k);
+      for (let i = 0; i < k; i++) { for (let j = 0; j < k; j++) M[i][j] += x[i] * x[j]; M[i][k] += x[i] * p.kwh; }
+    }
+    for (let i = 0; i < k; i++) {
+      let piv = i;
+      for (let j = i + 1; j < k; j++) if (Math.abs(M[j][i]) > Math.abs(M[piv][i])) piv = j;
+      if (Math.abs(M[piv][i]) < 1e-9) return null;
+      [M[i], M[piv]] = [M[piv], M[i]];
+      for (let j = 0; j < k; j++) if (j !== i) {
+        const f = M[j][i] / M[i][i];
+        for (let l = i; l <= k; l++) M[j][l] -= f * M[i][l];
+      }
+    }
+    const beta = M.map((row, i) => row[k] / row[i]);
+    const zbytky = body.map(p => p.kwh - (beta[0] + beta[1] * p.venku + (k > 2 ? beta[2] * p.fve : 0)));
+    const sd = body.length > k ? Math.sqrt(zbytky.reduce((s, z) => s + z * z, 0) / (body.length - k)) : 0;
+    return { a: beta[0], b: beta[1], c: k > 2 ? beta[2] : 0, sd, n: body.length };
+  };
+  let m = fit(r, 1);
+  if (!m || m.b >= 0) return null;
+  m.fvePrumer = 0;
+  // Slunce: jen pokud je k dispozici dost dní s výrobou FVE a přímku opravdu zpřesní
+  const pv = new Map((state.pvDays || []).filter(x => typeof x.actual === 'number').map(x => [x.d, x.actual]));
+  const sFve = r.filter(x => pv.has(x.d)).map(x => ({ ...x, fve: pv.get(x.d) }));
+  if (sFve.length >= TOPENI_SLUNCE_MIN_DNU) {
+    const jenTeplota = fit(sFve, 1), sSluncem = fit(sFve, 2);
+    if (jenTeplota && sSluncem && sSluncem.b < 0 && sSluncem.c < 0 && sSluncem.sd < jenTeplota.sd * 0.95) {
+      m = sSluncem;
+      m.fvePrumer = sFve.reduce((s, x) => s + x.fve, 0) / sFve.length;
+      m.fve = pv;
+    }
+  }
+  return m;
+}
+
+// Kolik by dům při takovém počasí topil podle regrese a o kolik byl skutečně výš/níž.
+// pocasiPct = skutečnost proti očekávání (− = topil méně, než odpovídá počasí).
+function topeniOcekavano(model, x) {
+  const fve = model.fve && model.fve.has(x.d) ? model.fve.get(x.d) : model.fvePrumer;
+  return Math.max(0, model.a + model.b * x.venku + model.c * fve);
+}
+function topeniProtiPocasi(model, dny) {
+  if (!model || !dny.length) return {};
+  const oc = dny.reduce((s, x) => s + topeniOcekavano(model, x), 0) / dny.length;
+  const sk = dny.reduce((s, x) => s + x.kwh, 0) / dny.length;
+  if (oc < 0.5) return {};
+  return { ocekavanoKwhDen: Math.round(oc * 10) / 10, pocasiPct: Math.round((sk / oc - 1) * 100) };
 }
 
 // Návod pro AI, které dostane zkopírovaná data. Čísla se berou z modelu, ať text
@@ -1712,7 +1766,7 @@ function topeniNavod() {
     'CYKLOVÁNÍ: Tepelné čerpadlo cykluje (běží/stojí, odtávání, ohřev teplé vody v nádrži), takže jednotlivé hodiny skáčou a samy o sobě nic neříkají. Pracuj s denními součty (kWh/den) nebo klouzavým průměrem přes 6–24 h a páruj je s průměrnou venkovní teplotou za stejné období. Ohřev teplé vody čerpadlem je schovaný v dumW a oddělit nejde — ber ho jako přibližně stálou denní složku (v regresi skončí v posunu).',
     'POSTUP: 1) Seskup podle dne (Praha), vyřaď dny s méně než ~20 hodinami dat. 2) Denní energie topení = Σ topeniW / 1000 (kWh). 3) Porovnej s denostupni Σ max(0, 20 − venkuC)/24, případně s rozdílem průměru pokojů a venku. 4) Lineární regrese: sklon = elektrická energie na stupeň a den → W/K; bod zlomu = venkovní teplota, pod kterou se začíná topit. 5) Uveď rozptyl a odlehlé dny (sauna, hosté, nepřítomnost, chybějící data).',
     'POZOR: topeniW je ELEKTRICKÝ příkon, ne teplo. Teplo = příkon × COP (u vzduch-voda zhruba 2–5, klesá s venkovní teplotou), takže skutečná tepelná ztráta domu je vyšší. Odečet stálého odběru a vaření je hrubý, denní součty jsou spolehlivější než hodiny.',
-    'ZMĚNY NASTAVENÍ: `zmenyNastaveni` = co se kdy na topení a ohřevu vody změnilo. Porovnej období před změnou a po ní (spotřeba na denostupeň, teploty v pokojích, kdy a na kolik se ohřívá nádrž) a řekni, jestli změna pomohla. `analyza.porovnani` už má pro každý den změny spočítaný týden před a týden po (kWh/den, kWh na denostupeň, voda kWh/den, průměr pokojů); `hotovo` = týden po je celý.',
+    'ZMĚNY NASTAVENÍ: `zmenyNastaveni` = co se kdy na topení a ohřevu vody změnilo. Porovnej období před změnou a po ní (spotřeba na denostupeň, teploty v pokojích, kdy a na kolik se ohřívá nádrž) a řekni, jestli změna pomohla. `analyza.porovnani` už má pro každý den změny spočítaný týden před a týden po (kWh/den, kWh na denostupeň, voda kWh/den, průměr pokojů); `hotovo` = týden po je celý. kWh na denostupeň s mrazem roste samo (dům topí až pod bodem zlomu, ne pod 18 °C), proto je spolehlivější `ocekavanoKwhDen` / `pocasiPct` = kolik by dům při tom počasí topil podle regrese (`analyza.kwhNaK`, `bodZlomuC`, případně `slunceKwhNaKwhFve` = o kolik kWh topení ubere 1 kWh výroby FVE) a o kolik % byl skutečně výš/níž; `ucinek` = posun proti počasí po změně (pct, kWh/den, jiste = větší než 2× nejistota z `rozptylKwhDen`).',
     'TEPLÁ VODA PO DNECH: `vodaDny` = teplota nádrže v klíčových časech dne (Praha): v0630 = v 6:30 před ranní sprchou, minRano = nejnižší mezi 6:30 a 11:00 (po sprše), pred11 = těsně před poledním ohřevem, v1800 = v 18:00, max = nejvyšší za den. Posuď, jestli je ráno dost teplé vody a jestli jde cíl nebo čas ohřevu ubrat.',
     'ÚČINNOST (COP): copOdhad u hodiny a `analyza.cop` jsou ODHAD z teplot (polovina Carnotovy účinnosti mezi topnou vodou + 3 K a venkovní teplotou − 6 K), ne měření — teplo dodané čerpadlem se neměří. Hodí se k porovnání (co udělá nižší topná voda), ne jako přesné číslo. usporaNaStupenPct = o kolik % méně elektřiny na stejné teplo při topné vodě o 1 °C nižší.'
   ];
@@ -1735,7 +1789,7 @@ const TOPENI_ZMENY = [
 // taky ne — je neúplný). Spotřeba je změřená čerpadlem, přepočtená na denostupně,
 // ať se dá porovnat i různě studené počasí.
 const TOPENI_POROVNANI_DNU = 7;
-function topeniPorovnani(now = Date.now()) {
+function topeniPorovnani(now = Date.now(), model = null) {
   const dnes = pragueDateString(now);
   const tc = new Map(((state.tcSpotreba && state.tcSpotreba.dny) || []).map(x => [x.d, x]));
   const pokojeDne = new Map();   // den → { pokoj: [hodinové průměry] }
@@ -1756,7 +1810,8 @@ function topeniPorovnani(now = Date.now()) {
     const kwh = mer.reduce((s, x) => s + x.topeni, 0);
     const ds = mer.reduce((s, x) => s + Math.max(0, TOPENI_DENOSTUPNE_ZAKLAD - x.venku), 0);
     const out = { dnu: mer.length, kwhDen: zaokr(kwh / mer.length, 10), venkuC: zaokr(prumer(mer.map(x => x.venku)), 10),
-      kwhNaDenostupen: ds > 0 ? zaokr(kwh / ds, 100) : null };
+      kwhNaDenostupen: ds > 0 ? zaokr(kwh / ds, 100) : null,
+      ...topeniProtiPocasi(model, mer.map(x => ({ d: x.d, kwh: x.topeni, venku: x.venku }))) };
     const voda = mer.filter(x => typeof x.voda === 'number');
     if (voda.length) out.vodaKwhDen = zaokr(prumer(voda.map(x => x.voda)), 10);
     const pokoje = {};
@@ -1772,7 +1827,17 @@ function topeniPorovnani(now = Date.now()) {
   return [...skupiny.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, zmeny]) => {
     const poDo = [denPlus(d, TOPENI_POROVNANI_DNU + 1), dnes].sort()[0];
     const po = obdobi(denPlus(d, 1), poDo);
-    return { d, zmeny, pred: obdobi(denPlus(d, -TOPENI_POROVNANI_DNU), d), po, hotovo: !!po && po.dnu >= TOPENI_POROVNANI_DNU };
+    const pred = obdobi(denPlus(d, -TOPENI_POROVNANI_DNU), d);
+    const out = { d, zmeny, pred, po, hotovo: !!po && po.dnu >= TOPENI_POROVNANI_DNU };
+    // Účinek změny očištěný o počasí: o kolik % se posunula skutečnost proti očekávání.
+    // jiste = rozdíl je větší než dvojnásobek nejistoty z rozptylu dní kolem přímky.
+    if (pred && po && typeof pred.pocasiPct === 'number' && typeof po.pocasiPct === 'number') {
+      const rozdil = (po.kwhDen - po.ocekavanoKwhDen) - (pred.kwhDen - pred.ocekavanoKwhDen);
+      const nejistota = 2 * model.sd * Math.sqrt(1 / pred.dnu + 1 / po.dnu);
+      out.ucinek = { pct: Math.round(((1 + po.pocasiPct / 100) / (1 + pred.pocasiPct / 100) - 1) * 100),
+        kwhDen: zaokr(rozdil, 10), jiste: Math.abs(rozdil) > nejistota };
+    }
+    return out;
   });
 }
 

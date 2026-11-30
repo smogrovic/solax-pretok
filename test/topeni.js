@@ -173,6 +173,18 @@ nadpis('3b) Stálý odběr z dat, rozbor, export');
   const t1 = dny.slice(0, 7), t2 = dny.slice(7, 14);
   check('  týden na denostupeň', a.tyden.kwhNaDenostupen, Math.round(t1.reduce((s, x) => s + x.topeni, 0) / ds(t1) * 100) / 100);
   check('  minulý týden', a.minuly.kwhNaDenostupen, Math.round(t2.reduce((s, x) => s + x.topeni, 0) / ds(t2) * 100) / 100);
+  check('  přesná přímka: rozptyl 0, týden přesně podle počasí', [a.rozptylKwhDen, a.tyden.pocasiPct, 'slunceKwhNaKwhFve' in a].join(' '), '0 0 false');
+  // Slunce: topení = 2·(16 − venku) − 0,5·FVE (kWh) → regrese ho najde a přímku zpřesní
+  state.pvDays = dny.slice(0, 20).map((x, i) => ({ d: x.d, actual: (i * 7) % 11 }));
+  for (let i = 0; i < 20; i++) dny[i].topeni = Math.max(0, 2 * (16 - dny[i].venku) - 0.5 * state.pvDays[i].actual);
+  state.tcSpotreba = { dny: dny.slice(0, 20) };
+  const s = api.topeniAnalyza(now);
+  check('se sluncem: kWh na °C a na kWh FVE', [s.kwhNaK, s.slunceKwhNaKwhFve, s.rozptylKwhDen].join(' '), '2 0.5 0');
+  // Týden, kdy dům topil o 10 % víc, než odpovídá počasí
+  const p10 = api.topeniAnalyza(now);
+  state.tcSpotreba = { dny: dny.slice(0, 20).map((x, i) => i < 7 ? { ...x, topeni: x.topeni * 1.1 } : x) };
+  check('týden o 10 % nad počasím', api.topeniAnalyza(now).tyden.pocasiPct > 5 && p10.tyden.pocasiPct === 0, true);
+  state.pvDays = [];
   state.tcSpotreba = { dny: [] };
   check('bez dat TČ se bere odhad', api.topeniAnalyza(now).zdroj, 'odhad');
 }
@@ -260,6 +272,14 @@ nadpis('7) Porovnání před změnou a po ní');
   check('po: 7 dní (14.–20.), hotovo', JSON.stringify(p[0].po) + ' ' + p[0].hotovo, JSON.stringify({ dnu: 7, kwhDen: 14, venkuC: 4, kwhNaDenostupen: 1, vodaKwhDen: 2.5, pokoje: { obyvak: 22, loznice: 20 } }) + ' true');
   check('den po změně: ještě nic k porovnání', api.topeniPorovnani(Date.UTC(2026, 10, 14, 12))[0].po, 'null');
   check('rozbor ho nese', api.topeniAnalyza(Date.UTC(2026, 10, 25, 12)).porovnani[0].po.kwhNaDenostupen, 1);
+  // Proti počasí: přímka 22 − 2·venku → před čekáno 18 (bylo 20 = +11 %), po čekáno 14 (bylo 14 = 0 %)
+  const m = { a: 22, b: -2, c: 0, fvePrumer: 0, sd: 0.5, n: 20 };
+  const q = api.topeniPorovnani(Date.UTC(2026, 10, 25, 12), m)[0];
+  check('proti počasí před a po', [q.pred.ocekavanoKwhDen, q.pred.pocasiPct, q.po.ocekavanoKwhDen, q.po.pocasiPct].join(' '), '18 11 14 0');
+  check('účinek změny očištěný o počasí', JSON.stringify(q.ucinek), JSON.stringify({ pct: -10, kwhDen: -2, jiste: true }));
+  const q2 = api.topeniPorovnani(Date.UTC(2026, 10, 25, 12), { ...m, sd: 3 })[0];
+  check('  velký rozptyl → nejistý', q2.ucinek.jiste, false);
+  check('bez modelu bez účinku', 'ucinek' in p[0], false);
 }
 
 nadpis('4) Napojení');

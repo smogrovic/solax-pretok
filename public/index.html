@@ -11108,8 +11108,16 @@ function renderTopeniAnalyza() {
   if (typeof a.kwhNaK === 'number') {
     jidEl('div', '', el, `Každý °C venku chladněji = +${tpCislo(a.kwhNaK)} kWh topení za den (${a.wNaK} W/K)`
       + (typeof a.bodZlomuC === 'number' ? ` · topit začíná pod ${tpCislo(a.bodZlomuC)} °C` : '')
-      + ` · ${a.regreseDnu} dní, ${zdroj}`);
+      + ` · ${a.regreseDnu} dní, ${zdroj}`
+      + (typeof a.slunceKwhNaKwhFve === 'number' ? ` · slunce: 1 kWh z FVE = −${tpCislo(a.slunceKwhNaKwhFve, 2)} kWh topení` : '')
+      + (typeof a.rozptylKwhDen === 'number' ? ` · den od dne ±${tpCislo(a.rozptylKwhDen)} kWh` : ''));
   }
+  // Skutečnost proti tomu, co odpovídá počasí (− = topil méně)
+  const protiPocasi = (r, pct) => {
+    if (typeof pct !== 'number') return;
+    r.append(' · proti počasí ');
+    jidEl('span', pct <= 0 ? 'lepsi' : 'horsi', r, (pct > 0 ? '+' : '') + pct + ' %');
+  };
   if (a.tyden) {
     const r = jidEl('div', '', el, `Týden: ${tpCislo(a.tyden.kwhDen)} kWh/den při ${tpCislo(a.tyden.venkuC)} °C venku`
       + (typeof a.tyden.kwhNaDenostupen === 'number' ? ` = ${tpCislo(a.tyden.kwhNaDenostupen, 2)} kWh/denostupeň` : ''));
@@ -11120,6 +11128,7 @@ function renderTopeniAnalyza() {
       jidEl('span', zmena <= 0 ? 'lepsi' : 'horsi', r, (zmena > 0 ? '+' : '') + zmena + ' %');
       r.append(')');
     }
+    protiPocasi(r, a.tyden.pocasiPct);
   }
   // Odhad účinnosti čerpadla z teplot (ne měření)
   if (a.cop) {
@@ -11145,6 +11154,13 @@ function renderTopeniAnalyza() {
           '(' + (pred > 0 ? (rozdil > 0 ? '+' : '') + Math.round(rozdil / pred * 100) + ' %' : (rozdil > 0 ? '+' : '') + tpCislo(rozdil)) + ')');
       }
     };
+    if (p.ucinek) {
+      // Očištěno o počasí: před a po proti tomu, co by dům při tom počasí topil
+      const r = jidEl('div', '', blok, `Topení proti počasí: ${(p.pred.pocasiPct > 0 ? '+' : '') + p.pred.pocasiPct} % → ${(p.po.pocasiPct > 0 ? '+' : '') + p.po.pocasiPct} % = `);
+      jidEl('span', !p.ucinek.jiste ? '' : p.ucinek.pct <= 0 ? 'lepsi' : 'horsi', r,
+        (p.ucinek.pct > 0 ? '+' : '') + p.ucinek.pct + ' % (' + (p.ucinek.kwhDen > 0 ? '+' : '') + tpCislo(p.ucinek.kwhDen) + ' kWh/den)');
+      if (!p.ucinek.jiste) r.append(' — zatím v rámci rozptylu');
+    }
     zmena(p.pred.kwhNaDenostupen, p.po.kwhNaDenostupen, 'Topení', v => tpCislo(v, 2) + ' kWh/denostupeň');
     jidEl('div', 'topeni-porovnani-pozn', blok, `${tpCislo(p.pred.kwhDen)} kWh/den při ${tpCislo(p.pred.venkuC)} °C venku → ${tpCislo(p.po.kwhDen)} kWh/den při ${tpCislo(p.po.venkuC)} °C`
       + (p.hotovo ? '' : ` · po změně zatím ${p.po.dnu} ${p.po.dnu === 1 ? 'den' : p.po.dnu < 5 ? 'dny' : 'dní'} ze 7`));

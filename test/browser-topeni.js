@@ -79,6 +79,22 @@ setTimeout(async () => {
   check('ranní voda: nejnovější nahoře, den bez rána se neukáže', rk.filter(t => /^\\d+\\. 11\\.:/.test(t)).join(' | '),
     '16. 11.: v 6:30 46,5 °C · po sprše nejníž 33,0 °C · před 11:00 35,0 °C | 15. 11.: v 6:30 41,0 °C · po sprše nejníž 30,0 °C · před 11:00 – | 14. 11.: v 6:30 47,2 °C · po sprše nejníž 31,4 °C · před 11:00 34,1 °C · v 18:00 46,0 °C');
   check('  souhrn rána', rk.includes('V 6:30 bylo aspoň 43 °C 2× z 3 dní.'), true);
+  // Proti počasí: regrese se sluncem, týden a účinek změny
+  Object.assign(topeniData.analyza, { slunceKwhNaKwhFve: 0.4, rozptylKwhDen: 2.1 });
+  topeniData.analyza.tyden.pocasiPct = 4;
+  Object.assign(topeniData.analyza.porovnani[0].pred, { ocekavanoKwhDen: 18, pocasiPct: 11 });
+  Object.assign(topeniData.analyza.porovnani[0].po, { ocekavanoKwhDen: 14, pocasiPct: 0 });
+  topeniData.analyza.porovnani[0].ucinek = { pct: -10, kwhDen: -2, jiste: true };
+  renderTopeni();
+  const rp = [...an.querySelectorAll('div')].map(e => e.textContent);
+  check('rozbor: slunce a rozptyl', /· slunce: 1 kWh z FVE = −0,40 kWh topení · den od dne ±2,1 kWh$/.test(rp[0]), true);
+  check('  týden proti počasí červeně', /· proti počasí \\+4 %$/.test(rp[1]) + ' ' + !!an.querySelector('.horsi'), 'true true');
+  check('  účinek změny', rp.includes('Topení proti počasí: +11 % → 0 % = -10 % (-2,0 kWh/den)'), true);
+  topeniData.analyza.porovnani[0].ucinek.jiste = false;
+  renderTopeni();
+  check('  nejistý účinek se řekne', [...an.querySelectorAll('div')].some(e => e.textContent.endsWith('— zatím v rámci rozptylu')), true);
+  delete topeniData.analyza.porovnani[0].ucinek;
+  delete topeniData.analyza.slunceKwhNaKwhFve;
   topeniData.analyza.porovnani[0].po = null;
   renderTopeni();
   check('den po změně: počkat na data', [...an.querySelectorAll('div')].some(e => e.textContent === 'Po změně zatím není celý den dat — porovnání se ukáže zítra.'), true);
