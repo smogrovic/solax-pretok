@@ -57,13 +57,16 @@ nadpis('1) Model náběhu — pevný vzorec proti skutečným měřením (bez do
   const h = build();
   const m = h.api.SAUNA_MODEL_VYCHOZI;
   // Skutečnost: 19. 11. (8,3 °C venku, z 11 °C) 60 °C za 58,8 min, 70 °C za 74,8 min
-  check('8,3 °C venku, z 11 na 60 °C → 59,2 min (měřeno 58,8)', h.api.saunaModelMin(m, 8.3, 11, 60).toFixed(1), '59.2');
-  check('  na 70 °C → 74,6 min (měřeno 74,8)', h.api.saunaModelMin(m, 8.3, 11, 70).toFixed(1), '74.6');
+  check('8,3 °C venku, z 11 na 60 °C → 57,4 min (měřeno 58,8)', h.api.saunaModelMin(m, 8.3, 11, 60).toFixed(1), '57.4');
+  check('  na 70 °C → 71,3 min (měřeno 74,8)', h.api.saunaModelMin(m, 8.3, 11, 70).toFixed(1), '71.3');
   // 22. 11. (3,8 °C venku, z 10 °C) 60 °C za 58,7, cíl 75 °C za 102,7 min
-  check('3,8 °C venku, z 10 na 60 °C → 61,4 min (měřeno 58,7)', h.api.saunaModelMin(m, 3.83, 10, 60).toFixed(1), '61.4');
-  check('  na cíl 75 i s dojezdem → 98 min (měřeno 102,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 98);
-  check('−20 °C venku, z 10 na 80 °C → 112 min', Math.round(h.api.saunaModelMin(m, -20, 10, 80)), 112);
-  check('−20 °C venku, z 10 na 85 °C → 126 min', Math.round(h.api.saunaModelMin(m, -20, 10, 85)), 126);
+  check('3,8 °C venku, z 10 na 60 °C → 58,2 min (měřeno 58,7)', h.api.saunaModelMin(m, 3.83, 10, 60).toFixed(1), '58.2');
+  check('  na cíl 75 i s dojezdem → 92 min (měřeno 102,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 92);
+  check('−20 °C venku, z 10 na 80 °C → 88 min', Math.round(h.api.saunaModelMin(m, -20, 10, 80)), 88);
+  check('−20 °C venku, z 10 na 85 °C → 97 min', Math.round(h.api.saunaModelMin(m, -20, 10, 85)), 97);
+  // 2. 12. (−4,1 °C venku, z −2 °C) 61 °C za 65,6, 70 °C za 81,6, 80 °C za 95,6 min
+  check('mráz −4,1 °C, z −2 na 70 °C → 81,5 min (měřeno 81,6)', h.api.saunaModelMin(m, -4.1, -2, 70).toFixed(1), '81.5');
+  check('  na 80 °C → 97,5 min (měřeno 95,6)', h.api.saunaModelMin(m, -4.1, -2, 80).toFixed(1), '97.5');
   check('cíl pod startem → 0', h.api.saunaModelMin(m, 8, 50, 40), 0);
   check('cíl 90 (konec stupnice) je dosažitelný', h.api.saunaModelMin(m, 8, 10, 90) > 0, true);
   check('cíl na stropu 91 → nedosažitelné (null, žádná výjimka)', h.api.saunaModelMin(m, 8, 10, 91), null);

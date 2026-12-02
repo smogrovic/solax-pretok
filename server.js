@@ -2057,16 +2057,22 @@ const NAHREV_STROP_MS = 4 * 3600000;
 // Přefitováno 23. 11. 2026 ze 17 náběhů (venku 3–23 °C, start 6–37 °C):
 // prahy 60/70 °C ±1,7/±3,9 min, čas do cíle 75 °C ±7,7 min (rozptyl dělá hlavně
 // regulace termostatu těsně pod cílem, ne vzorec). B upřesní mrazy.
+// Přefitováno 2. 12. 2026 z 25 náběhů (venku −4 až 23 °C, start −2 až 37 °C, 5 v mrazu),
+// tentokrát přímo na časy prahů 60/70/80 °C za plného výkonu (s pauzami kamen, jak je
+// vidí uživatel): v mrazu byl starý vzorec o 5–9 min pozadu (2. 12. na 80 °C o 15 min),
+// protože s B = 0,5 počítal, že mráz kamna zpomalí. Nezpomalí — volné B vyšlo −0,02,
+// tak B = 0. Průměrná chyba na prazích 3,5 → 1,6 min, v mrazu 7,8 → 2,0 min.
+// Dojezd 12 min sedí dál (průměr bez náběhu s regulací kamen 11,5).
 //   T_max = A + B · venkuC
 //   t     = rozjezd + τ · ln((T_max − T_start) / (T_max − T_cíl)) + dojezd
 const saunaEnvNum = (klic, vychozi) => {
   const v = process.env[klic];
   return v !== undefined && v !== '' && Number.isFinite(Number(v)) ? Number(v) : vychozi;
 };
-const SAUNA_ROZJEZD_MIN = saunaEnvNum('SAUNA_ROZJEZD_MIN', 5.3);
-const SAUNA_TAU_MIN = saunaEnvNum('SAUNA_TAU_MIN', 107.8);
-const SAUNA_TMAX_A = saunaEnvNum('SAUNA_TMAX_A', 131.3);
-const SAUNA_TMAX_B = saunaEnvNum('SAUNA_TMAX_B', 0.5);
+const SAUNA_ROZJEZD_MIN = saunaEnvNum('SAUNA_ROZJEZD_MIN', 7);
+const SAUNA_TAU_MIN = saunaEnvNum('SAUNA_TAU_MIN', 108);
+const SAUNA_TMAX_A = saunaEnvNum('SAUNA_TMAX_A', 142.5);
+const SAUNA_TMAX_B = saunaEnvNum('SAUNA_TMAX_B', 0);
 // Strop odhadu: 91, ať cíl 90 (nejvyšší na stupnici) nehlásí „nad možnosti kamen"
 const SAUNA_TERMOSTAT = saunaEnvNum('SAUNA_TERMOSTAT', 91);
 const SAUNA_DOJEZD_MIN = saunaEnvNum('SAUNA_DOJEZD_MIN', 12);
