@@ -83,6 +83,22 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   check('  vidět posledních 12, zbytek do boku, posunuto k nejnovějším',
     [Math.round(posun.clientWidth / (posun.scrollWidth / sloupce.length)), posun.scrollLeft > 0 && Math.abs(posun.scrollLeft + posun.clientWidth - posun.scrollWidth) <= 2].join(' '), '12 true');
   check('  osy stojí mimo posuvný pás', document.querySelectorAll('#spGraf .sp-osa').length, 2);
+  {
+    // Ze sítě: užší červený sloupec vedle skládaného, stejné měřítko → nižší o to, co dala FVE
+    // Měsíc s největší spotřebou (u malých sloupců by zaokrouhlení výšek zkreslilo poměr)
+    const nej = HISTORIE.reduce((a, r) => (r.celkova > a.celkova ? r : a));
+    const g = [...sloupce].find(x => x.dataset.m === nej.m);
+    const sitR = g.querySelector('.sp-sit-sloupec');
+    const skl = [...g.querySelectorAll('rect:not(.sp-sit-sloupec)')];
+    const vyskaSkl = skl.reduce((a, r) => a + Number(r.getAttribute('height')), 0);
+    const pravyOkraj = Math.max(...skl.map(r => Number(r.getAttribute('x')) + Number(r.getAttribute('width'))));
+    const cast = ['zbytek', 'tcTopeni', 'voda', 'auto', 'bazen', 'sauna'].reduce((a, k) => a + Math.max(0, nej[k] || 0), 0);
+    check('  ze sítě: červený sloupec vedle, poměr výšek jako ze sítě / spotřeba', [!!sitR, Math.abs(Number(sitR.getAttribute('height')) / vyskaSkl - nej.sit / cast) < 0.01, Number(sitR.getAttribute('x')) > pravyOkraj].join(' '), 'true true true');
+    check('  nižší než celková (rozdíl = FVE)', Number(sitR.getAttribute('height')) < vyskaSkl, true);
+    const bezi = sloupce[sloupce.length - 1];
+    check('  každý měsíc ho má, popisek s rozpadem', [document.querySelectorAll('#spGraf .sp-sit-sloupec').length === sloupce.length, /ze sítě 52 kWh, z FVE 68 kWh/.test(bezi.querySelector('title').textContent)].join(' '), 'true true');
+    check('  legenda', /ze sítě \\(vedle celkové spotřeby; rozdíl je z FVE\\)/.test(document.getElementById('spGraf').textContent), true);
+  }
   check('  venkovní teplota čárou (2 měsíce s teplotou)', document.querySelectorAll('#spGraf circle').length + ' ' + !!document.querySelector('#spGraf .sp-teplota'), '2 true');
 
   const tab = document.querySelector('.sp-tabulka');

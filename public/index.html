@@ -1587,6 +1587,7 @@
   .sp-graf .sp-t{fill:#c0392b;}
   .sp-graf-leg{display:flex;align-items:center;gap:6px;justify-content:center;font-size:11px;color:var(--grey-text);margin-top:2px;}
   .sp-graf-leg i{display:inline-block;width:16px;border-top:2px dashed #c0392b;}
+  .sp-graf-leg .sp-leg-sit{display:inline-block;width:8px;height:10px;background:#e5534b;border-radius:1px;}
   /* Spotřeba přes celou obrazovku (iPad, počítač): souhrn a graf vedle sebe, tabulka pod nimi */
   .sp-zavrit{display:none;}
   .zaloha-btns{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
@@ -11626,7 +11627,7 @@ function renderSpotreba() {
     const sirkaKarty = Math.max(240, grafEl.clientWidth || 340);
     const sirka = (sirkaKarty - vlevo - vpravo) / Math.min(12, mesice.length);
     const pas = Math.round(sirka * mesice.length);
-    const max = Math.max(1, ...mesice.map(r => SP_DILY.reduce((a, d) => a + Math.max(0, r[d.k] || 0), 0)));
+    const max = Math.max(1, ...mesice.map(r => Math.max(SP_DILY.reduce((a, d) => a + Math.max(0, r[d.k] || 0), 0), Math.max(0, r.sit || 0))));
     // Hezký krok osy (4 dílky), ať graf nemá nahoře prázdno
     const krok = [100, 200, 250, 400, 500, 600, 750, 1000, 1500, 2000].find(k => k * 4 >= max) || Math.ceil(max / 4000) * 1000;
     const vyska = H - dole - nahore;
@@ -11645,9 +11646,12 @@ function renderSpotreba() {
     const body = [];
     mesice.forEach((r, i) => {
       let y = H - dole;
-      const x = i * sirka + sirka * 0.15;
-      const bw = sirka * 0.7;
-      const titul = mesicNadpis(r.m) + ': ' + spCislo(r.celkova) + ' kWh' + (typeof r.venku === 'number' ? ', venku ' + spFormat(r.venku, 'teplota') : '');
+      // Vedle skládaného sloupce užší červený: kolik z toho šlo ze sítě (rozdíl = z FVE)
+      const maSit = typeof r.sit === 'number';
+      const x = i * sirka + sirka * (maSit ? 0.08 : 0.15);
+      const bw = sirka * (maSit ? 0.56 : 0.7);
+      const titul = mesicNadpis(r.m) + ': ' + spCislo(r.celkova) + ' kWh'
+        + (maSit ? ', ze sítě ' + spCislo(r.sit) + ' kWh, z FVE ' + spCislo(Math.max(0, r.celkova - r.sit)) + ' kWh' : '') + (typeof r.venku === 'number' ? ', venku ' + spFormat(r.venku, 'teplota') : '');
       svg += '<g class="sp-sloupec" data-m="' + r.m + '"' + (r.bezi ? ' opacity="0.45"' : '') + '><title>' + titul + '</title>';
       for (const d of SP_DILY) {
         const v = Math.max(0, r[d.k] || 0);
@@ -11655,6 +11659,11 @@ function renderSpotreba() {
         if (h <= 0) continue;
         y -= h;
         svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + d.barva + '"/>';
+      }
+      if (maSit && r.sit > 0) {
+        const hs = r.sit / (krok * 4) * vyska;
+        svg += '<rect class="sp-sit-sloupec" x="' + (x + bw + sirka * 0.03).toFixed(1) + '" y="' + (H - dole - hs).toFixed(1)
+          + '" width="' + (sirka * 0.22).toFixed(1) + '" height="' + hs.toFixed(1) + '" fill="#e5534b"/>';
       }
       svg += '</g>';
       if (typeof r.venku === 'number') body.push([x + bw / 2, yT(Math.max(tMin, Math.min(tMax, r.venku)))]);
@@ -11672,6 +11681,7 @@ function renderSpotreba() {
     grafEl.className = 'sp-graf';
     grafEl.innerHTML = '<div class="sp-graf-obal">' + osa(vlevo, osaL) + '<div class="sp-graf-posun" id="spGrafPosun">' + svg + '</div>'
       + osa(vpravo, osaP) + '</div>'
+      + (mesice.some(r => typeof r.sit === 'number') ? '<div class="sp-graf-leg"><b class="sp-leg-sit"></b>ze sítě (vedle celkové spotřeby; rozdíl je z FVE)</div>' : '')
       + (body.length ? '<div class="sp-graf-leg"><i></i>průměrná venkovní teplota (pravá osa)</div>' : '')
       + (mesice.length > 12 ? '<div class="sp-graf-leg">← starší měsíce posunem do boku</div>' : '');
     // Nejnovější měsíce vpravo
