@@ -113,6 +113,21 @@ setTimeout(async () => {
   const zal = document.getElementById('topeniZaloha');
   check('bez schránky text k označení', !zal.hidden && /dumW/.test(zal.value), true);
 
+  // Safari: schránka se musí zavolat hned v kliknutí, text dorazí po stažení
+  let poradi = [], item = null;
+  Object.defineProperty(navigator, 'clipboard', { value: {
+    write: async items => { poradi.push('schránka'); item = items[0]; },
+    writeText: async () => { throw new Error('po fetch už ne'); } }, configurable: true });
+  const puvodniFetch = window.fetch;
+  window.fetch = async (url, init) => { poradi.push('fetch'); return puvodniFetch(url, init); };
+  zal.hidden = true;
+  await topeniZkopiruj();
+  check('schránka zavolaná dřív než stažení', poradi.join(' → '), 'schránka → fetch');
+  const blob = item && await item.getType('text/plain');
+  check('  do schránky celá řada', blob ? JSON.parse(await blob.text()).zaznamy[0].dumW : null, 2000);
+  check('  zkopírováno, nic se neoznačuje', /zkopírováno/.test(document.getElementById('topeniStav').textContent) + ' ' + zal.hidden, 'true true');
+  window.fetch = puvodniFetch;
+
   odpoved = { status: 500, data: {} };
   await topeniZkopiruj();
   check('chyba serveru se řekne', document.getElementById('topeniStav').textContent, 'nestáhlo se');

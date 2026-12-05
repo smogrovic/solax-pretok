@@ -4520,21 +4520,49 @@ function diagText(d) {
   return r.join('\n');
 }
 
+// Do schránky i text, který se teprve stahuje. Safari kliknutí uzná, jen když se
+// schránka zavolá hned v něm — po `await fetch` už ne. Proto ClipboardItem
+// s příslibem (zavolá se hned, text dorazí později), pak writeText a nakonec
+// skryté pole s execCommand. → { text, ok }; když se nestáhne, vyhodí chybu.
+async function doSchranky(ziskej) {
+  const p = Promise.resolve().then(ziskej);
+  p.catch(() => {});
+  const cb = navigator.clipboard;
+  if (cb && typeof cb.write === 'function' && typeof ClipboardItem === 'function') {
+    try {
+      await cb.write([new ClipboardItem({ 'text/plain': p.then(t => new Blob([t], { type: 'text/plain' })) })]);
+      return { text: await p, ok: true };
+    } catch {}
+  }
+  const text = await p;
+  try { await cb.writeText(text); return { text, ok: true }; } catch {}
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    if (ok) return { text, ok: true };
+  } catch {}
+  return { text, ok: false };
+}
+
 async function diagZkopiruj() {
   if (!diagBtnEl) return;
   diagBtnEl.disabled = true;
   if (diagStavEl) diagStavEl.textContent = '…';
   try {
-    const res = await fetch('/api/diagnostika');
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = diagText(await res.json());
+    const { text, ok } = await doSchranky(async () => {
+      const res = await fetch('/api/diagnostika');
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return diagText(await res.json());
+    });
     const kb = Math.round(text.length / 1024);
-    let doSchranky = false;
-    try {
-      await navigator.clipboard.writeText(text);
-      doSchranky = true;
-    } catch {}
-    if (doSchranky) {
+    if (ok) {
       if (diagZalohaEl) diagZalohaEl.hidden = true;
       if (diagStavEl) diagStavEl.textContent = `zkopírováno, ${kb} kB`;
     } else {
@@ -11060,14 +11088,10 @@ async function nahrevZkopiruj() {
   const model = huumData && huumData.odhad ? huumData.odhad.model : null;
   const text = JSON.stringify({ ...(saunaNahrevData || { zaznamy: [] }), model, analyza: saunaAnalyzaData }, null, 1);
   const kb = Math.max(1, Math.round(text.length / 1024));
-  let doSchranky = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    doSchranky = true;
-  } catch {}
-  // Schránka nemusí být povolená (Safari bez gesta, http). Aspoň ať jde text
-  // označit rukou, místo aby tlačítko jen mlčelo.
-  if (doSchranky) {
+  const { ok } = await doSchranky(() => text);
+  // Schránka nemusí být povolená (http). Aspoň ať jde text označit rukou,
+  // místo aby tlačítko jen mlčelo.
+  if (ok) {
     if (nahrevZalohaEl) nahrevZalohaEl.hidden = true;
     if (nahrevStavEl) nahrevStavEl.textContent = `zkopírováno, ${kb} kB`;
   } else if (nahrevZalohaEl) {
@@ -11237,24 +11261,24 @@ function renderTopeni() {
 async function topeniZkopiruj() {
   if (!topeniKopirBtnEl) return;
   if (topeniStavEl) topeniStavEl.textContent = 'stahuji…';
-  let text = null;
+  // Schránka se zavolá hned v kliknutí a celá řada do ní doteče po stažení
+  let zamceno = false, vysledek;
   try {
-    const r = await fetch('/api/topeni', { headers: { 'X-Auth-Token': authToken } });
-    if (r.status === 401) { setLocked(true); if (topeniStavEl) topeniStavEl.textContent = 'zamčeno'; return; }
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    text = JSON.stringify(await r.json(), null, 1);
+    vysledek = await doSchranky(async () => {
+      const r = await fetch('/api/topeni', { headers: { 'X-Auth-Token': authToken } });
+      if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return JSON.stringify(await r.json(), null, 1);
+    });
   } catch {
-    if (topeniStavEl) topeniStavEl.textContent = 'nestáhlo se';
+    if (zamceno) setLocked(true);
+    if (topeniStavEl) topeniStavEl.textContent = zamceno ? 'zamčeno' : 'nestáhlo se';
     return;
   }
+  const { text, ok } = vysledek;
   const kb = Math.max(1, Math.round(text.length / 1024));
-  let doSchranky = false;
-  try {
-    await navigator.clipboard.writeText(text);
-    doSchranky = true;
-  } catch {}
-  // Po stažení už Safari kliknutí nemusí uznat — pak aspoň text k ručnímu označení
-  if (doSchranky) {
+  // Jen když schránka nejde vůbec — pak aspoň text k ručnímu označení
+  if (ok) {
     if (topeniZalohaEl) topeniZalohaEl.hidden = true;
     if (topeniStavEl) topeniStavEl.textContent = `zkopírováno, ${kb} kB`;
   } else if (topeniZalohaEl) {
