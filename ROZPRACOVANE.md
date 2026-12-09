@@ -44,12 +44,12 @@ Mřížka v appce po 3 s, celá obrazovka po 1 s; most posílá jen vyžádané 
 **Zbývá:** uživatel zkontroluje ostrost v appce (případně `stredni` = 1280 px) a pošle graf Memory
 z Renderu (pád na paměť 9. 12. 12:11 během série nasazení; zátěžový test kamer bez úniku paměti).
 
-### Kamery po domácí síti (iPad doma) — kód hotový 9. 12., čeká na nasazení u uživatele
+### Kamery po domácí síti (iPad doma) — FUNGUJE od 9. 12. 2026
 
-**Stav:** DSM proxy, certifikát a DNS v Mikrotiku uživatel nastavil a ověřil (iPad vidí stránku
-Synology s platným certifikátem). Kód appky i mostu hotový (KAMERY.md, krok 5). Zbývá: Render env
-`KAMERY_MISTNI_URL`, nahrát nový most na NAS, restart mostu, vyzkoušet na iPadu a mobilu doma
-(Nastavení → Kamery — odkud jdou).
+**Stav:** nasazeno a ověřeno na iPadu („Živě po domácí síti (NAS), obnova po 1,5 s").
+Most na NASu poslouchá na 127.0.0.1:3100, proxy DSM :8443 funguje, Render má `KAMERY_MISTNI_URL`.
+VW most zároveň přešel na kontrolu po 180 s (log „kolo po 180 s", funguje).
+Otevřené: varianta trvalého zobrazení na iPadu (a/b/c), ověřit i telefon doma.
 
 **Plán:** doma appka bere snímky přímo z NASu, mimo domov přes Render.
 - Uživatel: DDNS `něco.synology.me` + Let's Encrypt (bez otevírání portů!), Mikrotik static DNS
