@@ -34,9 +34,11 @@ Zkratky a zpátky do appky se to samo nevrátí.
 `KAMERY.md`). Na NASu je hotový uživatel `most-kamery` (bez přístupu do sdílených složek),
 stažený most a `kamery.config.json` (chmod 600, klíč i heslo vygenerované v terminálu).
 
-**Zbývá:** `KAMERY_KLIC` na Render → profil Divák pro `most-kamery` v Surveillance Station →
-`node kamery-most.js --test` (výpis poslat; GetSnapshot ještě neověřený na skutečném NASu) →
-trvalý běh v hlídači / Plánovači úloh → zkontrolovat stránku Kamery v appce.
+**9. 12. 11:03:** most běží v hlídači (`for m in vysavac zavlaha kamery`), `KAMERY_KLIC` je na
+Renderu, `--test` prošel (Vchod, Parkování, Čerpadla, Zahrada; střední kvalita 230–360 kB/snímek).
+
+**Zbývá:** uživatel zkontroluje stránku Kamery v appce a řekne, jestli stačí střední kvalita, nebo
+přepnout na `nizka` (kvůli mobilním datům ~1 MB/s při 4 kamerách).
 
 ## VW Multivan — živá data přes portál EU Data Act
 
