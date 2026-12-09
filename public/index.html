@@ -316,12 +316,14 @@
   .kal-kamera-obraz .kamera-zprava{font-size:11px;}
   .kal-kamera-nazev{padding:4px 6px;font-size:13px;font-weight:600;color:var(--navy);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .s-kamerami .poc-male{display:none;}
+  .poc-slunce{display:none;font-size:15px;font-weight:500;margin-top:2px;white-space:pre;}
+  .s-kamerami .poc-slunce{display:block;}
   .s-kamerami .poc-scena{height:150px;}
   .s-kamerami .poc-obsah{min-height:100%;justify-content:space-evenly;}
   .s-kamerami .poc-hod{font-size:17px;}
   .s-kamerami .kal-auto{flex-direction:row;align-items:center;gap:10px;padding:8px;}
   .s-kamerami .kal-auto-foto{width:46%;flex:none;border-radius:10px;}
-  .s-kamerami .kal-auto-cislo{flex:1;margin:0;font-size:19px;text-align:left;white-space:normal;line-height:1.15;}
+  .s-kamerami .kal-auto-cislo{flex:1;margin:0;font-size:19px;text-align:left;white-space:pre-line;line-height:1.2;}
   .poc-cekam{text-align:center;font-size:18px;padding:40px 0;}
   .page-tab-kal.wx{color:#2f80d1;}
   /* Telefon: počasí místo celého kalendáře (denní pohled je tu jinak schovaný) */
@@ -15042,11 +15044,14 @@ function renderKalAuta() {
   const vw = [];
   if (a && typeof a.soc === 'number') vw.push(`${a.nabiji ? '⚡' : '🔋'} ${Math.round(a.soc)} %`);
   else if (a && typeof a.palivoPct === 'number') vw.push(`⛽ ${Math.round(a.palivoPct)} %`);
-  if (a && typeof a.dojezdKm === 'number') vw.push(`${vw.length ? '' : '⛽ '}${Math.round(a.dojezdKm).toLocaleString('cs-CZ')} km`);
+  // Dojezd vždy s ikonou paliva jako u BMW; u baterie bez tečky — v úzké kartě
+  // baterie a palivo pod sebou, v široké na jednom řádku (🔋 81 % ⛽ 395 km)
+  const sBaterii = a && typeof a.soc === 'number';
+  if (a && typeof a.dojezdKm === 'number') vw.push(`${vw.length && !sBaterii ? '' : '⛽ '}${Math.round(a.dojezdKm).toLocaleString('cs-CZ')} km`);
   // Bez dojezdu aspoň najeté kilometry (portál VW dojezd u dieselu zatím neposílá)
   if (!vw.length && a && typeof a.km === 'number') vw.push(`${Math.round(a.km).toLocaleString('cs-CZ')} km`);
   obal.replaceChildren(karta('/bmw.jpg', '', 'BMW 420d', bmwText, false),
-    karta('/vw.jpg', 'vw-foto', 'VW Multivan', vw.join(' · '), a && !autoData.zive));
+    karta('/vw.jpg', 'vw-foto', 'VW Multivan', vw.join(sBaterii ? '\n' : ' · '), a && !autoData.zive));
 }
 
 async function bmwVolej(cesta, telo) {
@@ -17242,6 +17247,8 @@ function renderKalPocasi(p, now = Date.now()) {
   const popis = ted.popis ? ted.popis.charAt(0).toUpperCase() + ted.popis.slice(1) : '';
   el('div', 'poc-popis', hlava, popis);
   const minmax = el('div', 'poc-minmax', hlava, `Max ${st(p.maxC)}  Min ${st(p.minC)}`);
+  // Východ a západ slunce pod Max/Min — na iPadu s kamerami, kde dlaždice Slunce není
+  if (p.vychodMs || p.zapadMs) el('div', 'poc-slunce', hlava, `🌅 ${p.vychodMs ? hm(p.vychodMs) : '–'}   🌇 ${p.zapadMs ? hm(p.zapadMs) : '–'}`);
   // Pro srovnání: co měří venkovní čidlo tepelného čerpadla (menším písmem na stejném řádku)
   const tcVenku = ((airconData && airconData.aquarea) || [])[0];
   if (tcVenku && typeof tcVenku.venku === 'number') el('span', 'poc-tc', minmax, 'čidlo TČ ' + st(tcVenku.venku));

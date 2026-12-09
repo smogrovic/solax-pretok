@@ -612,10 +612,10 @@ setTimeout(async () => {
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 81, dojezdKm: 395 } });
     const ka2 = [...auta.querySelectorAll('.kal-auto')];
     const cisla = ka2.map(k => k.querySelector('.kal-auto-cislo'));
-    check('  pod fotkou jen dojezd / nabití', cisla.map(c => c.textContent).join(' | ') + ' ' + ka2.map(k => k.children.length).join(''), '⛽ 612 km | 🔋 81 % · 395 km 22');
+    check('  pod fotkou jen dojezd / nabití', cisla.map(c => c.textContent).join(' | ') + ' ' + ka2.map(k => k.children.length).join(''), '⛽ 612 km | 🔋 81 %\\n⛽ 395 km 22');
     check('  tučně a uprostřed', cisla.every(c => getComputedStyle(c).fontWeight >= 700 && getComputedStyle(c).textAlign === 'center'), true);
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 64, dojezdKm: 300, nabiji: true } });
-    check('  VW při nabíjení blesk', auta.querySelectorAll('.kal-auto-cislo')[1].textContent, '⚡ 64 % · 300 km');
+    check('  VW při nabíjení blesk', auta.querySelectorAll('.kal-auto-cislo')[1].textContent, '⚡ 64 %\\n⛽ 300 km');
     renderAuto({ kdy: Date.now(), zive: true, stav: { km: 64063, zamek: 'zamčeno' } });
     check('  VW diesel bez dojezdu: aspoň km', auta.querySelectorAll('.kal-auto-cislo')[1].textContent.replace(/\\u00a0/g, ' '), '64 063 km');
     renderAuto({ kdy: Date.now(), zive: true, stav: { palivoPct: 55, dojezdKm: 610 } });
