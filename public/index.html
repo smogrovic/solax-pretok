@@ -18107,7 +18107,15 @@ if (prihlaseniKartaEl) {
   let celaId = null;
   let vidim = false, bezi = false, casovac = null, seznamKdy = 0, zastaveno = '', start = 0;
 
+  // Pojistka pro iPad, který leží zapnutý: bez dotyku 10 min se stahování zastaví
+  const NECINNOST_MS = 10 * 60000;
+  let posledniDotyk = Date.now();
   const aktivni = () => vidim && document.visibilityState === 'visible' && !zastaveno;
+  function dotyk() {
+    posledniDotyk = Date.now();
+    if (zastaveno === 'necinnost') { zastaveno = ''; spust(); }
+  }
+  for (const u of ['pointerdown', 'keydown', 'wheel']) document.addEventListener(u, dotyk, { passive: true });
 
   function zprava(cil, text) {
     cil.zprava.textContent = text;
@@ -18167,7 +18175,7 @@ if (prihlaseniKartaEl) {
     stavEl.textContent = !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
       : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
-      : 'Živě, snímek za sekundu. Klepni na kameru pro celou obrazovku.';
+      : 'Živě, obnova po 3 s. Klepni na kameru: přes celou obrazovku po 1 s.';
   }
 
   async function snimek(id, cil) {
@@ -18197,6 +18205,12 @@ if (prihlaseniKartaEl) {
   async function tik() {
     casovac = null;
     if (!aktivni() || bezi) return;
+    if (Date.now() - posledniDotyk > NECINNOST_MS) {
+      zastaveno = 'necinnost';
+      stavEl.textContent = 'Pozastaveno po 10 min bez dotyku — klepni kamkoli a kamery naskočí.';
+      zastav();
+      return;
+    }
     bezi = true;
     const zacatek = Date.now();
     try {
