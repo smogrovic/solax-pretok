@@ -27,6 +27,7 @@ check('  jinak beze změny', s.telo.replace(`<script>window.APP_BUILD = "${otisk
 // takže po nasazení přijde nová. no-store by ji stahoval celou při každém otevření.
 check('  ověřit při každém otevření, html', [s.h['Cache-Control'], s.typ].join(' '), 'no-cache html');
 check('  ETag = otisk verze', s.h.ETag, `"${otisk}"`);
+check('  hlavička pro service worker (pozná stránku appky)', s.h['X-Appka-Build'], otisk);
 check('/index.html taky', volej('/index.html').telo === s.telo, true);
 check('otisk se mění jen se stránkou', crypto.createHash('sha256').update(html + ' ').digest('hex').slice(0, 12) !== otisk, true);
 konec();

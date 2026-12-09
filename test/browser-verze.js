@@ -58,7 +58,8 @@ setTimeout(async () => {
   check('Načíst: fetch ./ s cache reload, pak location.reload i při chybě',
     /try \\{ await fetch\\('\\.\\/', \\{ cache: 'reload' \\}\\); \\} catch \\{[^}]*\\}\\s*location\\.reload\\(\\);/.test(src), true);
   check('kontroly: 20 s po startu a každých 5 min', /setTimeout\\(zkontroluj, 20000\\)/.test(src) && /setInterval\\(zkontroluj, 5 \\* 60000\\)/.test(src), true);
-  check('žádný nový service worker', (src.match(/serviceWorker/g) || []).length, 0);
+  check('service worker: registrace sw.js a zpráva o nové verzi',
+    /serviceWorker\\.register\\('sw\\.js'\\)/.test(src) && /'appka-nova'.*novaVerzeZkontroluj\\(\\)/.test(src), true);
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message); }
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;
   const pre = document.createElement('pre');

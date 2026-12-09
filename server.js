@@ -598,6 +598,8 @@ app.get(['/', '/index.html'], (req, res, next) => {
   // nestahuje; po nasazení se otisk změní a přijde nová. Dřív no-store = pokaždé celá.
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('ETag', `"${appVerze.build}"`);
+  // Podle téhle hlavičky service worker pozná stránku appky (přihlašovací stránku neukládá)
+  res.setHeader('X-Appka-Build', appVerze.build);
   res.type('html').send(appVerze.html);
 });
 app.get('/version.json', (req, res) => {

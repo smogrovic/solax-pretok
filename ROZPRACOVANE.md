@@ -62,10 +62,13 @@ Synology s platným certifikátem). Kód appky i mostu hotový (KAMERY.md, krok 
   ne v repu (je veřejné). CPU NASu s otevřenou stránkou Kamery: 23 %.
 - Otevřené: jaký iPad (OLED = pozor na vypálení), varianta zobrazení 24/7 (a/b/c).
 
-## Rychlejší start appky (varianta a) — až řekne uživatel
+## Rychlejší start appky (varianta a) — nasazeno 9. 12.
 
-Service worker: appka se otevře okamžitě z uložené kopie, data dotáhne SSE, lišta „nová verze"
-zůstává. Už nasazeno: index.html no-cache + ETag (304 místo 835 kB při každém otevření).
+Service worker (`public/sw.js`): stránka appky se otevře z uložené kopie a na pozadí se stáhne
+aktuální; jiná verze → hned lišta „Je nová verze". Ukládá se jen stránka s hlavičkou
+`X-Appka-Build` (ne přihlášení, ne /api, ne kamery); přihlašovací stránka ze serveru kopii
+smaže a appka se přenačte na přihlášení. Dřív: index.html no-cache + ETag (304).
+Zkontrolovat u uživatele: iPad/telefon po druhém otevření naskočí hned, lišta po nasazení chodí.
 
 ## VW Multivan — živá data přes portál EU Data Act
 

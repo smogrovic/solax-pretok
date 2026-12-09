@@ -4519,6 +4519,11 @@
 <script>
 // Přihlášení vypršelo nebo bylo zrušené: server u /api vrátí 401 s X-Prihlaseni —
 // appka se znovu načte a server místo ní ukáže přihlašovací stránku.
+// Uloženou kopii appky (service worker) je přitom potřeba zahodit, jinak by se
+// místo přihlášení otevřela znovu ona.
+async function appkaZapomen() {
+  try { if ('caches' in window) await caches.delete('smg-appka'); } catch {}
+}
 (function () {
   const puvodni = window.fetch.bind(window);
   let jednou = false;
@@ -4526,7 +4531,7 @@
     const r = await puvodni(...args);
     if (r.status === 401 && !jednou && r.headers && r.headers.get && r.headers.get('X-Prihlaseni') === 'nutne') {
       jednou = true;
-      location.reload();
+      appkaZapomen().then(() => location.reload());
     }
     return r;
   };
@@ -18015,6 +18020,7 @@ if (prihlaseniKartaEl) {
   document.getElementById('prihlaseniOdhlasit').addEventListener('click', async () => {
     if (!(await zeptejSe('Odhlásit toto zařízení?', 'Pak se tu bude potřeba znovu přihlásit (Google, odkaz z e-mailu nebo kód).'))) return;
     try { await fetch('/api/auth/odhlasit', { method: 'POST' }); } catch {}
+    await appkaZapomen();
     location.reload();
   });
   document.getElementById('prihlaseniKodBtn').addEventListener('click', async () => {
@@ -18045,7 +18051,19 @@ if (prihlaseniKartaEl) {
 // Server při každém nasazení spočítá otisk stránky (window.APP_BUILD) a dává ho na
 // version.json. Appka z ikony na ploše (iPad, iPhone) se sama nezavře, takže se
 // version.json ptáme: 20 s po spuštění, při každém návratu do appky a každých 5 min.
-// Při rozdílu jednou ukážeme dole lištu s „Načíst". Bez service workeru.
+// Při rozdílu jednou ukážeme dole lištu s „Načíst".
+// Rychlý start: service worker (sw.js) appku otevře z uložené kopie a na pozadí
+// stáhne aktuální. Když se liší, dá vědět hned (zpráva níž) — lišta naskočí bez čekání.
+if ('serviceWorker' in navigator && window.APP_BUILD) {
+  navigator.serviceWorker.addEventListener('message', e => {
+    const typ = e.data && e.data.typ;
+    if (typ === 'appka-nova' && window.novaVerzeZkontroluj) window.novaVerzeZkontroluj();
+    if (typ === 'prihlaseni') location.reload();     // uložená appka, ale přihlášení už neplatí
+  });
+  window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+  // Otevřeno z uložené kopie: verzi ověřit hned, ne až za 20 s (pojistka ke zprávě výš)
+  if (navigator.serviceWorker.controller) setTimeout(() => window.novaVerzeZkontroluj && window.novaVerzeZkontroluj(), 4000);
+}
 (function () {
   const mam = window.APP_BUILD;
   if (!mam) return;   // lokální vývoj (stránka bez otisku)
