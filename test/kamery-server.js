@@ -133,6 +133,23 @@ nadpis('3) Snímky jen při dívání');
 
 nadpis('4) Dlouhý dotaz mostu');
 {
+  // Po restartu serveru (nasazení) seznam chybí: most se to dozví, ale ne okamžitou
+  // odpovědí — starší most by se jinak točil v rychlé smyčce.
+  const h = build();
+  const c = h.most('GET /api/kamery/most/cekej');
+  check('po restartu bez seznamu: most normálně čeká', c.out, null);
+  const z = h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' });
+  check('  appka ví, že seznam ještě nepřišel', z.out.seznamZnamy + ' ' + z.out.most, 'false true');
+  h.api.cekajici[0].casovac._onTimeout();
+  check('  odpověď mostu řekne „pošli seznam"', c.out && c.out.seznam, true);
+  h.most('POST /api/kamery/most/seznam', { body: SEZNAM });
+  check('  po seznamu už ne', h.most('POST /api/kamery/most/seznam', { body: SEZNAM }).out.ok, true);
+  const c2 = h.most('GET /api/kamery/most/cekej');
+  h.api.cekajici[0].casovac._onTimeout();
+  check('  další odpovědi bez značky', c2.out.seznam, false);
+  check('  appka seznam zná', h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' }).out.seznamZnamy, true);
+}
+{
   const h = build();
   h.most('POST /api/kamery/most/seznam', { body: SEZNAM });
   const c = h.most('GET /api/kamery/most/cekej');

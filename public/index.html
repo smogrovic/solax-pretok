@@ -18164,6 +18164,7 @@ if (prihlaseniKartaEl) {
     seznamKdy = Date.now();
     if (JSON.stringify(nove) !== JSON.stringify(kamery)) { kamery = nove; kresliMrizku(); }
     stavEl.textContent = !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
+      : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
       : 'Živě, snímek za sekundu. Klepni na kameru pro celou obrazovku.';
   }
@@ -18198,7 +18199,8 @@ if (prihlaseniKartaEl) {
     bezi = true;
     const zacatek = Date.now();
     try {
-      if (!seznamKdy || zacatek - seznamKdy > SEZNAM_PO_MS) await nactiSeznam();
+      // Bez kamer (most se zrovna připojuje) se seznam zkouší častěji
+      if (!seznamKdy || zacatek - seznamKdy > (kamery.length ? SEZNAM_PO_MS : 5000)) await nactiSeznam();
       if (aktivni()) {
         const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo').map(k => k.id);
         await Promise.all(ids.map(id => snimek(id, celaId ? celaCil : dlazdice.get(id)).catch(() => {})));

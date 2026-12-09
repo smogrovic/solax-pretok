@@ -194,7 +194,7 @@ async function appka(nastaveni, cesta, { metoda = 'GET', json, jpeg } = {}) {
   if (res.status === 401) throw new Error('appka nebere klíč — "klic" musí být stejný jako KAMERY_KLIC na Renderu');
   if (!res.ok) throw new Error(`appka odpověděla HTTP ${res.status}`);
   const data = await res.json().catch(() => ({}));
-  return Array.isArray(data.chci) ? data.chci.map(String) : [];
+  return { chci: Array.isArray(data.chci) ? data.chci.map(String) : [], seznam: data.seznam === true };
 }
 
 const posliSeznam = (nastaveni, kamery) => appka(nastaveni, '/api/kamery/most/seznam', { metoda: 'POST', json: { kamery } });
@@ -214,7 +214,10 @@ async function kolo(nastaveni, stav, pis = zapis, ted = Date.now) {
     stav.seznamKdy = ted();
     pis(`kamery: ${stav.kamery.map(k => k.nazev).join(', ') || 'žádná'}`);
   }
-  const chci = (await cekej(nastaveni)).filter(id => stav.kamery.some(k => k.id === id));
+  const odpoved = await cekej(nastaveni);
+  // Server po restartu seznam nezná → poslat ho v příštím kole hned, ne až za deset minut
+  if (odpoved.seznam) stav.seznamKdy = 0;
+  const chci = odpoved.chci.filter(id => stav.kamery.some(k => k.id === id));
   if (!chci.length) return chci;
   const vysledky = await Promise.allSettled(chci.map(async id => {
     const jpeg = await snimek(nastaveni, stav, id);

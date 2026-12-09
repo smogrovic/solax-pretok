@@ -12570,6 +12570,7 @@ const KAMERY_MAX = 16;
 
 let kameryMostKdy = 0;
 let kamerySeznam = [];                 // [{ id, nazev, stav }] jak je hlásí most
+let kamerySeznamKdy = 0;               // 0 = od startu serveru most seznam ještě neposlal
 const kameryZajem = new Map();         // id → kdy se naposledy appka ptala
 const kamerySnimky = new Map();        // id → { jpeg, t }
 let kameryCekajici = [];               // otevřené dlouhé dotazy mostu
@@ -12596,10 +12597,16 @@ function kameryUklid(now = Date.now()) {
   for (const [id, s] of kamerySnimky) if (now - s.t >= KAMERY_SNIMEK_PLATI_MS) kamerySnimky.delete(id);
 }
 
+// `seznam: true` = server seznam kamer nezná (restart po nasazení) → most ho pošle hned,
+// ne až za deset minut. Jinak by appka mezitím psala, že žádná kamera není.
+function kameryProMost(now = Date.now()) {
+  return { chci: kameryChci(now), seznam: !kamerySeznamKdy };
+}
+
 function kameryOdpovezMostu(c, now = Date.now()) {
   clearTimeout(c.casovac);
   if (c.res.headersSent) return;
-  c.res.json({ chci: kameryChci(now) });
+  c.res.json(kameryProMost(now));
 }
 
 // Někdo se začal dívat → čekající most hned pustit
@@ -12644,7 +12651,7 @@ function kameryDivakOk(req, res) {
 app.get('/api/kamery', (req, res) => {
   if (!kameryDivakOk(req, res)) return;
   const now = Date.now();
-  res.json({ most: kameryZive(now), kdy: kameryMostKdy || null, kamery: kamerySeznam });
+  res.json({ most: kameryZive(now), kdy: kameryMostKdy || null, seznamZnamy: !!kamerySeznamKdy, kamery: kamerySeznam });
 });
 
 app.get('/api/kamery/snimek', (req, res) => {
@@ -12668,7 +12675,7 @@ app.post('/api/kamery/most/seznam', (req, res) => {
   if (!seznam) return res.status(400).json({ error: 'Chybí seznam kamer.' });
   const bylTicho = !kameryZive();
   kamerySeznam = seznam;
-  kameryMostKdy = Date.now();
+  kameryMostKdy = kamerySeznamKdy = Date.now();
   for (const id of [...kamerySnimky.keys()]) if (!kameryZname(id)) kamerySnimky.delete(id);
   if (bylTicho) addLog(`Kamery: most na NASu se ozval (${seznam.length} kamer)`);
   res.json({ ok: true, chci: kameryChci() });
@@ -12680,7 +12687,9 @@ app.get('/api/kamery/most/cekej', (req, res) => {
   const now = Date.now();
   kameryMostKdy = now;
   kameryUklid(now);
-  if (kameryChci(now).length) return res.json({ chci: kameryChci(now) });
+  // Neznámý seznam se NEřeší okamžitou odpovědí: starší most značku `seznam` nezná
+  // a točil by se v rychlé smyčce. Dozví se ji v běžné odpovědi (nejpozději za 25 s).
+  if (kameryChci(now).length) return res.json(kameryProMost(now));
   const c = { res };
   c.casovac = setTimeout(() => {
     kameryCekajici = kameryCekajici.filter(x => x !== c);

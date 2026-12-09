@@ -25,7 +25,7 @@ const ZAKLAD = { klic: 'K-MOSTU', uzivatel: 'most', heslo: 'TAJNE-HESLO' };
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 
 // Falešný NAS (DSM Web API) a falešná appka
-function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () => ({ success: true, data: { sid: 'SID-1' } }) } = {}) {
+function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () => ({ success: true, data: { sid: 'SID-1' } }), znacka = false } = {}) {
   const videno = { nas: [], appka: [], loginy: 0 };
   let kolo = 0;
   const odpoved = (stav, telo, typ = 'application/json') => ({
@@ -56,7 +56,7 @@ function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () =
       return odpoved(404, {});
     }
     videno.appka.push({ cesta: u.pathname + u.search, metoda: opts.method || 'GET', hlavicky: opts.headers || {}, body: opts.body });
-    if (u.pathname === '/api/kamery/most/cekej') return odpoved(200, { chci: chci[Math.min(kolo++, chci.length - 1)] });
+    if (u.pathname === '/api/kamery/most/cekej') return odpoved(200, { chci: chci[Math.min(kolo++, chci.length - 1)], seznam: znacka });
     return odpoved(200, { ok: true, chci: [] });
   };
   return videno;
@@ -112,6 +112,18 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
     const chci = await M.kolo(NAST, stav, () => {});
     check('nikdo se nedívá → žádný snímek', chci.length + ' ' + v.nas.some(x => x.p.method === 'GetSnapshot'), '0 false');
+    // Server po restartu seznam nezná → most ho pošle hned v dalším kole
+    v.appka.length = 0;
+    await M.kolo(NAST, stav, () => {});
+    check('bez značky se seznam znovu neposílá', v.appka.some(x => x.cesta === '/api/kamery/most/seznam'), false);
+  }
+  {
+    const v = podstrc({ chci: [[]], znacka: true });
+    const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+    await M.kolo(NAST, stav, () => {});
+    v.appka.length = 0;
+    await M.kolo(NAST, stav, () => {});
+    check('server řekne „pošli seznam" → most ho pošle hned', v.appka.filter(x => x.cesta === '/api/kamery/most/seznam').length, 1);
   }
 
   nadpis('3) Chyby');
