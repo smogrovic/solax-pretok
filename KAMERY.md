@@ -52,7 +52,13 @@ Vytvoř `kamery.config.json` (třeba přes `vi`):
 
 Pak `chmod 600 kamery.config.json`. Most se jinak nespustí, protože je v souboru heslo.
 
-`kvalita`: `vysoka` | `stredni` | `nizka`. Střední je kompromis mezi ostrostí a daty v mobilu.
+`kvalita` určuje šířku snímku:
+- `vysoka`: plné Full HD, asi 300 kB
+- `stredni`: 1280 px
+- `nizka`: 640 px, desítky kB
+
+Surveillance Station u snímku profil streamu ignoruje a vždy pošle Full HD. Snímek proto zmenšuje
+most sám přes ffmpeg na NASu (`/bin/ffmpeg`). Když zmenšení selže, pošle plnou velikost.
 
 **Vyzkoušení** (jen NAS, appky se netýká):
 

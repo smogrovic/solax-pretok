@@ -21,7 +21,8 @@ function konfig(data, mode = 0o600) {
   fs.chmodSync(c, mode);
   return c;
 }
-const ZAKLAD = { klic: 'K-MOSTU', uzivatel: 'most', heslo: 'TAJNE-HESLO' };
+// "ffmpeg": "" = bez zmenšování, ať sada nezávisí na tom, jestli stroj ffmpeg má
+const ZAKLAD = { klic: 'K-MOSTU', uzivatel: 'most', heslo: 'TAJNE-HESLO', ffmpeg: '' };
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 
 // Falešný NAS (DSM Web API) a falešná appka
@@ -153,7 +154,53 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     check('ne-JPEG z NASu odmítnut', /JPEG/.test(chyba), true);
   }
 
-  nadpis('4) --test (jen NAS)');
+  nadpis('4) Zmenšení snímku (ffmpeg)');
+  {
+    const n = M.nactiNastaveni(konfig({ ...ZAKLAD, kvalita: 'nizka', ffmpeg: '/x/ffmpeg' })).nastaveni;
+    check('nízká kvalita = 640 px', n.sirka, 640);
+    check('cesta k ffmpeg z konfigurace', n.ffmpeg, '/x/ffmpeg');
+    check('vysoká kvalita nezmenšuje', M.nactiNastaveni(konfig({ ...ZAKLAD, kvalita: 'vysoka' })).nastaveni.sirka, 0);
+    // Falešný ffmpeg: vypíše malý JPEG, nebo spadne
+    const dobry = path.join(slozka, 'ffmpeg-dobry'), spatny = path.join(slozka, 'ffmpeg-spatny');
+    fs.writeFileSync(dobry, '#!/bin/sh\ncat >/dev/null\nprintf "\\377\\330MALY"\n', { mode: 0o755 });
+    fs.writeFileSync(spatny, '#!/bin/sh\ncat >/dev/null\necho rozbite >&2\nexit 1\n', { mode: 0o755 });
+    const VELKY = Buffer.concat([Buffer.from([0xff, 0xd8]), Buffer.alloc(5000, 1)]);
+    const mensi = await M.zmensi({ sirka: 640, ffmpeg: dobry }, VELKY);
+    check('zmenšený snímek z ffmpeg', mensi.toString('latin1').slice(2), 'MALY');
+    let chyba = '';
+    try { await M.zmensi({ sirka: 640, ffmpeg: spatny }, VELKY); } catch (e) { chyba = e.message; }
+    check('spadlý ffmpeg = chyba s důvodem', /skončil 1 rozbite/.test(chyba), true);
+    check('bez ffmpeg se nezmenšuje', (await M.zmensi({ sirka: 640, ffmpeg: '' }, VELKY)).length, VELKY.length);
+
+    // V kole: rozbitý ffmpeg → appka dostane aspoň plný snímek, chyba ve výpisu jednou
+    const v = podstrc({ chci: [['1'], ['1']], snimek: () => ({ jpeg: VELKY }) });
+    const nast = { ...NAST, sirka: 640, ffmpeg: spatny };
+    const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+    const vypis = [];
+    await M.kolo(nast, stav, t => vypis.push(t));
+    await M.kolo(nast, stav, t => vypis.push(t));
+    const poslane = v.appka.filter(x => x.cesta.startsWith('/api/kamery/most/snimek'));
+    check('  appka dostala plný snímek', poslane.length + ' ' + poslane[0].body.length, '2 ' + VELKY.length);
+    check('  chyba zmenšení ve výpisu jen jednou', vypis.filter(t => /posílám plnou velikost/.test(t)).length, 1);
+    const v2 = podstrc({ chci: [['1']], snimek: () => ({ jpeg: VELKY }) });
+    await M.kolo({ ...NAST, sirka: 640, ffmpeg: dobry }, { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' }, () => {});
+    const malý = v2.appka.find(x => x.cesta.startsWith('/api/kamery/most/snimek'));
+    check('  s funkčním ffmpeg jde appce zmenšený', malý.body.toString('latin1').slice(2), 'MALY');
+
+    // Skutečný ffmpeg, pokud ho stroj má (na NASu je v /bin/ffmpeg)
+    const opravdovy = ['/bin/ffmpeg', '/usr/bin/ffmpeg'].find(f => fs.existsSync(f));
+    if (opravdovy) {
+      const vstup = path.join(slozka, 'fullhd.jpg');
+      require('child_process').execFileSync(opravdovy,
+        ['-loglevel', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc2=size=1920x1080', '-frames:v', '1', vstup]);
+      const ven = await M.zmensi({ sirka: 640, ffmpeg: opravdovy }, fs.readFileSync(vstup));
+      const rozmer = require('child_process').execFileSync(opravdovy.replace(/ffmpeg$/, 'ffprobe'),
+        ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', '-'], { input: ven }).toString().trim();
+      check('  skutečný ffmpeg: Full HD → 640×360', rozmer, '640,360');
+    }
+  }
+
+  nadpis('5) --test (jen NAS)');
   {
     const v = podstrc();
     const vypis = [];

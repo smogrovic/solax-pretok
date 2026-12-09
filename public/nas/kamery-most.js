@@ -22,7 +22,9 @@
 //     "kvalita": "stredni"
 //   }
 // Nepovinné: "appka" (výchozí Render), "nas" (výchozí http://127.0.0.1:5000),
-// "kvalita" vysoka | stredni | nizka, "interval" v sekundách (1–10, výchozí 1).
+// "kvalita" vysoka (plné Full HD) | stredni (1280 px) | nizka (640 px) — zmenšuje
+// ffmpeg na NASu (/bin/ffmpeg; jinou cestu dá "ffmpeg", "" = nezmenšovat),
+// "interval" v sekundách (1–10, výchozí 1).
 //
 // Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
 //   node /volume1/family/scripts/kamery/kamery-most.js --test
@@ -43,6 +45,11 @@ const NAS_CEKANI_MS = 10000;
 const PAUZA_PO_CHYBE_S = 30;
 const SEZNAM_KAZDYCH_MS = 10 * 60000;
 const KVALITY = { vysoka: 0, stredni: 1, nizka: 2 };
+// Surveillance Station profil u snímku ignoruje (vždy Full HD ~300 kB), takže
+// snímek zmenšuje most sám přes ffmpeg na NASu. 0 = nezmenšovat.
+const SIRKY = { vysoka: 0, stredni: 1280, nizka: 640 };
+const FFMPEG_KDE = ['/bin/ffmpeg', '/usr/bin/ffmpeg', '/var/packages/ffmpeg/target/bin/ffmpeg'];
+const FFMPEG_CEKANI_MS = 5000;
 // Chyby Surveillance Station, po kterých je potřeba se přihlásit znovu
 const CHYBY_RELACE = [105, 106, 107, 119];
 
@@ -76,11 +83,55 @@ function nactiNastaveni(cesta = KONFIG) {
   if (!(kvalita in KVALITY)) return { chyba: `Neznámá kvalita "${kvalita}" — jde vysoka, stredni, nizka.` };
   const zadany = Number(data.interval);
   const interval = Number.isFinite(zadany) && zadany >= 1 && zadany <= INTERVAL_MAX_S ? Math.round(zadany) : INTERVAL_S;
+  // ffmpeg: z konfigurace ("ffmpeg": cesta, nebo "" = nezmenšovat), jinak první nalezený
+  const ffmpeg = typeof data.ffmpeg === 'string' ? data.ffmpeg.trim()
+    : (FFMPEG_KDE.find(f => { try { fs.accessSync(f, fs.constants.X_OK); return true; } catch { return false; } }) || '');
   return { nastaveni: {
     appka: (text(data.appka) || APPKA_VYCHOZI).replace(/\/+$/, ''),
     nas: (text(data.nas) || NAS_VYCHOZI).replace(/\/+$/, ''),
-    klic, uzivatel, heslo, profil: KVALITY[kvalita], interval
+    klic, uzivatel, heslo, profil: KVALITY[kvalita], interval,
+    sirka: SIRKY[kvalita], ffmpeg
   } };
+}
+
+// ---------- Zmenšení snímku (ffmpeg na NASu) ----------
+
+const jeJpeg = b => Buffer.isBuffer(b) && b.length >= 4 && b[0] === 0xff && b[1] === 0xd8;
+
+function zmensi(nastaveni, jpeg) {
+  if (!nastaveni.sirka || !nastaveni.ffmpeg) return Promise.resolve(jpeg);
+  return new Promise((resolve, reject) => {
+    const { spawn } = require('node:child_process');
+    const p = spawn(nastaveni.ffmpeg, [
+      '-hide_banner', '-loglevel', 'error', '-f', 'jpeg_pipe', '-i', 'pipe:0',
+      '-vf', `scale=${nastaveni.sirka}:-2`, '-q:v', '6', '-frames:v', '1', '-f', 'mjpeg', 'pipe:1'
+    ], { stdio: ['pipe', 'pipe', 'pipe'] });
+    const ven = [], chyby = [];
+    const casovac = setTimeout(() => { p.kill('SIGKILL'); reject(new Error('zmenšení: ffmpeg neodpověděl')); }, FFMPEG_CEKANI_MS);
+    p.stdout.on('data', d => ven.push(d));
+    p.stderr.on('data', d => chyby.push(d));
+    p.on('error', e => { clearTimeout(casovac); reject(new Error(`zmenšení: ${e.message}`)); });
+    p.on('close', kod => {
+      clearTimeout(casovac);
+      const vysledek = Buffer.concat(ven);
+      if (kod === 0 && jeJpeg(vysledek)) return resolve(vysledek);
+      reject(new Error(`zmenšení: ffmpeg skončil ${kod} ${Buffer.concat(chyby).toString().trim().slice(0, 120)}`));
+    });
+    p.stdin.on('error', () => {});
+    p.stdin.end(jpeg);
+  });
+}
+
+// Zmenšit, a když to nejde, poslat aspoň původní snímek (chyba se zapíše jednou)
+async function zmensiNeboPuvodni(nastaveni, stav, jpeg, pis) {
+  try {
+    const mensi = await zmensi(nastaveni, jpeg);
+    if (stav.chybaZmenseni) { pis('zmenšování snímků zase jde'); stav.chybaZmenseni = ''; }
+    return mensi;
+  } catch (e) {
+    if (stav.chybaZmenseni !== e.message) { pis(`${e.message} — posílám plnou velikost`); stav.chybaZmenseni = e.message; }
+    return jpeg;
+  }
 }
 
 // ---------- Surveillance Station (Web API na NASu) ----------
@@ -220,7 +271,7 @@ async function kolo(nastaveni, stav, pis = zapis, ted = Date.now) {
   const chci = odpoved.chci.filter(id => stav.kamery.some(k => k.id === id));
   if (!chci.length) return chci;
   const vysledky = await Promise.allSettled(chci.map(async id => {
-    const jpeg = await snimek(nastaveni, stav, id);
+    const jpeg = await zmensiNeboPuvodni(nastaveni, stav, await snimek(nastaveni, stav, id), pis);
     await posliSnimek(nastaveni, id, jpeg);
   }));
   const chyby = vysledky.filter(v => v.status === 'rejected').map(v => v.reason);
@@ -284,25 +335,25 @@ async function test(cesta = KONFIG, pis = zapis) {
     pis('přihlášení do Surveillance Station: OK');
     const kamery = await nactiKamery(nastaveni, stav);
     if (!kamery.length) { pis('Surveillance Station nehlásí žádnou kameru (má uživatel oprávnění je vidět?)'); return 1; }
+    pis(nastaveni.sirka && nastaveni.ffmpeg
+      ? `zmenšení na ${nastaveni.sirka} px přes ${nastaveni.ffmpeg}` : 'bez zmenšení (plná velikost)');
     for (const k of kamery) {
       try {
         const jpeg = await snimek(nastaveni, stav, k.id);
-        pis(`  ${k.id}  ${k.nazev}: snímek ${Math.round(jpeg.length / 1024)} kB`);
+        const kb = b => Math.round(b.length / 1024);
+        let mensi = '';
+        if (nastaveni.sirka && nastaveni.ffmpeg) {
+          const zacatek = Date.now();
+          try {
+            const m = await zmensi(nastaveni, jpeg);
+            mensi = ` → ${kb(m)} kB (zmenšení ${Date.now() - zacatek} ms)`;
+          } catch (e) {
+            mensi = ` → ${e.message}`;
+          }
+        }
+        pis(`  ${k.id}  ${k.nazev}: snímek ${kb(jpeg)} kB${mensi}`);
       } catch (e) {
         pis(`  ${k.id}  ${k.nazev}: ${e.message}`);
-      }
-    }
-    // Která kombinace verze API a profilu streamu dá menší snímek (první kamera)
-    const k = kamery[0];
-    pis(`zkouška profilů na kameře ${k.nazev}:`);
-    for (const verze of [...new Set([1, stav.api.kamera.verze])]) {
-      for (const [jmeno, profil] of Object.entries(KVALITY)) {
-        try {
-          const jpeg = await snimek(nastaveni, stav, k.id, { verze, profil });
-          pis(`  verze ${verze}, ${jmeno}: ${Math.round(jpeg.length / 1024)} kB`);
-        } catch (e) {
-          pis(`  verze ${verze}, ${jmeno}: ${e.message}`);
-        }
       }
     }
     return 0;
@@ -321,6 +372,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, CHYBY_RELACE, ChybaRelace,
+  SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, SIRKY, CHYBY_RELACE, ChybaRelace, zmensi,
   nactiNastaveni, zjistiApi, prihlas, nactiKamery, snimek, appka, kolo, hlavni, test, vysvetliPrihlaseni
 };
