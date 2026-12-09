@@ -27,6 +27,10 @@
 // "interval" v sekundách (1–10, výchozí 1),
 // "kvalitaDoma" (výchozí vysoka = plná velikost bez zmenšení) pro snímky po domácí síti,
 // "mistniPort" (výchozí 3100) — za reverzní proxy DSM https://<doména>:8443.
+// "kamera": {"uzivatel": "…", "heslo": "…"} — snímek přímo z kamer Hikvision (živý,
+//   bez čekání na klíčový snímek záznamu). Uživatel na kamerách jen pro prohlížení.
+//   IP adresy kamer se berou ze Surveillance Station; jinak "kameraIp": {"Vchod": "192.168.x.y"}.
+//   Když kamera nejde, snímek se vezme ze Surveillance Station jako dřív.
 //
 // Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
 //   node /volume1/family/scripts/kamery/kamery-most.js --test
@@ -61,6 +65,8 @@ const MISTNI_PORT = 3100;          // za reverzní proxy DSM (https://<doména>:
 const MISTNI_CERSTVY_MS = 300;     // snímek mladší než tohle se pošle znovu (víc zařízení najednou; appka doma jede naplno)
 // Chyby Surveillance Station, po kterých je potřeba se přihlásit znovu
 const CHYBY_RELACE = [105, 106, 107, 119];
+const KAMERA_CEKANI_MS = 4000;
+const KAMERA_KANAL = 101;           // hlavní proud (plné rozlišení); 102 = vedlejší, menší
 
 const pauza = ms => new Promise(r => setTimeout(r, ms));
 
@@ -102,7 +108,22 @@ function nactiNastaveni(cesta = KONFIG) {
   // ffmpeg: z konfigurace ("ffmpeg": cesta, nebo "" = nezmenšovat), jinak první nalezený
   const ffmpeg = typeof data.ffmpeg === 'string' ? data.ffmpeg.trim()
     : (FFMPEG_KDE.find(f => { try { fs.accessSync(f, fs.constants.X_OK); return true; } catch { return false; } }) || '');
+  // Přímo z kamer (nepovinné): společný uživatel jen pro prohlížení
+  let kamera = null;
+  if (data.kamera && typeof data.kamera === 'object') {
+    const ku = text(data.kamera.uzivatel), kh = typeof data.kamera.heslo === 'string' ? data.kamera.heslo : '';
+    if (!ku || !kh) return { chyba: 'V "kamera" chybí "uzivatel" nebo "heslo" (přihlášení do kamer).' };
+    const kanal = Number(data.kamera.kanal);
+    kamera = { uzivatel: ku, heslo: kh, kanal: Number.isInteger(kanal) && kanal > 0 ? kanal : KAMERA_KANAL };
+  }
+  const kameraIp = {};
+  if (data.kameraIp && typeof data.kameraIp === 'object') {
+    for (const [n, a] of Object.entries(data.kameraIp)) {
+      if (typeof a === 'string' && /^[\w.-]+(:\d{1,5})?$/.test(a.trim())) kameraIp[n.trim().toLowerCase()] = a.trim();
+    }
+  }
   return { nastaveni: {
+    kamera, kameraIp,
     appka: (text(data.appka) || APPKA_VYCHOZI).replace(/\/+$/, ''),
     nas: (text(data.nas) || NAS_VYCHOZI).replace(/\/+$/, ''),
     klic, uzivatel, heslo, profil: KVALITY[kvalita], interval,
@@ -136,12 +157,12 @@ async function mistniSnimek(nastaveni, stav, id, pis, now = Date.now) {
     if (!stav.sid) await prihlas(nastaveni, stav);
     let jpeg;
     try {
-      jpeg = await snimek(nastaveni, stav, id);
+      jpeg = await snimekKamery(nastaveni, stav, id, pis);
     } catch (e) {
       if (!(e instanceof ChybaRelace)) throw e;
       stav.sid = null;
       await prihlas(nastaveni, stav);
-      jpeg = await snimek(nastaveni, stav, id);
+      jpeg = await snimekKamery(nastaveni, stav, id, pis);
     }
     const mensi = await zmensiNeboPuvodni({ ...nastaveni, sirka: nastaveni.sirkaDoma }, stav, jpeg, pis);
     stav.mistni.cache.set(id, { jpeg: mensi, t: now() });
@@ -310,10 +331,89 @@ async function nactiKamery(nastaveni, stav) {
     api: 'SYNO.SurveillanceStation.Camera', method: 'List', version: String(stav.api.kamera.verze),
     basic: 'true', _sid: stav.sid
   });
-  const kamery = Array.isArray(d.cameras) ? d.cameras : [];
-  return kamery
-    .filter(c => c && Number.isInteger(Number(c.id)))
-    .map(c => ({ id: String(c.id), nazev: nazevKamery(c), stav: c.enabled === false ? 'mimo' : 'ok' }));
+  const kamery = (Array.isArray(d.cameras) ? d.cameras : []).filter(c => c && Number.isInteger(Number(c.id)));
+  // Adresa kamery pro snímek přímo z ní — jen tady na NASu, do appky se neposílá
+  stav.adresy = new Map();
+  for (const c of kamery) {
+    const nazev = nazevKamery(c);
+    const zKonfigurace = (nastaveni.kameraIp || {})[nazev.toLowerCase()];
+    const host = String(c.host || c.ip || c.ipAddress || '').trim();
+    const port = Number(c.port);
+    const adresa = zKonfigurace || (host && /^[\w.-]+$/.test(host) ? host + (port && port !== 80 ? ':' + port : '') : '');
+    if (adresa) stav.adresy.set(String(c.id), adresa);
+  }
+  return kamery.map(c => ({ id: String(c.id), nazev: nazevKamery(c), stav: c.enabled === false ? 'mimo' : 'ok' }));
+}
+
+// ---------- Snímek přímo z kamery (Hikvision ISAPI, HTTP Digest) ----------
+const md5 = t => crypto.createHash('md5').update(t).digest('hex');
+function digestParametry(hlavicka) {
+  const p = {};
+  for (const m of String(hlavicka).matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]*))/g)) p[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : m[3];
+  return p;
+}
+function digestHlavicka(d, uzivatel, heslo, metoda, uri) {
+  d.nc = (d.nc || 0) + 1;
+  const nc = d.nc.toString(16).padStart(8, '0');
+  const cnonce = crypto.randomBytes(8).toString('hex');
+  const ha1 = md5(`${uzivatel}:${d.realm}:${heslo}`), ha2 = md5(`${metoda}:${uri}`);
+  const qop = /(^|,)\s*auth\s*(,|$)/.test(d.qop || '') ? 'auth' : '';
+  const odpoved = qop ? md5(`${ha1}:${d.nonce}:${nc}:${cnonce}:${qop}:${ha2}`) : md5(`${ha1}:${d.nonce}:${ha2}`);
+  let h = `Digest username="${uzivatel}", realm="${d.realm}", nonce="${d.nonce}", uri="${uri}", response="${odpoved}"`;
+  if (qop) h += `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`;
+  if (d.opaque) h += `, opaque="${d.opaque}"`;
+  if (d.algorithm) h += `, algorithm=${d.algorithm}`;
+  return h;
+}
+async function snimekZKamery(nastaveni, stav, id) {
+  const k = nastaveni.kamera, adresa = stav.adresy && stav.adresy.get(id);
+  if (!k || !adresa) throw new Error('kamera bez adresy');
+  const uri = `/ISAPI/Streaming/channels/${k.kanal}/picture`;
+  stav.digest = stav.digest || new Map();
+  const zkus = async () => {
+    const d = stav.digest.get(id);
+    const headers = d ? { Authorization: d.basic ? d.basic : digestHlavicka(d, k.uzivatel, k.heslo, 'GET', uri) } : {};
+    return fetch(`http://${adresa}${uri}`, { headers, signal: AbortSignal.timeout(KAMERA_CEKANI_MS) });
+  };
+  let res = await zkus();
+  if (res.status === 401) {
+    // Nový (nebo prošlý) nonce → přihlásit znovu
+    const hl = res.headers.get('www-authenticate') || '';
+    await res.arrayBuffer().catch(() => {});
+    if (/^\s*digest/i.test(hl)) stav.digest.set(id, { ...digestParametry(hl), nc: 0 });
+    else if (/^\s*basic/i.test(hl)) stav.digest.set(id, { basic: 'Basic ' + Buffer.from(`${k.uzivatel}:${k.heslo}`).toString('base64') });
+    else throw new Error('kamera chce neznámé přihlášení');
+    res = await zkus();
+    if (res.status === 401) { stav.digest.delete(id); throw new Error('kamera odmítla jméno nebo heslo'); }
+  }
+  if (!res.ok) throw new Error(`kamera odpověděla HTTP ${res.status}`);
+  const jpeg = Buffer.from(await res.arrayBuffer());
+  if (!jeJpeg(jpeg)) throw new Error('kamera neposlala JPEG');
+  return jpeg;
+}
+// Snímek: přímo z kamery, když jde; jinak (a bez přihlášení do kamer) ze Surveillance Station.
+// Chyba kamery se do výpisu píše jen při změně.
+// Po chybě se kamera chvíli nezkouší: špatné heslo 10 min (Hikvision po pár
+// neúspěšných přihlášeních účet zamkne), nedostupná kamera 30 s (ať každý snímek
+// nečeká na časový limit).
+const KAMERA_PAUZA_HESLO_MS = 10 * 60000, KAMERA_PAUZA_MS = 30000;
+async function snimekKamery(nastaveni, stav, id, pis = zapis, ted = Date.now) {
+  stav.kameraPauza = stav.kameraPauza || new Map();
+  if (nastaveni.kamera && stav.adresy && stav.adresy.has(id) && !(stav.kameraPauza.get(id) > ted())) {
+    stav.chybaKamery = stav.chybaKamery || new Map();
+    try {
+      const jpeg = await snimekZKamery(nastaveni, stav, id);
+      if (stav.chybaKamery.get(id)) { pis(`kamera ${id}: snímek přímo z kamery zase jde`); stav.chybaKamery.delete(id); }
+      return jpeg;
+    } catch (e) {
+      stav.kameraPauza.set(id, ted() + (/heslo/.test(e.message) ? KAMERA_PAUZA_HESLO_MS : KAMERA_PAUZA_MS));
+      if (stav.chybaKamery.get(id) !== e.message) {
+        pis(`kamera ${id}: přímo nejde (${e.message}) — beru ze Surveillance Station`);
+        stav.chybaKamery.set(id, e.message);
+      }
+    }
+  }
+  return snimek(nastaveni, stav, id);
 }
 
 async function snimek(nastaveni, stav, id, { verze = 1, profil = nastaveni.profil } = {}) {
@@ -376,7 +476,7 @@ async function kolo(nastaveni, stav, pis = zapis, ted = Date.now) {
   const chci = odpoved.chci.filter(id => stav.kamery.some(k => k.id === id));
   if (!chci.length) return chci;
   const vysledky = await Promise.allSettled(chci.map(async id => {
-    const jpeg = await zmensiNeboPuvodni(nastaveni, stav, await snimek(nastaveni, stav, id), pis);
+    const jpeg = await zmensiNeboPuvodni(nastaveni, stav, await snimekKamery(nastaveni, stav, id, pis), pis);
     await posliSnimek(nastaveni, id, jpeg);
   }));
   const chyby = vysledky.filter(v => v.status === 'rejected').map(v => v.reason);
@@ -445,9 +545,12 @@ async function test(cesta = KONFIG, pis = zapis) {
       ? `zmenšení na ${nastaveni.sirka} px přes ${nastaveni.ffmpeg}` : 'bez zmenšení (plná velikost)');
     for (const k of kamery) {
       try {
-        const jpeg = await snimek(nastaveni, stav, k.id);
+        const t0 = Date.now();
+        const jpeg = await snimekKamery(nastaveni, stav, k.id, pis);
+        const odkud = nastaveni.kamera && stav.adresy.has(k.id) && !(stav.chybaKamery && stav.chybaKamery.get(k.id))
+          ? `přímo z kamery (${Date.now() - t0} ms)` : `ze Surveillance Station (${Date.now() - t0} ms)`;
         const kb = b => Math.round(b.length / 1024);
-        let mensi = '';
+        let mensi = ' — ' + odkud;
         if (nastaveni.sirka && nastaveni.ffmpeg) {
           const zacatek = Date.now();
           try {
@@ -492,6 +595,7 @@ async function mereni(cesta = KONFIG, pis = zapis, { kol = 12, kvalitaDoma = nul
     const kamery = await nactiKamery(nastaveni, stav);
     if (!kamery.length) { pis('Surveillance Station nehlásí žádnou kameru.'); return 1; }
     const zmensovat = !!(nastaveni.sirkaDoma && nastaveni.ffmpeg);
+    pis(nastaveni.kamera ? 'snímky přímo z kamer (při chybě ze Surveillance Station)' : 'snímky ze Surveillance Station');
     pis(`měřím ${kol} kol, ${kamery.length} kamery najednou; doma ${zmensovat ? `zmenšení na ${nastaveni.sirkaDoma} px` : 'plná velikost bez zmenšení'}`);
     const m = new Map(kamery.map(k => [k.id, { ss: [], zm: [], kb: [], novych: 0, posledni: null }]));
     const kola = [];
@@ -502,7 +606,7 @@ async function mereni(cesta = KONFIG, pis = zapis, { kol = 12, kvalitaDoma = nul
         const x = m.get(k.id);
         const t = Date.now();
         try {
-          const jpeg = await snimek(nastaveni, stav, k.id);
+          const jpeg = await snimekKamery(nastaveni, stav, k.id, pis);
           x.ss.push(Date.now() - t);
           const otisk = crypto.createHash('md5').update(jpeg).digest('hex');
           if (otisk !== x.posledni) x.novych++;
@@ -523,7 +627,7 @@ async function mereni(cesta = KONFIG, pis = zapis, { kol = 12, kvalitaDoma = nul
     const nejvic = a => Math.max(...a.filter(Number.isFinite));
     for (const k of kamery) {
       const x = m.get(k.id);
-      pis(`  ${k.nazev}: Surveillance Station ${prumer(x.ss)} ms (nejvíc ${nejvic(x.ss)})`
+      pis(`  ${k.nazev}: snímek ${prumer(x.ss)} ms (nejvíc ${nejvic(x.ss)})`
         + (x.zm.length ? `, zmenšení ${prumer(x.zm)} ms` : '')
         + `, ${prumer(x.kb)} kB, nový obraz ${x.novych}× z ${kol}`);
     }
@@ -551,5 +655,6 @@ if (require.main === module) {
 module.exports = {
   SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, SIRKY, CHYBY_RELACE, ChybaRelace, zmensi,
   MISTNI_PORT, overToken, mistniSnimek, mistniObsluha, spustMistni, mereni, cpuStav,
+  snimekZKamery, snimekKamery, digestParametry, digestHlavicka,
   nactiNastaveni, zjistiApi, prihlas, nactiKamery, snimek, appka, kolo, hlavni, test, vysvetliPrihlaseni
 };

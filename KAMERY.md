@@ -105,3 +105,20 @@ Na iPadu (široký displej) je v kalendáři 6–20 h vpravo počasí, pod ním 
 (obnova po 3 s, klepnutím přes celou obrazovku) a dole auta. Pořadí kamer všude: Vchod,
 Parkování, Zahrada a pak ostatní (Čerpadla). Mimo domácí síť se pruh po 10 min bez dotyku
 pozastaví, ať nežere data přes internet.
+
+## 7. Snímek přímo z kamer (živý obraz)
+
+Surveillance Station dává snímek jen z posledního klíčového snímku záznamu — u Hikvision
+s H.265+ třeba jednou za 15 s (hodiny v obraze skáčou). Most proto umí brát JPEG přímo
+z kamery (Hikvision ISAPI `/ISAPI/Streaming/channels/101/picture`, přihlášení Digest);
+záznam se tím nijak nemění. Když kamera nejde, vezme snímek ze Surveillance Station.
+
+1. Na každé kameře (webové rozhraní → Konfigurace → Systém → Správa uživatelů) přidej
+   uživatele typu **Uživatel / Operátor** jen s právem **živého náhledu** — stejné jméno
+   a heslo na všech kamerách.
+2. Do `kamery.config.json` na NASu (chmod 600, do chatu ani repa ne):
+   `"kamera": {"uzivatel": "…", "heslo": "…"}`. IP adresy se vezmou ze Surveillance Station;
+   kdyby ne, `"kameraIp": {"Vchod": "192.168.x.y", …}`.
+3. `node kamery-most.js --test` u každé kamery napíše „přímo z kamery" nebo proč ne.
+
+Po odmítnutém heslu most kameru 10 min nezkouší (Hikvision by účet zamkl).

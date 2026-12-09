@@ -26,8 +26,11 @@ const ZAKLAD = { klic: 'K-MOSTU', uzivatel: 'most', heslo: 'TAJNE-HESLO', ffmpeg
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
 
 // Falešný NAS (DSM Web API) a falešná appka
-function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () => ({ success: true, data: { sid: 'SID-1' } }), znacka = false } = {}) {
-  const videno = { nas: [], appka: [], loginy: 0 };
+const JPEG_KAMERA = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 7, 7, 7]);
+function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () => ({ success: true, data: { sid: 'SID-1' } }), znacka = false, kameraHeslo = 'KAM-HESLO', kameraNejde = false } = {}) {
+  const videno = { nas: [], appka: [], loginy: 0, kamera: [] };
+  const crypto = require('crypto');
+  const md5 = t => crypto.createHash('md5').update(t).digest('hex');
   let kolo = 0;
   const odpoved = (stav, telo, typ = 'application/json') => ({
     ok: stav >= 200 && stav < 300, status: stav,
@@ -37,6 +40,18 @@ function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () =
   });
   globalThis.fetch = async (url, opts = {}) => {
     const u = new URL(url);
+    if (u.host === '10.0.0.21') {
+      const auth = (opts.headers || {}).Authorization || '';
+      videno.kamera.push({ cesta: u.pathname, auth });
+      if (kameraNejde) throw new Error('connect ECONNREFUSED');
+      const vyzva = { ok: false, status: 401, headers: { get: h => (h.toLowerCase() === 'www-authenticate'
+        ? 'Digest qop="auth", realm="IP Camera(K1)", nonce="N0NCE", stale="FALSE"' : null) }, arrayBuffer: async () => Buffer.alloc(0) };
+      if (!auth.startsWith('Digest ')) return vyzva;
+      const p = Object.fromEntries([...auth.matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]*))/g)].map(m => [m[1], m[2] ?? m[3]]));
+      const ha1 = md5(`${p.username}:IP Camera(K1):${kameraHeslo}`), ha2 = md5(`GET:${p.uri}`);
+      const ok = p.response === md5(`${ha1}:N0NCE:${p.nc}:${p.cnonce}:auth:${ha2}`) && p.uri === u.pathname;
+      return ok ? odpoved(200, JPEG_KAMERA, 'image/jpeg') : vyzva;
+    }
     if (u.host === '127.0.0.1:5000') {
       const p = Object.fromEntries(new URLSearchParams(opts.body || u.search));
       videno.nas.push({ url, metoda: opts.method || 'GET', p });
@@ -48,7 +63,7 @@ function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () =
       if (p.method === 'login') { videno.loginy++; return odpoved(200, login()); }
       if (p.method === 'List') {
         return odpoved(200, { success: true, data: { cameras: [
-          { id: 1, newName: 'Brána', enabled: true }, { id: 2, name: 'Zahrada' }, { id: 4, newName: 'Garáž', enabled: false }] } });
+          { id: 1, newName: 'Brána', enabled: true, host: '10.0.0.21', port: 80 }, { id: 2, name: 'Zahrada' }, { id: 4, newName: 'Garáž', enabled: false }] } });
       }
       if (p.method === 'GetSnapshot') {
         const s = snimek(p);
@@ -264,13 +279,74 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     const kod = await M.mereni(konfig({ ...ZAKLAD, ffmpeg: '' }), t => vypis.push(t), { kol: 2 });
     check('projde', kod, 0);
     check('appka se nekontaktuje', v.appka.length, 0);
-    check('řádek pro každou kameru (čas, velikost, nový obraz)', vypis.filter(t => /Surveillance Station \d+ ms .* nový obraz \d× z 2/.test(t)).length, 3);
+    check('řádek pro každou kameru (čas, velikost, nový obraz)', vypis.filter(t => /snímek \d+ ms .* nový obraz \d× z 2/.test(t)).length, 3);
     check('čas celého kola', vypis.some(t => /^kolo všech kamer: průměr \d+ ms/.test(t)), true);
     const v2 = [];
     await M.mereni(konfig({ ...ZAKLAD, ffmpeg: '/bin/ffmpeg' }), t => v2.push(t), { kol: 1, kvalitaDoma: 'vysoka' });
-    check('  „vysoka" = bez zmenšení', /plná velikost bez zmenšení/.test(v2[0]), true);
+    check('  „vysoka" = bez zmenšení', v2.some(t => /plná velikost bez zmenšení/.test(t)), true);
     check('doma výchozí plná velikost (bez ffmpeg, šetří CPU NASu)', M.nactiNastaveni(konfig(ZAKLAD)).nastaveni.sirkaDoma, 0);
     check('  kvalitaDoma stredni = 1280 px', M.nactiNastaveni(konfig({ ...ZAKLAD, kvalitaDoma: 'stredni' })).nastaveni.sirkaDoma, 1280);
+  }
+
+  nadpis('8) Snímek přímo z kamery (Hikvision, Digest)');
+  {
+    const n = M.nactiNastaveni(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak', heslo: 'KAM-HESLO' }, kameraIp: { Zahrada: '10.0.0.22' } })).nastaveni;
+    check('konfigurace: uživatel kamer a výchozí hlavní proud', n.kamera.uzivatel + ' ' + n.kamera.kanal, 'divak 101');
+    check('bez hesla ke kamerám chyba', /"kamera"/.test(M.nactiNastaveni(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak' } })).chyba), true);
+    const v = podstrc();
+    const stav = { sid: null, api: null };
+    await M.prihlas(n, stav);
+    const kamery = await M.nactiKamery(n, stav);
+    check('adresy: ze Surveillance Station, ručně z kameraIp', stav.adresy.get('1') + ' ' + stav.adresy.get('2'), '10.0.0.21 10.0.0.22');
+    check('  do appky adresa nejde', JSON.stringify(kamery).includes('10.0.0'), false);
+    const vypis = [];
+    const j = await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    check('snímek z kamery (ne ze Surveillance Station)', Buffer.compare(j, JPEG_KAMERA), 0);
+    check('  ISAPI hlavní proud, Digest po výzvě', v.kamera.map(x => x.cesta + (x.auth ? ' D' : '')).join(','),
+      '/ISAPI/Streaming/channels/101/picture,/ISAPI/Streaming/channels/101/picture D');
+    check('  heslo v hlavičce není', v.kamera.some(x => x.auth.includes('KAM-HESLO')), false);
+    await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    check('další snímek už bez výzvy (nonce se pamatuje, nc roste)', v.kamera.length + ' ' + /nc=00000002/.test(v.kamera[2].auth), '3 true');
+    check('  nic do výpisu', vypis.length, 0);
+    const bezAdresy = await M.snimekKamery({ ...n, kameraIp: {} }, { ...stav, adresy: new Map() }, '4', () => {});
+    check('kamera bez adresy → Surveillance Station', Buffer.compare(bezAdresy, JPEG), 0);
+  }
+  {
+    const n = M.nactiNastaveni(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak', heslo: 'SPATNE' } })).nastaveni;
+    podstrc();
+    const stav = { sid: null, api: null };
+    await M.prihlas(n, stav);
+    await M.nactiKamery(n, stav);
+    const vypis = [];
+    const j = await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    check('špatné heslo → snímek ze Surveillance Station', Buffer.compare(j, JPEG), 0);
+    check('  do výpisu jednou, bez hesla', vypis.length + ' ' + /odmítla jméno nebo heslo/.test(vypis[0]) + ' ' + vypis.join('').includes('SPATNE'), '1 true false');
+    check('  po odmítnutí se 10 min nezkouší (ochrana před zamčením účtu)', stav.kameraPauza.get('1') - Date.now() > 9 * 60000, true);
+  }
+  {
+    const n = M.nactiNastaveni(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak', heslo: 'KAM-HESLO' } })).nastaveni;
+    podstrc({ kameraNejde: true });
+    const stav = { sid: null, api: null };
+    await M.prihlas(n, stav);
+    await M.nactiKamery(n, stav);
+    const vypis = [];
+    const j = await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    check('kamera nedostupná → Surveillance Station', Buffer.compare(j, JPEG), 0);
+    check('  30 s se pak nezkouší (každý snímek by čekal na časový limit)', stav.kameraPauza.get('1') - Date.now() > 25000, true);
+    podstrc();
+    stav.kameraPauza.clear();
+    await M.snimekKamery(n, stav, '1', t => vypis.push(t));
+    check('  a když zase jde, napíše to', /zase jde/.test(vypis[vypis.length - 1]), true);
+  }
+  {
+    const n = M.nactiNastaveni(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak', heslo: 'KAM-HESLO' } })).nastaveni;
+    podstrc();
+    const vypis = [];
+    await M.test(konfig({ ...ZAKLAD, kamera: { uzivatel: 'divak', heslo: 'KAM-HESLO' } }), t => vypis.push(t));
+    check('--test řekne, odkud snímek je', vypis.some(t => /Brána: .*přímo z kamery/.test(t)) + ' ' + vypis.some(t => /Zahrada: .*ze Surveillance Station/.test(t)), 'true true');
+    check('  heslo do kamer ve výpisu není', vypis.join('\n').includes('KAM-HESLO'), false);
+    void n;
   }
 
   konec();
