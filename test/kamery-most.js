@@ -257,5 +257,16 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     check('vypíše velikost snímků', vypis.filter(t => /snímek 0 kB/.test(t)).length, 3);
   }
 
+  nadpis('7) --mereni (rychlost jako appka doma)');
+  {
+    const v = podstrc();
+    const vypis = [];
+    const kod = await M.mereni(konfig({ ...ZAKLAD, ffmpeg: '' }), t => vypis.push(t), { kol: 2 });
+    check('projde', kod, 0);
+    check('appka se nekontaktuje', v.appka.length, 0);
+    check('řádek pro každou kameru (čas, velikost, nový obraz)', vypis.filter(t => /Surveillance Station \d+ ms .* nový obraz \d× z 2/.test(t)).length, 3);
+    check('čas celého kola', vypis.some(t => /^kolo všech kamer: průměr \d+ ms/.test(t)), true);
+  }
+
   konec();
 })();

@@ -30,6 +30,8 @@
 //
 // Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
 //   node /volume1/family/scripts/kamery/kamery-most.js --test
+// Změřit rychlost (jako appka doma, 12 kol, čas snímku, zmenšení, CPU NASu):
+//   node /volume1/family/scripts/kamery/kamery-most.js --mereni
 // Trvalý běh (bez argumentů, už se nezastaví):
 //   node /volume1/family/scripts/kamery/kamery-most.js
 
@@ -464,8 +466,76 @@ async function test(cesta = KONFIG, pis = zapis) {
   }
 }
 
+// Vytížení procesoru NASu z /proc/stat (podíl času mimo nečinnost)
+function cpuStav() {
+  try {
+    const c = fs.readFileSync('/proc/stat', 'utf8').split('\n')[0].trim().split(/\s+/).slice(1).map(Number);
+    const necinny = c[3] + (c[4] || 0);
+    return { celkem: c.reduce((a, b) => a + b, 0), necinny };
+  } catch { return null; }
+}
+
+// --mereni: jako appka doma — všechny kamery najednou, kolo po kole, a co to stojí.
+// Vypíše čas snímku ze Surveillance Station, zmenšení, jestli je obraz nový a CPU.
+async function mereni(cesta = KONFIG, pis = zapis, { kol = 12 } = {}) {
+  const konfig = nactiNastaveni(cesta);
+  if (konfig.chyba) { pis(konfig.chyba); return 1; }
+  const nastaveni = konfig.nastaveni;
+  const stav = { sid: null, api: null };
+  try {
+    await prihlas(nastaveni, stav);
+    const kamery = await nactiKamery(nastaveni, stav);
+    if (!kamery.length) { pis('Surveillance Station nehlásí žádnou kameru.'); return 1; }
+    const zmensovat = !!(nastaveni.sirkaDoma && nastaveni.ffmpeg);
+    pis(`měřím ${kol} kol, ${kamery.length} kamery najednou; doma ${zmensovat ? `zmenšení na ${nastaveni.sirkaDoma} px` : 'plná velikost bez zmenšení'}`);
+    const m = new Map(kamery.map(k => [k.id, { ss: [], zm: [], kb: [], novych: 0, posledni: null }]));
+    const kola = [];
+    const cpu0 = cpuStav();
+    for (let i = 0; i < kol; i++) {
+      const t0 = Date.now();
+      await Promise.all(kamery.map(async k => {
+        const x = m.get(k.id);
+        const t = Date.now();
+        try {
+          const jpeg = await snimek(nastaveni, stav, k.id);
+          x.ss.push(Date.now() - t);
+          const otisk = crypto.createHash('md5').update(jpeg).digest('hex');
+          if (otisk !== x.posledni) x.novych++;
+          x.posledni = otisk;
+          let ven = jpeg;
+          if (zmensovat) {
+            const t2 = Date.now();
+            try { ven = await zmensi({ ...nastaveni, sirka: nastaveni.sirkaDoma }, jpeg); x.zm.push(Date.now() - t2); } catch { /* plná */ }
+          }
+          x.kb.push(ven.length / 1024);
+        } catch (e) { x.ss.push(NaN); pis(`  ${k.nazev}: ${e.message}`); }
+      }));
+      kola.push(Date.now() - t0);
+      await pauza(Math.max(0, 1000 - (Date.now() - t0)));
+    }
+    const cpu1 = cpuStav();
+    const prumer = a => { const b = a.filter(Number.isFinite); return b.length ? Math.round(b.reduce((s, v) => s + v, 0) / b.length) : NaN; };
+    const nejvic = a => Math.max(...a.filter(Number.isFinite));
+    for (const k of kamery) {
+      const x = m.get(k.id);
+      pis(`  ${k.nazev}: Surveillance Station ${prumer(x.ss)} ms (nejvíc ${nejvic(x.ss)})`
+        + (x.zm.length ? `, zmenšení ${prumer(x.zm)} ms` : '')
+        + `, ${prumer(x.kb)} kB, nový obraz ${x.novych}× z ${kol}`);
+    }
+    pis(`kolo všech kamer: průměr ${prumer(kola)} ms, nejdelší ${nejvic(kola)} ms`);
+    if (cpu0 && cpu1 && cpu1.celkem > cpu0.celkem) {
+      const proc = Math.round(100 * (1 - (cpu1.necinny - cpu0.necinny) / (cpu1.celkem - cpu0.celkem)));
+      pis(`CPU NASu během měření: ${proc} %`);
+    }
+    return 0;
+  } catch (e) {
+    pis(`nepovedlo se: ${e.message}`);
+    return 1;
+  }
+}
+
 if (require.main === module) {
-  const beh = process.argv.includes('--test') ? test() : hlavni();
+  const beh = process.argv.includes('--test') ? test() : process.argv.includes('--mereni') ? mereni() : hlavni();
   beh.then(kod => { process.exitCode = kod; }).catch(e => {
     console.error(`Most spadl: ${e.message}`);
     process.exitCode = 1;
@@ -474,6 +544,6 @@ if (require.main === module) {
 
 module.exports = {
   SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, SIRKY, CHYBY_RELACE, ChybaRelace, zmensi,
-  MISTNI_PORT, overToken, mistniSnimek, mistniObsluha, spustMistni,
+  MISTNI_PORT, overToken, mistniSnimek, mistniObsluha, spustMistni, mereni, cpuStav,
   nactiNastaveni, zjistiApi, prihlas, nactiKamery, snimek, appka, kolo, hlavni, test, vysvetliPrihlaseni
 };

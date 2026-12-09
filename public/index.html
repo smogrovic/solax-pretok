@@ -18517,6 +18517,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     chyba(j.error || `Kamery: chyba ${r.status}`);
   }
 
+  const stahuje = new Set();   // id kamer, jejichž snímek se právě stahuje
   async function tik() {
     casovac = null;
     if (!aktivni() || bezi) return;
@@ -18535,7 +18536,13 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       if (aktivni()) {
         const cile = celaId ? new Map([[celaId, celaCil]]) : vidim ? dlazdice : pruhDlazdice;
         const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo' && cile.has(k.id)).map(k => k.id);
-        await Promise.all(ids.map(id => snimek(id, cile.get(id)).catch(() => {})));
+        // Každá kamera zvlášť: pomalá kamera nebrzdí ostatní (dřív čekalo celé kolo
+        // na nejpomalejší snímek); kamera, jejíž snímek ještě jde, se přeskočí
+        for (const id of ids) {
+          if (stahuje.has(id)) continue;
+          stahuje.add(id);
+          snimek(id, cile.get(id)).catch(() => {}).finally(() => stahuje.delete(id));
+        }
       }
     } catch { /* síť: zkusí se za chvíli */ }
     bezi = false;
