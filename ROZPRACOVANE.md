@@ -37,8 +37,12 @@ stažený most a `kamery.config.json` (chmod 600, klíč i heslo vygenerované v
 **9. 12. 11:03:** most běží v hlídači (`for m in vysavac zavlaha kamery`), `KAMERY_KLIC` je na
 Renderu, `--test` prošel (Vchod, Parkování, Čerpadla, Zahrada; střední kvalita 230–360 kB/snímek).
 
-**Zbývá:** uživatel zkontroluje stránku Kamery v appce a řekne, jestli stačí střední kvalita, nebo
-přepnout na `nizka` (kvůli mobilním datům ~1 MB/s při 4 kamerách).
+**11:32:** Surveillance Station profil u snímku ignoruje (vždy Full HD ~310 kB), most proto zmenšuje
+přes `/bin/ffmpeg`. Kvalita `nizka` = 640 px: 29–45 kB, zmenšení ~120 ms (první 450 ms).
+Mřížka v appce po 3 s, celá obrazovka po 1 s; most posílá jen vyžádané snímky.
+
+**Zbývá:** uživatel zkontroluje ostrost v appce (případně `stredni` = 1280 px) a pošle graf Memory
+z Renderu (pád na paměť 9. 12. 12:11 během série nasazení; zátěžový test kamer bez úniku paměti).
 
 ## VW Multivan — živá data přes portál EU Data Act
 
