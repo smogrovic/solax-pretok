@@ -44,6 +44,24 @@ Mřížka v appce po 3 s, celá obrazovka po 1 s; most posílá jen vyžádané 
 **Zbývá:** uživatel zkontroluje ostrost v appce (případně `stredni` = 1280 px) a pošle graf Memory
 z Renderu (pád na paměť 9. 12. 12:11 během série nasazení; zátěžový test kamer bez úniku paměti).
 
+### Kamery po domácí síti (iPad doma) — uživatel nastavuje první kroky
+
+**Plán:** doma appka bere snímky přímo z NASu, mimo domov přes Render.
+- Uživatel: DDNS `něco.synology.me` + Let's Encrypt (bez otevírání portů!), Mikrotik static DNS
+  → 192.168.188.10, DSM reverzní proxy `https://<doména>:8443` → `http://localhost:3100`,
+  na iPadu vypnout Soukromý přenos iCloud pro domácí Wi-Fi.
+- Já: most poslouchá na 127.0.0.1:3100, vydává snímek jen s krátkodobým tokenem (HMAC
+  s `KAMERY_KLIC`, platnost ~10 min, vydává Render jen rodičům), CORS jen pro doménu appky.
+  Appka zkusí NAS (timeout 1,5 s), jinak Render. Doma vyšší kvalita (1280 px / plné HD)
+  a bez 10min pauzy (trvalé zobrazení). Adresa NASu jen v Render env (`KAMERY_MISTNI_URL`),
+  ne v repu (je veřejné). CPU NASu s otevřenou stránkou Kamery: 23 %.
+- Otevřené: jaký iPad (OLED = pozor na vypálení), varianta zobrazení 24/7 (a/b/c).
+
+## Rychlejší start appky (varianta a) — až řekne uživatel
+
+Service worker: appka se otevře okamžitě z uložené kopie, data dotáhne SSE, lišta „nová verze"
+zůstává. Už nasazeno: index.html no-cache + ETag (304 místo 835 kB při každém otevření).
+
 ## VW Multivan — živá data přes portál EU Data Act
 
 **Stav (27. 11. 2026, 22:35):** most běží na NASu (verze 14 548 B), spouští ho hlídač
