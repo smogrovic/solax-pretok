@@ -78,3 +78,21 @@ node /volume1/family/scripts/kamery/kamery-most.js >> /volume1/family/scripts/ka
 ```
 
 Když most běží a ozve se appce, objeví se v Logu řádek „Kamery: most na NASu se ozval".
+
+## 5. Doma po domácí síti (bez dat přes internet, větší rozlišení)
+
+Doma appka bere snímky rovnou z NASu, mimo domov dál přes Render. Nic se neotevírá do internetu:
+venku adresa NASu vede na veřejnou IP bez otevřeného portu, appka do 1,5 s pozná, že NAS
+neodpovídá, a jede přes Render.
+
+- **DSM:** DDNS `<něco>.synology.me` + certifikát Let's Encrypt, reverzní proxy
+  `https://<doména>:8443` → `http://localhost:3100` (tam poslouchá most, jen na 127.0.0.1).
+- **Router:** statický DNS záznam `<doména>` → vnitřní IP NASu (doma se adresa přeloží na NAS).
+- **Render → Environment:** `KAMERY_MISTNI_URL=https://<doména>:8443` (adresa jen tady, ne v repu).
+- **Most:** v logu po startu „domácí síť: poslouchám na 127.0.0.1:3100". Velikost doma
+  `kvalitaDoma` v `kamery.config.json` (výchozí `stredni` = 1280 px), port `mistniPort`.
+
+Appka dostane od Renderu jen krátkodobý klíč (15 min, podepsaný `KAMERY_KLIC`, jen pro rodiče);
+most bez něj nic nevydá. Doma se mřížka obnovuje po 1,5 s a nepozastavuje se po nečinnosti.
+V **Nastavení → Kamery — odkud jdou** je vidět, kudy jde toto zařízení a kolik dat dnes
+prošlo přes internet (všechna zařízení).

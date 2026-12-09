@@ -24,7 +24,9 @@
 // Nepovinné: "appka" (výchozí Render), "nas" (výchozí http://127.0.0.1:5000),
 // "kvalita" vysoka (plné Full HD) | stredni (1280 px) | nizka (640 px) — zmenšuje
 // ffmpeg na NASu (/bin/ffmpeg; jinou cestu dá "ffmpeg", "" = nezmenšovat),
-// "interval" v sekundách (1–10, výchozí 1).
+// "interval" v sekundách (1–10, výchozí 1),
+// "kvalitaDoma" (výchozí stredni = 1280 px) pro snímky po domácí síti,
+// "mistniPort" (výchozí 3100) — za reverzní proxy DSM https://<doména>:8443.
 //
 // Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
 //   node /volume1/family/scripts/kamery/kamery-most.js --test
@@ -33,6 +35,8 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
+const http = require('node:http');
+const crypto = require('node:crypto');
 
 const SLOZKA = '/volume1/family/scripts/kamery';
 const KONFIG = path.join(__dirname, 'kamery.config.json');
@@ -50,6 +54,8 @@ const KVALITY = { vysoka: 0, stredni: 1, nizka: 2 };
 const SIRKY = { vysoka: 0, stredni: 1280, nizka: 640 };
 const FFMPEG_KDE = ['/bin/ffmpeg', '/usr/bin/ffmpeg', '/var/packages/ffmpeg/target/bin/ffmpeg'];
 const FFMPEG_CEKANI_MS = 5000;
+const MISTNI_PORT = 3100;          // za reverzní proxy DSM (https://<doména>:8443 → localhost:3100)
+const MISTNI_CERSTVY_MS = 800;     // snímek mladší než tohle se pošle znovu (víc zařízení najednou)
 // Chyby Surveillance Station, po kterých je potřeba se přihlásit znovu
 const CHYBY_RELACE = [105, 106, 107, 119];
 
@@ -81,6 +87,11 @@ function nactiNastaveni(cesta = KONFIG) {
   if (!uzivatel || !heslo) return { chyba: 'V konfiguraci chybí "uzivatel" nebo "heslo" pro Surveillance Station.' };
   const kvalita = text(data.kvalita) || 'stredni';
   if (!(kvalita in KVALITY)) return { chyba: `Neznámá kvalita "${kvalita}" — jde vysoka, stredni, nizka.` };
+  // Doma po domácí síti data nic nestojí → výchozí lepší kvalita (1280 px)
+  const kvalitaDoma = text(data.kvalitaDoma) || 'stredni';
+  if (!(kvalitaDoma in KVALITY)) return { chyba: `Neznámá kvalitaDoma "${kvalitaDoma}" — jde vysoka, stredni, nizka.` };
+  const port = Number(data.mistniPort);
+  const mistniPort = Number.isInteger(port) && port > 1024 && port < 65536 ? port : MISTNI_PORT;
   const zadany = Number(data.interval);
   const interval = Number.isFinite(zadany) && zadany >= 1 && zadany <= INTERVAL_MAX_S ? Math.round(zadany) : INTERVAL_S;
   // ffmpeg: z konfigurace ("ffmpeg": cesta, nebo "" = nezmenšovat), jinak první nalezený
@@ -90,8 +101,97 @@ function nactiNastaveni(cesta = KONFIG) {
     appka: (text(data.appka) || APPKA_VYCHOZI).replace(/\/+$/, ''),
     nas: (text(data.nas) || NAS_VYCHOZI).replace(/\/+$/, ''),
     klic, uzivatel, heslo, profil: KVALITY[kvalita], interval,
-    sirka: SIRKY[kvalita], ffmpeg
+    sirka: SIRKY[kvalita], ffmpeg, sirkaDoma: SIRKY[kvalitaDoma], mistniPort
   } };
+}
+
+// ---------- Domácí síť: snímky přímo z NASu ----------
+// Most poslouchá jen na 127.0.0.1 — zvenku ani z domácí sítě na něj nikdo přímo
+// nevidí. Přístup je jen přes reverzní proxy DSM (https://<doména>:8443, platný
+// certifikát), a i tam jen s krátkodobým klíčem od appky (viz kameryMistniToken
+// v server.js). Na routeru se nic neotevírá, takže to funguje jen doma.
+
+function overToken(klic, token, now = Date.now()) {
+  const m = /^(\d{13})\.([0-9a-f]{64})$/.exec(String(token || ''));
+  if (!m) return false;
+  const do_ = Number(m[1]);
+  if (!(do_ > now) || do_ > now + 60 * 60000) return false;
+  const ocekavany = crypto.createHmac('sha256', klic).update(`kamery-mistni:${do_}`).digest();
+  const dany = Buffer.from(m[2], 'hex');
+  return dany.length === ocekavany.length && crypto.timingSafeEqual(dany, ocekavany);
+}
+
+// Jeden snímek kamery pro domácí síť. Víc zařízení najednou (iPad + telefon) sdílí
+// jeden čerstvý snímek a jedno stahování — NAS nemá dělat totéž dvakrát.
+async function mistniSnimek(nastaveni, stav, id, pis, now = Date.now) {
+  const c = stav.mistni.cache.get(id);
+  if (c && now() - c.t < MISTNI_CERSTVY_MS) return c.jpeg;
+  if (stav.mistni.bezi.has(id)) return stav.mistni.bezi.get(id);
+  const prace = (async () => {
+    if (!stav.sid) await prihlas(nastaveni, stav);
+    let jpeg;
+    try {
+      jpeg = await snimek(nastaveni, stav, id);
+    } catch (e) {
+      if (!(e instanceof ChybaRelace)) throw e;
+      stav.sid = null;
+      await prihlas(nastaveni, stav);
+      jpeg = await snimek(nastaveni, stav, id);
+    }
+    const mensi = await zmensiNeboPuvodni({ ...nastaveni, sirka: nastaveni.sirkaDoma }, stav, jpeg, pis);
+    stav.mistni.cache.set(id, { jpeg: mensi, t: now() });
+    stav.mistni.pocet++;
+    return mensi;
+  })();
+  stav.mistni.bezi.set(id, prace);
+  try { return await prace; } finally { stav.mistni.bezi.delete(id); }
+}
+
+function mistniObsluha(nastaveni, stav, pis) {
+  return async (req, res) => {
+    // Appka běží na Renderu, tohle je jiný původ → CORS jen pro appku
+    res.setHeader('Access-Control-Allow-Origin', nastaveni.appka);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Cache-Control', 'no-store');
+    const posli = (kod, data) => {
+      res.writeHead(kod, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.end(JSON.stringify(data));
+    };
+    if (req.method === 'OPTIONS') {
+      res.setHeader('Access-Control-Allow-Methods', 'GET');
+      // Chrome: veřejná stránka (Render) smí na adresu v domácí síti jen s tímto souhlasem
+      if (req.headers['access-control-request-private-network']) res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      res.writeHead(204);
+      return res.end();
+    }
+    if (req.method !== 'GET') return posli(405, { error: 'Jen GET.' });
+    const url = new URL(req.url, 'http://most');
+    if (!overToken(nastaveni.klic, url.searchParams.get('t'))) return posli(401, { error: 'Neplatný nebo prošlý klíč.' });
+    if (url.pathname === '/zdravi') {
+      return posli(200, { ok: true, kamery: (stav.kamery || []).map(k => k.id), sirka: nastaveni.sirkaDoma });
+    }
+    if (url.pathname !== '/snimek') return posli(404, { error: 'Nic tu není.' });
+    const id = String(url.searchParams.get('id') || '');
+    if (!/^\d{1,6}$/.test(id) || (stav.kamery && !stav.kamery.some(k => k.id === id))) {
+      return posli(404, { error: 'Neznámá kamera.' });
+    }
+    try {
+      const jpeg = await mistniSnimek(nastaveni, stav, id, pis);
+      res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': jpeg.length });
+      res.end(jpeg);
+    } catch (e) {
+      if (stav.mistni.chyba !== e.message) { pis(`domácí síť: ${e.message}`); stav.mistni.chyba = e.message; }
+      posli(502, { error: 'Snímek se nepodařilo vzít.' });
+    }
+  };
+}
+
+function spustMistni(nastaveni, stav, pis) {
+  stav.mistni = stav.mistni || { cache: new Map(), bezi: new Map(), pocet: 0, chyba: '' };
+  const server = http.createServer(mistniObsluha(nastaveni, stav, pis));
+  server.on('error', e => pis(`domácí síť: port ${nastaveni.mistniPort} nejde otevřít (${e.code || e.message}) — jen přes internet`));
+  server.listen(nastaveni.mistniPort, '127.0.0.1', () => pis(`domácí síť: poslouchám na 127.0.0.1:${nastaveni.mistniPort}`));
+  return server;
 }
 
 // ---------- Zmenšení snímku (ffmpeg na NASu) ----------
@@ -292,6 +392,7 @@ async function hlavni(cesta = KONFIG, pis = zapis) {
   const nastaveni = konfig.nastaveni;
   pis(`most spuštěn — NAS ${nastaveni.nas}, appka ${nastaveni.appka}, snímek po ${nastaveni.interval} s`);
   const stav = { sid: null, api: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+  spustMistni(nastaveni, stav, pis);
   let bezelo = false;
   let relaceZnovu = 0;
   // Nekonečno: most se nemá kdy zastavit. Spadlé kolo jen počká déle.
@@ -373,5 +474,6 @@ if (require.main === module) {
 
 module.exports = {
   SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, SIRKY, CHYBY_RELACE, ChybaRelace, zmensi,
+  MISTNI_PORT, overToken, mistniSnimek, mistniObsluha, spustMistni,
   nactiNastaveni, zjistiApi, prihlas, nactiKamery, snimek, appka, kolo, hlavni, test, vysvetliPrihlaseni
 };

@@ -12583,6 +12583,28 @@ let kameryCekajici = [];               // otevřené dlouhé dotazy mostu
 const kameryZive = (now = Date.now()) => now - kameryMostKdy < KAMERY_MOST_ZIVY_MS;
 const kameryZname = id => kamerySeznam.some(k => k.id === id);
 
+// Doma po domácí síti: appka bere snímky přímo z NASu (most poslouchá za reverzní
+// proxy DSM na https://<doména>:8443). Adresa je jen v Render env, ne v repu.
+// Most pustí jen s krátkodobým klíčem, který vydá tenhle server přihlášenému rodiči:
+// "<platnost ms>.<HMAC-SHA256(KAMERY_KLIC, platnost)>" — most ho ověří stejným klíčem.
+const KAMERY_MISTNI_URL = (process.env.KAMERY_MISTNI_URL || '').trim().replace(/\/+$/, '');
+const KAMERY_TOKEN_PLATI_MS = 15 * 60000;
+function kameryMistniToken(now = Date.now()) {
+  const do_ = now + KAMERY_TOKEN_PLATI_MS;
+  return `${do_}.${crypto.createHmac('sha256', KAMERY_KLIC).update(`kamery-mistni:${do_}`).digest('hex')}`;
+}
+
+// Kolik snímků (a bajtů) dnes appka dostala PŘES INTERNET, tj. z tohohle serveru.
+// Jen v paměti — po restartu serveru se počítá od nuly (stojí to v Nastavení).
+const kameryDen = now => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(new Date(now));
+let kameryData = { den: '', bajty: 0, snimku: 0, od: Date.now() };
+function kameryZapocti(bajty, now = Date.now()) {
+  const den = kameryDen(now);
+  if (kameryData.den !== den) kameryData = { den, bajty: 0, snimku: 0, od: now };
+  kameryData.bajty += bajty;
+  kameryData.snimku++;
+}
+
 function kameryId(v) {
   const s = String(v == null ? '' : v).trim();
   return /^[0-9]{1,6}$/.test(s) ? s : null;
@@ -12660,7 +12682,13 @@ function kameryDivakOk(req, res) {
 app.get('/api/kamery', (req, res) => {
   if (!kameryDivakOk(req, res)) return;
   const now = Date.now();
-  res.json({ most: kameryZive(now), kdy: kameryMostKdy || null, seznamZnamy: !!kamerySeznamKdy, kamery: kamerySeznam });
+  const den = kameryDen(now);
+  res.json({
+    most: kameryZive(now), kdy: kameryMostKdy || null, seznamZnamy: !!kamerySeznamKdy, kamery: kamerySeznam,
+    mistni: KAMERY_MISTNI_URL ? { url: KAMERY_MISTNI_URL, token: kameryMistniToken(now) } : null,
+    internetDnes: kameryData.den === den ? { bajty: kameryData.bajty, snimku: kameryData.snimku, od: kameryData.od }
+      : { bajty: 0, snimku: 0, od: now }
+  });
 });
 
 app.get('/api/kamery/snimek', (req, res) => {
@@ -12674,6 +12702,7 @@ app.get('/api/kamery/snimek', (req, res) => {
   if (!s || now - s.t >= KAMERY_SNIMEK_PLATI_MS) return res.status(204).end();
   res.setHeader('Content-Type', 'image/jpeg');
   res.setHeader('X-Snimek-Stari', String(Math.max(0, now - s.t)));
+  kameryZapocti(s.jpeg.length, now);
   res.send(s.jpeg);
 });
 

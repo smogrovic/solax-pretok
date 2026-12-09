@@ -4106,6 +4106,14 @@
         <div class="rezim-hint" id="velikostPozn"></div>
       </div>
 
+      <!-- Kamery: jde toto zařízení na NAS po domácí síti, nebo přes internet (Render)?
+           Jen pro ty, kdo kamery smí vidět (server ostatním vrací 403) -->
+      <button class="sbal-btn nedostupna" data-sbal="kameryinfo" id="kameryInfoBtn" type="button" aria-expanded="false">Kamery — odkud jdou<i>▾</i></button>
+      <div class="card nedostupna" id="kameryInfoKarta" data-sbal-obsah="kameryinfo">
+        <div id="kameryInfoObsah"></div>
+        <div class="rezim-hint" id="kameryInfoPozn"></div>
+      </div>
+
       <!-- Vlastní upozornění: po potvrzení ho appka ukáže přes celou obrazovku na všech
            zařízeních (i přes kalendář), dokud ho někdo neodklikne -->
       <div class="card" data-rezim="full">
@@ -18100,6 +18108,13 @@ if (prihlaseniKartaEl) {
   const INTERVAL_MRIZKA_MS = 3000;
   const SEZNAM_PO_MS = 60000;
   const BEZ_SNIMKU_MS = 8000;
+  // Doma po domácí síti jde appka rovnou na NAS (most za proxy DSM): bez dat přes
+  // internet, větší rozlišení, mřížka častěji a bez pauzy po nečinnosti.
+  const INTERVAL_DOMA_MS = 1500;
+  const ZKOUSKA_MS = 1500;
+  const DOMA_SNIMEK_MS = 5000;
+  let mistni = null;        // { url, token } od serveru (token platí 15 min, obnoví se se seznamem)
+  let doma = null;          // null = nezjištěno, true = NAS po domácí síti, false = přes Render
 
   let kamery = [];
   const dlazdice = new Map();     // id → { img, zprava, cas, url, kdy }
@@ -18111,6 +18126,25 @@ if (prihlaseniKartaEl) {
   const NECINNOST_MS = 10 * 60000;
   let posledniDotyk = Date.now();
   const aktivni = () => vidim && document.visibilityState === 'visible' && !zastaveno;
+
+  function sCasem(url, ms) {
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), ms);
+    return fetch(url, { cache: 'no-store', signal: ac.signal }).finally(() => clearTimeout(t));
+  }
+  // Jde NAS po domácí síti? Venku adresa vede na veřejnou IP bez otevřeného portu → vyprší.
+  async function zkusDoma(m) {
+    if (!m) return false;
+    try {
+      const r = await sCasem(m.url + '/zdravi?t=' + encodeURIComponent(m.token), ZKOUSKA_MS);
+      return r.ok;
+    } catch { return false; }
+  }
+  function zapisCestu(d) {
+    doma = d;
+    try { localStorage.setItem('kameryCesta', JSON.stringify({ doma: d, kdy: Date.now() })); } catch {}
+  }
+  window.kameryZkusDoma = zkusDoma;
   function dotyk() {
     posledniDotyk = Date.now();
     if (zastaveno === 'necinnost') { zastaveno = ''; spust(); }
@@ -18172,25 +18206,55 @@ if (prihlaseniKartaEl) {
     const nove = Array.isArray(j.kamery) ? j.kamery : [];
     seznamKdy = Date.now();
     if (JSON.stringify(nove) !== JSON.stringify(kamery)) { kamery = nove; kresliMrizku(); }
-    stavEl.textContent = !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
+    mistni = j.mistni && j.mistni.url && j.mistni.token ? j.mistni : null;
+    // Domácí síť se zkouší s každým seznamem (po minutě) — i po výpadku nebo příchodu domů
+    if (!mistni) { if (doma !== false) zapisCestu(false); }
+    else if (doma !== true) zapisCestu(await zkusDoma(mistni));
+    stavText(j);
+  }
+  let posledniSeznam = {};
+  function stavText(j = posledniSeznam) {
+    posledniSeznam = j;
+    stavEl.textContent = doma && kamery.length ? 'Živě po domácí síti (NAS), obnova po 1,5 s. Klepni na kameru: přes celou obrazovku po 1 s.'
+      : !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
       : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
-      : 'Živě, obnova po 3 s. Klepni na kameru: přes celou obrazovku po 1 s.';
+      : 'Živě přes internet, obnova po 3 s. Klepni na kameru: přes celou obrazovku po 1 s.';
   }
 
-  async function snimek(id, cil) {
+  // Snímek rovnou z NASu. Při chybě zpět na Render; domácí síť se zkusí znovu se seznamem.
+  async function snimekDoma(id, cil) {
+    let r;
+    try {
+      r = await sCasem(mistni.url + '/snimek?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(mistni.token), DOMA_SNIMEK_MS);
+    } catch { r = null; }
+    if (!r || r.status === 401 || r.status >= 500) {
+      if (r && r.status === 401) seznamKdy = 0;     // prošlý klíč → nový se seznamem
+      else { zapisCestu(false); stavText(); }
+      return snimekRender(id, cil);
+    }
+    if (r.status === 404) { seznamKdy = 0; return; }
+    const blob = await r.blob();
+    ukaz(cil, blob, 0);
+  }
+
+  function ukaz(cil, blob, stariMs) {
+    if (!aktivni()) return;
+    if (cil.url) URL.revokeObjectURL(cil.url);
+    cil.url = URL.createObjectURL(blob);
+    cil.img.src = cil.url;
+    cil.img.hidden = false;
+    cil.kdy = Date.now();
+    zprava(cil, '');
+    const stari = Math.round((stariMs || 0) / 1000);
+    if (cil.cas) cil.cas.textContent = stari >= 3 ? `před ${stari} s` : '';
+  }
+  const snimek = (id, cil) => doma && mistni ? snimekDoma(id, cil) : snimekRender(id, cil);
+
+  async function snimekRender(id, cil) {
     const r = await fetch('/api/kamery/snimek?id=' + encodeURIComponent(id), { cache: 'no-store' });
     if (r.status === 200) {
-      const blob = await r.blob();
-      if (!aktivni()) return;
-      if (cil.url) URL.revokeObjectURL(cil.url);
-      cil.url = URL.createObjectURL(blob);
-      cil.img.src = cil.url;
-      cil.img.hidden = false;
-      cil.kdy = Date.now();
-      zprava(cil, '');
-      const stari = Math.round((Number(r.headers.get('X-Snimek-Stari')) || 0) / 1000);
-      if (cil.cas) cil.cas.textContent = stari >= 3 ? `před ${stari} s` : '';
+      ukaz(cil, await r.blob(), Number(r.headers.get('X-Snimek-Stari')) || 0);
       return;
     }
     if (r.status === 204) {
@@ -18205,7 +18269,7 @@ if (prihlaseniKartaEl) {
   async function tik() {
     casovac = null;
     if (!aktivni() || bezi) return;
-    if (Date.now() - posledniDotyk > NECINNOST_MS) {
+    if (!doma && Date.now() - posledniDotyk > NECINNOST_MS) {
       zastaveno = 'necinnost';
       stavEl.textContent = 'Pozastaveno po 10 min bez dotyku — klepni kamkoli a kamery naskočí.';
       zastav();
@@ -18222,8 +18286,8 @@ if (prihlaseniKartaEl) {
       }
     } catch { /* síť: zkusí se za chvíli */ }
     bezi = false;
-    // Mřížka (4 kamery) po 3 s, jedna kamera přes celou obrazovku po 1 s — šetří data i paměť serveru
-    const interval = celaId ? INTERVAL_MS : INTERVAL_MRIZKA_MS;
+    // Přes internet mřížka (4 kamery) po 3 s, doma po 1,5 s; jedna kamera přes celou obrazovku po 1 s — šetří data i paměť serveru
+    const interval = celaId ? INTERVAL_MS : doma ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
     if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 
@@ -18272,6 +18336,58 @@ if (prihlaseniKartaEl) {
     }, { threshold: 0.5 }).observe(slide);
   }
   document.addEventListener('visibilitychange', zmena);
+
+  // ---- Nastavení: odkud jdou kamery na tomto zařízení a kolik dnes stálo dat přes internet ----
+  const infoKarta = document.getElementById('kameryInfoKarta');
+  const infoBtn = document.getElementById('kameryInfoBtn');
+  const infoObsah = document.getElementById('kameryInfoObsah');
+  const infoPozn = document.getElementById('kameryInfoPozn');
+  const infoUkaz = ano => { for (const el of [infoKarta, infoBtn]) el.classList.toggle('nedostupna', !ano); };
+  const mb = b => (b / 1048576).toLocaleString('cs-CZ', { maximumFractionDigits: b < 10485760 ? 1 : 0 }) + ' MB';
+  function infoRadek(nazev, hodnota, pod) {
+    const r = document.createElement('div');
+    r.className = 'velikost-radek';
+    const h = document.createElement('div');
+    h.className = 'velikost-hlava';
+    const n = document.createElement('span'); n.textContent = nazev;
+    const v = document.createElement('span'); v.className = 'velikost-hodnota'; v.textContent = hodnota;
+    h.append(n, v);
+    r.appendChild(h);
+    if (pod) { const p = document.createElement('div'); p.className = 'velikost-pod'; p.textContent = pod; r.appendChild(p); }
+    infoObsah.appendChild(r);
+  }
+  async function infoNacti(zkusit) {
+    let j;
+    try {
+      const r = await fetch('/api/kamery', { cache: 'no-store' });
+      if (r.status === 403 || r.status === 503) return infoUkaz(false);
+      if (!r.ok) return;
+      j = await r.json();
+    } catch { return; }
+    infoUkaz(true);
+    let cesta = null;
+    try { cesta = JSON.parse(localStorage.getItem('kameryCesta') || 'null'); } catch {}
+    if (zkusit) {
+      const d = await zkusDoma(j.mistni);
+      cesta = { doma: d, kdy: Date.now(), ted: true };
+      zapisCestu(d);
+    }
+    infoObsah.textContent = '';
+    const kde = !j.mistni ? 'přes internet (Render)'
+      : !cesta ? 'zatím nezjištěno'
+      : cesta.doma ? 'doma po domácí síti (NAS)' : 'přes internet (Render)';
+    infoRadek('Toto zařízení', kde,
+      !j.mistni ? 'Domácí cesta není nastavená (na Renderu chybí KAMERY_MISTNI_URL).'
+      : cesta && cesta.ted ? (cesta.doma ? 'NAS teď odpověděl přímo — snímky nejdou přes internet a jsou ve větším rozlišení.'
+                                        : 'NAS teď přímo neodpověděl (zařízení není doma na Wi-Fi?) — kamery jdou přes Render.')
+      : 'Zjistí se při otevření Kamer.');
+    const d = j.internetDnes || { bajty: 0, snimku: 0 };
+    infoRadek('Přes internet dnes', mb(d.bajty), d.snimku + ' snímků · všechna zařízení dohromady · počítá se od půlnoci, po restartu serveru znovu od nuly');
+    infoPozn.textContent = j.most ? '' : 'Most na NASu se teď neozývá.';
+  }
+  infoBtn.addEventListener('click', () => { if (infoBtn.getAttribute('aria-expanded') === 'true') infoNacti(true); });
+  // Jen zjistit, jestli kartu ukázat (malý dotaz, až appka naběhne)
+  setTimeout(() => infoNacti(infoBtn.getAttribute('aria-expanded') === 'true'), 8000);
 })();
 </script>
 </body>

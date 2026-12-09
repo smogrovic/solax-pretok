@@ -26,11 +26,11 @@ function build({ klic = 'TAJNY-KLIC', prihlaseni = true, env = {} } = {}) {
     post: (c, ...h) => { routy['POST ' + c] = h.pop(); }
   };
   const safeEqual = (a, b) => a === b;
-  const api = new Function('app', 'express', 'addLog', 'safeEqual', 'prihlaseniZapnute', 'AUTH_EMAILY_VYCHOZI',
+  const api = new Function('crypto', 'app', 'express', 'addLog', 'safeEqual', 'prihlaseniZapnute', 'AUTH_EMAILY_VYCHOZI',
     CODE + '\n; clearInterval(kameryUklidTimer); return { kameryChci, kameryUklid, KAMERY_EMAILY, KAMERY_ZAJEM_MS,'
          + ' KAMERY_SNIMEK_PLATI_MS, KAMERY_CEKANI_MS, kamerySnimky, kameryZajem,'
-         + ' get cekajici() { return kameryCekajici; }, get seznam() { return kamerySeznam; } };'
-  )(app, express, t => logy.push(t), safeEqual, prihlaseni, RODICE);
+         + ' get cekajici() { return kameryCekajici; }, get seznam() { return kamerySeznam; }, get data() { return kameryData; } };'
+  )(require('crypto'), app, express, t => logy.push(t), safeEqual, prihlaseni, RODICE);
   process.env = puvodni;
 
   const volej = (cesta, { query = {}, body, hlavicky = {}, prihlasen } = {}) => {
@@ -170,6 +170,36 @@ nadpis('4) Dlouhý dotaz mostu');
   check('bez zájmu zase čeká', h.api.cekajici.length, 1);
   c3.zavri();
   check('  zavřené spojení z fronty pryč', h.api.cekajici.length, 0);
+}
+
+nadpis('5) Domácí síť a data přes internet');
+{
+  const h = build();
+  h.most('POST /api/kamery/most/seznam', { body: SEZNAM });
+  const z = h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' });
+  check('bez KAMERY_MISTNI_URL žádná domácí cesta', z.out.mistni, null);
+  check('  dnes přes internet nic', z.out.internetDnes.bajty + ' ' + z.out.internetDnes.snimku, '0 0');
+  h.volej('GET /api/kamery/snimek', { prihlasen: 'rodic1@example.com', query: { id: '1' } });
+  h.most('POST /api/kamery/most/snimek', { query: { id: '1' }, body: JPEG });
+  h.volej('GET /api/kamery/snimek', { prihlasen: 'rodic1@example.com', query: { id: '1' } });
+  h.volej('GET /api/kamery/snimek', { prihlasen: 'rodic1@example.com', query: { id: '1' } });
+  const z2 = h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' });
+  check('vydané snímky se počítají', z2.out.internetDnes.bajty + ' ' + z2.out.internetDnes.snimku, (2 * JPEG.length) + ' 2');
+  h.api.data.den = '2000-01-01';
+  check('nový den začne od nuly', h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' }).out.internetDnes.snimku, 0);
+}
+{
+  const crypto = require('crypto');
+  const h = build({ env: { KAMERY_MISTNI_URL: 'https://nas.example:8443/' } });
+  const pred = Date.now();
+  const m = h.volej('GET /api/kamery', { prihlasen: 'rodic1@example.com' }).out.mistni;
+  check('adresa NASu bez lomítka na konci', m.url, 'https://nas.example:8443');
+  const [doKdy, podpis] = m.token.split('.');
+  check('klíč platí 15 minut', Math.round((+doKdy - pred) / 60000), 15);
+  check('  podepsaný klíčem mostu', podpis,
+    crypto.createHmac('sha256', 'TAJNY-KLIC').update('kamery-mistni:' + doKdy).digest('hex'));
+  check('  sám klíč mostu v odpovědi není', JSON.stringify(m).includes('TAJNY-KLIC'), false);
+  { const d = h.volej('GET /api/kamery', { prihlasen: 'dite@example.com' }); check('dítě klíč nedostane', d.kod + ' ' + JSON.stringify(d.out).includes('mistni'), '403 false'); }
 }
 
 konec();

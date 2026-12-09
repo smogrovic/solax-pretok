@@ -200,7 +200,54 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     }
   }
 
-  nadpis('5) --test (jen NAS)');
+  nadpis('5) Domácí síť (most jako server za proxy DSM)');
+  {
+    const crypto = require('crypto');
+    const http = require('http');
+    const token = (klic, do_) => `${do_}.${crypto.createHmac('sha256', klic).update(`kamery-mistni:${do_}`).digest('hex')}`;
+    const ted = Date.now();
+    check('platný klíč projde', M.overToken('K', token('K', ted + 60000), ted), true);
+    check('cizí klíč ne', M.overToken('K', token('JINY', ted + 60000), ted), false);
+    check('prošlý ne', M.overToken('K', token('K', ted - 1), ted), false);
+    check('na víc než hodinu dopředu ne', M.overToken('K', token('K', ted + 2 * 3600000), ted), false);
+    check('nesmysl ne', M.overToken('K', '../etc', ted), false);
+
+    // Skutečný HTTP server mostu; Surveillance Station je falešná (fetch), klient jde přes http.get
+    let snimku = 0;
+    podstrc({ snimek: () => { snimku++; return { jpeg: JPEG }; } });
+    const nast = { ...NAST, klic: 'K', appka: 'https://appka.example', sirkaDoma: 0, ffmpeg: '' };
+    const stav = { sid: null, api: null, kamery: [{ id: '1', nazev: 'Brána' }], mistni: { cache: new Map(), bezi: new Map(), pocet: 0, chyba: '' } };
+    const server = http.createServer(M.mistniObsluha(nast, stav, () => {}));
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    const port = server.address().port;
+    const get = cesta => new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path: cesta }, res => {
+        const kusy = [];
+        res.on('data', d => kusy.push(d));
+        res.on('end', () => resolve({ kod: res.statusCode, h: res.headers, telo: Buffer.concat(kusy) }));
+      }).on('error', reject);
+    });
+    const t = token('K', Date.now() + 60000);
+    check('bez klíče 401', (await get('/snimek?id=1')).kod, 401);
+    check('se špatným klíčem 401', (await get('/snimek?id=1&t=' + token('X', Date.now() + 60000))).kod, 401);
+    const z = await get('/zdravi?t=' + t);
+    check('zdraví s klíčem', z.kod + ' ' + JSON.parse(z.telo).kamery.join(','), '200 1');
+    check('  CORS jen pro appku', z.h['access-control-allow-origin'], 'https://appka.example');
+    const s = await get('/snimek?id=1&t=' + t);
+    check('snímek: JPEG z NASu', s.kod + ' ' + s.h['content-type'] + ' ' + Buffer.compare(s.telo, JPEG), '200 image/jpeg 0');
+    check('  bez cache', s.h['cache-control'], 'no-store');
+    check('neznámá kamera 404', (await get('/snimek?id=9&t=' + t)).kod, 404);
+    check('nesmyslné id 404', (await get('/snimek?id=..%2F1&t=' + t)).kod, 404);
+    snimku = 0;
+    await Promise.all([get('/snimek?id=1&t=' + t), get('/snimek?id=1&t=' + t)]);
+    check('dvě zařízení naráz = jeden snímek z NASu', snimku, 0);   // ještě čerstvý z minula
+    stav.mistni.cache.clear();
+    await Promise.all([get('/snimek?id=1&t=' + t), get('/snimek?id=1&t=' + t), get('/snimek?id=1&t=' + t)]);
+    check('  i když se stahuje: jedno stažení pro všechny', snimku, 1);
+    server.close();
+  }
+
+  nadpis('6) --test (jen NAS)');
   {
     const v = podstrc();
     const vypis = [];
