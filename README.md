@@ -30,6 +30,7 @@ Co nemáš, prostě nevyplníš — appka tu část vypne a zbytek jede dál.
 - **Do cloudu (GitHub + Render):** [`NASAZENI.md`](NASAZENI.md) — návod krok za krokem
   včetně toho, kde vzít který klíč
 - **Na Synology NAS:** [`NAS-SETUP.md`](NAS-SETUP.md)
+- **Kamery (most na NASu, Surveillance Station):** [`KAMERY.md`](KAMERY.md)
 - **Přehled proměnných:** [`.env.example`](.env.example)
 
 ## Upozornění

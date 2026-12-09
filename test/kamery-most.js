@@ -1,0 +1,155 @@
+// Most kamer na NASu: Surveillance Station → appka, jen když se někdo dívá.
+//
+// Co se hlídá:
+//  * Konfigurace s heslem k NASu musí být jen pro vlastníka (chmod 600).
+//  * Heslo jde do NASu POSTem, ne v adrese, a appce se nikdy neposílá.
+//  * Snímky jdou jen pro kamery, o které appka stojí, a jen ty, které NAS zná.
+//  * Vypršelá relace Surveillance Station se pozná a přihlásí se znovu.
+//  * Stejná chyba se do výpisu nepíše každou sekundu.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { suite } = require('./zdroj');
+const { check, nadpis, konec } = suite('kamery — most');
+
+const M = require('../public/nas/kamery-most.js');
+
+const slozka = fs.mkdtempSync(path.join(os.tmpdir(), 'kamery-'));
+function konfig(data, mode = 0o600) {
+  const c = path.join(slozka, `k${Math.random().toString(36).slice(2)}.json`);
+  fs.writeFileSync(c, typeof data === 'string' ? data : JSON.stringify(data));
+  fs.chmodSync(c, mode);
+  return c;
+}
+const ZAKLAD = { klic: 'K-MOSTU', uzivatel: 'most', heslo: 'TAJNE-HESLO' };
+const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 9, 9]);
+
+// Falešný NAS (DSM Web API) a falešná appka
+function podstrc({ chci = [['1']], snimek = () => ({ jpeg: JPEG }), login = () => ({ success: true, data: { sid: 'SID-1' } }) } = {}) {
+  const videno = { nas: [], appka: [], loginy: 0 };
+  let kolo = 0;
+  const odpoved = (stav, telo, typ = 'application/json') => ({
+    ok: stav >= 200 && stav < 300, status: stav,
+    headers: { get: h => (h.toLowerCase() === 'content-type' ? typ : null) },
+    json: async () => (typeof telo === 'string' ? JSON.parse(telo) : telo),
+    arrayBuffer: async () => telo
+  });
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = new URL(url);
+    if (u.host === '127.0.0.1:5000') {
+      const p = Object.fromEntries(new URLSearchParams(opts.body || u.search));
+      videno.nas.push({ url, metoda: opts.method || 'GET', p });
+      if (p.api === 'SYNO.API.Info') {
+        return odpoved(200, { success: true, data: {
+          'SYNO.API.Auth': { path: 'entry.cgi', maxVersion: 7 },
+          'SYNO.SurveillanceStation.Camera': { path: 'entry.cgi', maxVersion: 9 } } });
+      }
+      if (p.method === 'login') { videno.loginy++; return odpoved(200, login()); }
+      if (p.method === 'List') {
+        return odpoved(200, { success: true, data: { cameras: [
+          { id: 1, newName: 'Brána', enabled: true }, { id: 2, name: 'Zahrada' }, { id: 4, newName: 'Garáž', enabled: false }] } });
+      }
+      if (p.method === 'GetSnapshot') {
+        const s = snimek(p);
+        return s.jpeg ? odpoved(200, s.jpeg, 'image/jpeg') : odpoved(200, s.json);
+      }
+      return odpoved(404, {});
+    }
+    videno.appka.push({ cesta: u.pathname + u.search, metoda: opts.method || 'GET', hlavicky: opts.headers || {}, body: opts.body });
+    if (u.pathname === '/api/kamery/most/cekej') return odpoved(200, { chci: chci[Math.min(kolo++, chci.length - 1)] });
+    return odpoved(200, { ok: true, chci: [] });
+  };
+  return videno;
+}
+
+nadpis('1) Konfigurace');
+{
+  check('chybějící soubor', /Chybí/.test(M.nactiNastaveni(path.join(slozka, 'neni.json')).chyba), true);
+  check('čitelná pro ostatní → odmítnuto', /chmod 600/.test(M.nactiNastaveni(konfig(ZAKLAD, 0o644)).chyba), true);
+  check('chybí klíč', /"klic"/.test(M.nactiNastaveni(konfig({ ...ZAKLAD, klic: '' })).chyba), true);
+  check('chybí heslo', /"heslo"/.test(M.nactiNastaveni(konfig({ ...ZAKLAD, heslo: '' })).chyba), true);
+  check('špatná kvalita', /kvalita/.test(M.nactiNastaveni(konfig({ ...ZAKLAD, kvalita: 'ultra' })).chyba), true);
+  const n = M.nactiNastaveni(konfig({ ...ZAKLAD, appka: 'https://x.example/', kvalita: 'nizka', interval: 99 })).nastaveni;
+  check('výchozí NAS', n.nas, 'http://127.0.0.1:5000');
+  check('appka bez lomítka na konci', n.appka, 'https://x.example');
+  check('nízká kvalita = profil 2', n.profil, 2);
+  check('nesmyslný interval → 1 s', n.interval, 1);
+  check('výchozí kvalita střední', M.nactiNastaveni(konfig(ZAKLAD)).nastaveni.profil, 1);
+}
+
+const NAST = M.nactiNastaveni(konfig({ ...ZAKLAD, appka: 'https://appka.example' })).nastaveni;
+
+nadpis('2) Kolo: přihlášení, seznam, snímky');
+(async () => {
+  {
+    const v = podstrc({ chci: [['1', '9']] });
+    const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+    const vypis = [];
+    const chci = await M.kolo(NAST, stav, t => vypis.push(t));
+    const login = v.nas.find(x => x.p.method === 'login');
+    check('přihlášení POSTem', login.metoda, 'POST');
+    check('  heslo není v adrese', v.nas.some(x => x.url.includes('TAJNE-HESLO')), false);
+    check('  relace Surveillance Station', login.p.session, 'SurveillanceStation');
+    check('appka nikdy nedostane heslo', JSON.stringify(v.appka).includes('TAJNE-HESLO'), false);
+    check('klíč mostu v hlavičce', v.appka.every(x => x.hlavicky['X-Kamery-Klic'] === 'K-MOSTU'), true);
+    const seznam = JSON.parse(v.appka.find(x => x.cesta === '/api/kamery/most/seznam').body);
+    check('seznam kamer appce', seznam.kamery.map(k => `${k.id}:${k.nazev}:${k.stav}`).join('|'), '1:Brána:ok|2:Zahrada:ok|4:Garáž:mimo');
+    check('neznámou kameru (9) most ignoruje', chci.join(','), '1');
+    const snimky = v.appka.filter(x => x.cesta.startsWith('/api/kamery/most/snimek'));
+    check('poslán jeden snímek, kamera 1', snimky.map(x => x.cesta).join(','), '/api/kamery/most/snimek?id=1');
+    check('  jako image/jpeg', snimky[0].hlavicky['Content-Type'], 'image/jpeg');
+    check('  bajty z NASu', Buffer.compare(snimky[0].body, JPEG), 0);
+    const g = v.nas.find(x => x.p.method === 'GetSnapshot');
+    check('snímek se střední kvalitou a relací', `${g.p.profileType} ${g.p._sid} ${g.p.cameraId}`, '1 SID-1 1');
+    check('výpis kamer', vypis.join('|'), 'kamery: Brána, Zahrada, Garáž');
+    // Druhé kolo: bez znovupřihlášení a bez nového seznamu
+    v.nas.length = 0;
+    await M.kolo(NAST, stav, t => vypis.push(t));
+    check('druhé kolo bez přihlášení a seznamu', v.nas.map(x => x.p.method).join(','), 'GetSnapshot');
+  }
+  {
+    const v = podstrc({ chci: [[]] });
+    const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+    const chci = await M.kolo(NAST, stav, () => {});
+    check('nikdo se nedívá → žádný snímek', chci.length + ' ' + v.nas.some(x => x.p.method === 'GetSnapshot'), '0 false');
+  }
+
+  nadpis('3) Chyby');
+  {
+    podstrc({ login: () => ({ success: false, error: { code: 403 } }) });
+    let chyba = '';
+    try { await M.kolo(NAST, { sid: null }, () => {}); } catch (e) { chyba = e.message; }
+    check('dvoufázové ověření vysvětlené', /dvoufázové/.test(chyba), true);
+  }
+  {
+    podstrc({ snimek: () => ({ json: { success: false, error: { code: 119 } } }) });
+    let chyba = null;
+    try { await M.kolo(NAST, { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' }, () => {}); } catch (e) { chyba = e; }
+    check('vypršelá relace se pozná', chyba instanceof M.ChybaRelace, true);
+  }
+  {
+    podstrc({ chci: [['1'], ['1'], ['1']], snimek: () => ({ json: { success: false, error: { code: 400 } } }) });
+    const stav = { sid: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+    const vypis = [];
+    for (let i = 0; i < 3; i++) await M.kolo(NAST, stav, t => vypis.push(t));
+    check('stejná chyba se píše jen jednou', vypis.filter(t => /chybu 400/.test(t)).length, 1);
+  }
+  {
+    podstrc({ snimek: () => ({ jpeg: Buffer.from('<html>') }) });
+    let chyba = '';
+    try { await M.snimek(NAST, { sid: 'S', api: { kamera: { cesta: 'entry.cgi' } } }, '1'); } catch (e) { chyba = e.message; }
+    check('ne-JPEG z NASu odmítnut', /JPEG/.test(chyba), true);
+  }
+
+  nadpis('4) --test (jen NAS)');
+  {
+    const v = podstrc();
+    const vypis = [];
+    const kod = await M.test(konfig(ZAKLAD), t => vypis.push(t));
+    check('projde', kod, 0);
+    check('appka se nekontaktuje', v.appka.length, 0);
+    check('vypíše velikost snímků', vypis.filter(t => /snímek 0 kB/.test(t)).length, 3);
+  }
+
+  konec();
+})();

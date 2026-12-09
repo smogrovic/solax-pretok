@@ -68,8 +68,9 @@ setTimeout(async () => {
 
   R.push('1) Ve full režimu je všechno jako dřív');
   pouzijRezim('full');
-  check('záložek je třináct', zalozky().length, 13);
+  check('záložek je čtrnáct', zalozky().length, 14);
   check('  a je mezi nimi Wallbox', zalozky().includes('Auta/Wallbox'), true);
+  check('  i Kamery (jen full, dětem ne — viz níž)', zalozky().includes('Kamery'), true);
   check('teplotní automatika je na Klimatu', !!document.getElementById('tempAutoCard').closest('.slide[data-title="Klima"]'), true);
   check('dětská tlačítka ne', vidim(document.getElementById('detiTlacitka')), false);
   // Rozvrh je ve full sbalený pod tlačítkem — jde k němu, jen se na něj musí ťuknout
@@ -312,7 +313,7 @@ setTimeout(async () => {
   document.getElementById('potvrzAno').click();
   await pockej();
   check('správný kód přepne na full', rezimApky, 'full');
-  check('  a vrátí všechny záložky', zalozky().length, 13);
+  check('  a vrátí všechny záložky', zalozky().length, 14);
   check('  a teplotní automatika zpátky na Klimatu', !!document.getElementById('tempAutoCard').closest('.slide[data-title="Klima"]'), true);
 
   // Kód se chce i OPAČNÝM směrem — jinak by stačilo přepnout tam a zpátky

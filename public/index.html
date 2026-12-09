@@ -2808,6 +2808,25 @@
     background:rgba(44,62,80,0.07);color:var(--grey-text);font-size:11px;font-weight:600;font-family:inherit;
   }
   .slide[hidden]{display:none;}
+  /* Kamery: mřížka 2×2, po klepnutí jedna přes celou obrazovku */
+  .kamery-stav{font-size:12px;color:var(--muted);margin:2px 0 8px;}
+  .kamery-mrizka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .kamera-dlazdice{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;
+    border:0;padding:0;cursor:pointer;display:block;width:100%;}
+  .kamera-dlazdice img,.kamera-cela img{width:100%;height:100%;object-fit:contain;display:block;}
+  .kamera-dlazdice img[hidden],.kamera-cela img[hidden]{display:none;}
+  .kamera-popis{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;gap:6px;
+    padding:3px 7px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.65));text-align:left;}
+  .kamera-zprava{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+    color:rgba(255,255,255,.75);font-size:12px;padding:8px;text-align:center;}
+  .kamera-cela{position:fixed;inset:0;z-index:80;background:#000;display:flex;flex-direction:column;}
+  .kamera-cela[hidden]{display:none;}
+  .kamera-cela-hlava{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#fff;
+    padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;font-size:14px;}
+  .kamera-cela-zavrit{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:16px;padding:6px 14px;font-size:14px;}
+  .kamera-cela-obraz{position:relative;flex:1;min-height:0;}
+  @media (min-width:900px){ .kamery-mrizka{gap:12px;} }
+
   body[data-rezim="miky"] .jen-full,
   body[data-rezim="elenka"] .jen-full{display:none !important;}
   body[data-rezim="full"] .jen-deti{display:none !important;}
@@ -3940,6 +3959,17 @@
     </div>
   </div>
 
+  <!-- Stránka: Kamery (jen full; snímky nosí most na NASu ze Surveillance Station,
+       server je pouští jen přihlášeným rodičům a jen dokud je stránka vidět) -->
+  <div class="slide" data-title="Kamery" id="kamerySlide" data-rezim="full">
+    <div class="page">
+      <div class="card" data-emoji="📷">
+        <div class="kamery-stav" id="kameryStav">Načítám…</div>
+        <div class="kamery-mrizka" id="kameryMrizka"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Stránka: Připomínky (vidí ji všichni, i děti — ať můžou odťuknout) -->
   <div class="slide" data-title="Připomínky" id="pripominkySlide">
     <div class="page">
@@ -4464,6 +4494,17 @@
     <button type="button" id="oznameniOk">Rozumím</button>
     <!-- Jen na telefonu: zavřít si to u sebe, na iPadu upozornění zůstane -->
     <button type="button" class="oznameni-zavrit" id="oznameniZavrit">Zavřít, nechat na iPadu</button>
+  </div>
+</div>
+<!-- Kamera přes celou obrazovku (stránka Kamery) -->
+<div class="kamera-cela" id="kameraCela" hidden role="dialog" aria-labelledby="kameraCelaNazev">
+  <div class="kamera-cela-hlava">
+    <span id="kameraCelaNazev"></span>
+    <button class="kamera-cela-zavrit" id="kameraCelaZavrit" type="button">Zavřít</button>
+  </div>
+  <div class="kamera-cela-obraz">
+    <img id="kameraCelaImg" alt="" hidden>
+    <div class="kamera-zprava" id="kameraCelaZprava">Načítám…</div>
   </div>
 </div>
 
@@ -18040,6 +18081,178 @@ if (prihlaseniKartaEl) {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') zkontroluj(); });
   window.addEventListener('focus', zkontroluj);
   window.novaVerzeZkontroluj = zkontroluj;   // pro testy
+})();
+
+// ---------- Kamery ----------
+// Snímky se stahují JEN když je stránka Kamery na obrazovce a appka je v popředí.
+// Každý dotaz serveru řekne „dívám se" — podle toho most na NASu posílá snímky.
+// Při odchodu ze stránky se snímky zahodí i tady, ať obraz z domu nikde neleží.
+(function () {
+  const slide = document.getElementById('kamerySlide');
+  const mrizka = document.getElementById('kameryMrizka');
+  const stavEl = document.getElementById('kameryStav');
+  const cela = document.getElementById('kameraCela');
+  const celaImg = document.getElementById('kameraCelaImg');
+  const celaZprava = document.getElementById('kameraCelaZprava');
+  const celaNazev = document.getElementById('kameraCelaNazev');
+  if (!slide || !mrizka || !stavEl || !cela) return;
+  const INTERVAL_MS = 1000;
+  const SEZNAM_PO_MS = 60000;
+  const BEZ_SNIMKU_MS = 8000;
+
+  let kamery = [];
+  const dlazdice = new Map();     // id → { img, zprava, cas, url, kdy }
+  const celaCil = { img: celaImg, zprava: celaZprava, cas: null, url: null, kdy: 0 };
+  let celaId = null;
+  let vidim = false, bezi = false, casovac = null, seznamKdy = 0, zastaveno = '', start = 0;
+
+  const aktivni = () => vidim && document.visibilityState === 'visible' && !zastaveno;
+
+  function zprava(cil, text) {
+    cil.zprava.textContent = text;
+    cil.zprava.hidden = !text;
+  }
+  function zahod(cil) {
+    if (cil.url) URL.revokeObjectURL(cil.url);
+    cil.url = null;
+    cil.kdy = 0;
+    cil.img.hidden = true;
+    cil.img.removeAttribute('src');
+    if (cil.cas) cil.cas.textContent = '';
+  }
+
+  function kresliMrizku() {
+    for (const d of dlazdice.values()) zahod(d);
+    dlazdice.clear();
+    mrizka.textContent = '';
+    for (const k of kamery) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kamera-dlazdice';
+      b.dataset.id = k.id;
+      const img = document.createElement('img');
+      img.alt = k.nazev;
+      img.hidden = true;
+      const z = document.createElement('div');
+      z.className = 'kamera-zprava';
+      const popis = document.createElement('div');
+      popis.className = 'kamera-popis';
+      const n = document.createElement('span');
+      n.textContent = k.nazev;
+      const cas = document.createElement('span');
+      popis.append(n, cas);
+      b.append(img, z, popis);
+      b.addEventListener('click', () => otevri(k.id));
+      mrizka.appendChild(b);
+      const d = { img, zprava: z, cas, url: null, kdy: 0 };
+      zprava(d, k.stav === 'mimo' ? 'Kamera je vypnutá' : 'Načítám…');
+      dlazdice.set(k.id, d);
+    }
+  }
+
+  function chyba(text) {
+    zastaveno = text;
+    stavEl.textContent = text;
+    zastav();
+  }
+
+  async function nactiSeznam() {
+    const r = await fetch('/api/kamery', { cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return chyba(j.error || 'Kamery teď nejdou.');
+    const nove = Array.isArray(j.kamery) ? j.kamery : [];
+    seznamKdy = Date.now();
+    if (JSON.stringify(nove) !== JSON.stringify(kamery)) { kamery = nove; kresliMrizku(); }
+    stavEl.textContent = !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
+      : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
+      : 'Živě, snímek za sekundu. Klepni na kameru pro celou obrazovku.';
+  }
+
+  async function snimek(id, cil) {
+    const r = await fetch('/api/kamery/snimek?id=' + encodeURIComponent(id), { cache: 'no-store' });
+    if (r.status === 200) {
+      const blob = await r.blob();
+      if (!aktivni()) return;
+      if (cil.url) URL.revokeObjectURL(cil.url);
+      cil.url = URL.createObjectURL(blob);
+      cil.img.src = cil.url;
+      cil.img.hidden = false;
+      cil.kdy = Date.now();
+      zprava(cil, '');
+      const stari = Math.round((Number(r.headers.get('X-Snimek-Stari')) || 0) / 1000);
+      if (cil.cas) cil.cas.textContent = stari >= 3 ? `před ${stari} s` : '';
+      return;
+    }
+    if (r.status === 204) {
+      if (!cil.kdy && Date.now() - start > BEZ_SNIMKU_MS) zprava(cil, 'Snímek nepřichází');
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) { seznamKdy = 0; return; }
+    chyba(j.error || `Kamery: chyba ${r.status}`);
+  }
+
+  async function tik() {
+    casovac = null;
+    if (!aktivni() || bezi) return;
+    bezi = true;
+    const zacatek = Date.now();
+    try {
+      if (!seznamKdy || zacatek - seznamKdy > SEZNAM_PO_MS) await nactiSeznam();
+      if (aktivni()) {
+        const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo').map(k => k.id);
+        await Promise.all(ids.map(id => snimek(id, celaId ? celaCil : dlazdice.get(id)).catch(() => {})));
+      }
+    } catch { /* síť: zkusí se za chvíli */ }
+    bezi = false;
+    if (aktivni()) casovac = setTimeout(tik, Math.max(200, INTERVAL_MS - (Date.now() - zacatek)));
+  }
+
+  function spust() {
+    if (!aktivni() || casovac || bezi) return;
+    start = Date.now();
+    seznamKdy = 0;
+    tik();
+  }
+  function zastav() {
+    if (casovac) clearTimeout(casovac);
+    casovac = null;
+    for (const d of dlazdice.values()) { zahod(d); zprava(d, zastaveno ? '' : 'Načítám…'); }
+    zahod(celaCil);
+    if (!aktivni()) zavri();
+  }
+
+  function otevri(id) {
+    const k = kamery.find(x => x.id === id);
+    if (!k) return;
+    celaId = id;
+    celaNazev.textContent = k.nazev;
+    zahod(celaCil);
+    zprava(celaCil, 'Načítám…');
+    start = Date.now();
+    cela.hidden = false;
+  }
+  function zavri() {
+    if (cela.hidden) return;
+    cela.hidden = true;
+    celaId = null;
+    zahod(celaCil);
+    start = Date.now();
+  }
+  document.getElementById('kameraCelaZavrit').addEventListener('click', zavri);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') zavri(); });
+
+  function zmena() {
+    if (aktivni()) spust(); else zastav();
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(zaznamy => {
+      for (const z of zaznamy) vidim = z.isIntersecting;
+      if (vidim) zastaveno = '';     // po návratu na stránku to zkusit znovu
+      zmena();
+    }, { threshold: 0.5 }).observe(slide);
+  }
+  document.addEventListener('visibilitychange', zmena);
 })();
 </script>
 </body>

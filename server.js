@@ -521,7 +521,9 @@ const AUTH_VEREJNE_API = [
   'POST /api/zkratka', 'POST /api/jidelnicek/import', 'GET /api/jidelnicek/historie', 'GET /api/auto/nabijeni',
   // Moje finance (jiná doména, vlastní přihlášení Firebase přes Bearer token + CORS)
   'GET /api/auto/nabijeni/fin', 'OPTIONS /api/auto/nabijeni/fin',
-  'POST /api/zavlaha/stav', 'POST /api/vysavac/stav', 'POST /api/auto/stav', 'POST /api/sauna/active'
+  'POST /api/zavlaha/stav', 'POST /api/vysavac/stav', 'POST /api/auto/stav', 'POST /api/sauna/active',
+  // Most kamer na NASu (vlastní klíč KAMERY_KLIC, viz kameryMostOk)
+  'GET /api/kamery/most/cekej', 'POST /api/kamery/most/seznam', 'POST /api/kamery/most/snimek'
 ];
 const PRIHLASENI_HTML_CESTA = path.join(__dirname, 'public', 'prihlaseni.html');
 function prihlaseniBrana(req, res, next) {
@@ -12541,6 +12543,174 @@ app.post('/api/nuki/lock', async (req, res) => {
     res.status(502).json({ error: err.message });
   }
 });
+
+// ---------- Kamery (most na NASu, Surveillance Station) ----------
+// Kamery Hikvision nahrává Surveillance Station na NASu. Appka na Renderu na ně
+// nevidí, takže snímky nosí most na NASu (public/nas/kamery-most.js). Spojení
+// navazuje VŽDYCKY on, doma se nic neotevírá a heslo k NASu zůstává na NASu.
+//
+// Snímky tečou, JEN když se někdo dívá: appka si o snímek řekne, tím vznikne
+// „zájem" na pár sekund a most si ho vyzvedne dlouhým dotazem (/most/cekej).
+// Když se nikdo nedívá, most nic neposílá a server žádné snímky nedrží.
+// Nic se neukládá do úložiště ani do zálohy — jen poslední snímek v paměti.
+//
+// Dívat se smí jen přihlášený účet ze seznamu KAMERY_EMAILY (výchozí: rodiče).
+// Bez zapnutého přihlášení kamery nejdou vůbec: obraz z domu nesmí být veřejný.
+const KAMERY_KLIC = process.env.KAMERY_KLIC || '';
+const KAMERY_EMAILY = ((process.env.KAMERY_EMAILY || '').trim()
+  ? process.env.KAMERY_EMAILY.split(/[,\s]+/) : AUTH_EMAILY_VYCHOZI.slice(0, 2))
+  .map(e => e.trim().toLowerCase()).filter(Boolean);
+const KAMERY_ZAJEM_MS = 5000;          // jak dlouho po posledním dotazu appky most ještě posílá
+const KAMERY_SNIMEK_PLATI_MS = 15000;  // starší snímek se appce nedá (a pak se smaže)
+const KAMERY_MOST_ZIVY_MS = 90000;     // tak dlouho bez ozvání = most je pryč
+const KAMERY_CEKANI_MS = 25000;        // dlouhý dotaz mostu, pak prázdná odpověď
+const KAMERY_SNIMEK_MAX_B = 3 * 1024 * 1024;
+const KAMERY_MAX = 16;
+
+let kameryMostKdy = 0;
+let kamerySeznam = [];                 // [{ id, nazev, stav }] jak je hlásí most
+const kameryZajem = new Map();         // id → kdy se naposledy appka ptala
+const kamerySnimky = new Map();        // id → { jpeg, t }
+let kameryCekajici = [];               // otevřené dlouhé dotazy mostu
+
+const kameryZive = (now = Date.now()) => now - kameryMostKdy < KAMERY_MOST_ZIVY_MS;
+const kameryZname = id => kamerySeznam.some(k => k.id === id);
+
+function kameryId(v) {
+  const s = String(v == null ? '' : v).trim();
+  return /^[0-9]{1,6}$/.test(s) ? s : null;
+}
+
+function kameryChci(now = Date.now()) {
+  const ids = [];
+  for (const [id, t] of kameryZajem) {
+    if (now - t < KAMERY_ZAJEM_MS && kameryZname(id)) ids.push(id);
+  }
+  return ids.sort();
+}
+
+// Staré snímky a zájem pryč — nic z domu nemá v paměti ležet déle, než je nutné
+function kameryUklid(now = Date.now()) {
+  for (const [id, t] of kameryZajem) if (now - t >= KAMERY_ZAJEM_MS) kameryZajem.delete(id);
+  for (const [id, s] of kamerySnimky) if (now - s.t >= KAMERY_SNIMEK_PLATI_MS) kamerySnimky.delete(id);
+}
+
+function kameryOdpovezMostu(c, now = Date.now()) {
+  clearTimeout(c.casovac);
+  if (c.res.headersSent) return;
+  c.res.json({ chci: kameryChci(now) });
+}
+
+// Někdo se začal dívat → čekající most hned pustit
+function kameryProbud(now = Date.now()) {
+  if (!kameryChci(now).length) return;
+  const cekajici = kameryCekajici;
+  kameryCekajici = [];
+  for (const c of cekajici) kameryOdpovezMostu(c, now);
+}
+
+function kameryOcistiSeznam(telo) {
+  if (!telo || !Array.isArray(telo.kamery)) return null;
+  const vystup = [];
+  for (const k of telo.kamery.slice(0, KAMERY_MAX)) {
+    const id = kameryId(k && k.id);
+    if (!id || vystup.some(x => x.id === id)) continue;
+    const nazev = String((k && k.nazev) || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 40) || `Kamera ${id}`;
+    vystup.push({ id, nazev, stav: k && k.stav === 'mimo' ? 'mimo' : 'ok' });
+  }
+  return vystup;
+}
+
+// Most se prokazuje klíčem v hlavičce. Bez klíče na serveru kamery nejedou vůbec.
+function kameryMostOk(req, res) {
+  if (!KAMERY_KLIC) { res.status(503).json({ error: 'Kamery nejsou nastavené (chybí KAMERY_KLIC).' }); return false; }
+  const klic = req.get('X-Kamery-Klic');
+  if (typeof klic === 'string' && klic.length > 0 && safeEqual(klic, KAMERY_KLIC)) return true;
+  res.status(401).json({ error: 'Špatný klíč mostu.' });
+  return false;
+}
+
+// Dívat se smí jen přihlášený rodič. Vnitřní klíč (X-Vnitrni) ani vypnuté přihlášení nestačí.
+function kameryDivakOk(req, res) {
+  res.setHeader('Cache-Control', 'no-store');
+  if (!prihlaseniZapnute) { res.status(503).json({ error: 'Kamery jdou jen se zapnutým přihlášením.' }); return false; }
+  const email = typeof req.prihlasen === 'string' ? req.prihlasen.trim().toLowerCase() : '';
+  if (!email || !KAMERY_EMAILY.includes(email)) { res.status(403).json({ error: 'Tenhle účet kamery nevidí.' }); return false; }
+  if (!KAMERY_KLIC) { res.status(503).json({ error: 'Kamery nejsou nastavené.' }); return false; }
+  return true;
+}
+
+app.get('/api/kamery', (req, res) => {
+  if (!kameryDivakOk(req, res)) return;
+  const now = Date.now();
+  res.json({ most: kameryZive(now), kdy: kameryMostKdy || null, kamery: kamerySeznam });
+});
+
+app.get('/api/kamery/snimek', (req, res) => {
+  if (!kameryDivakOk(req, res)) return;
+  const id = kameryId(req.query && req.query.id);
+  if (!id || !kameryZname(id)) return res.status(404).json({ error: 'Neznámá kamera.' });
+  const now = Date.now();
+  kameryZajem.set(id, now);
+  kameryProbud(now);
+  const s = kamerySnimky.get(id);
+  if (!s || now - s.t >= KAMERY_SNIMEK_PLATI_MS) return res.status(204).end();
+  res.setHeader('Content-Type', 'image/jpeg');
+  res.setHeader('X-Snimek-Stari', String(Math.max(0, now - s.t)));
+  res.send(s.jpeg);
+});
+
+// Most: seznam kamer (po startu a pak občas)
+app.post('/api/kamery/most/seznam', (req, res) => {
+  if (!kameryMostOk(req, res)) return;
+  const seznam = kameryOcistiSeznam(req.body);
+  if (!seznam) return res.status(400).json({ error: 'Chybí seznam kamer.' });
+  const bylTicho = !kameryZive();
+  kamerySeznam = seznam;
+  kameryMostKdy = Date.now();
+  for (const id of [...kamerySnimky.keys()]) if (!kameryZname(id)) kamerySnimky.delete(id);
+  if (bylTicho) addLog(`Kamery: most na NASu se ozval (${seznam.length} kamer)`);
+  res.json({ ok: true, chci: kameryChci() });
+});
+
+// Most: dlouhý dotaz „chce se někdo dívat?"
+app.get('/api/kamery/most/cekej', (req, res) => {
+  if (!kameryMostOk(req, res)) return;
+  const now = Date.now();
+  kameryMostKdy = now;
+  kameryUklid(now);
+  if (kameryChci(now).length) return res.json({ chci: kameryChci(now) });
+  const c = { res };
+  c.casovac = setTimeout(() => {
+    kameryCekajici = kameryCekajici.filter(x => x !== c);
+    kameryOdpovezMostu(c);
+  }, KAMERY_CEKANI_MS);
+  if (c.casovac.unref) c.casovac.unref();
+  kameryCekajici.push(c);
+  req.on('close', () => {
+    clearTimeout(c.casovac);
+    kameryCekajici = kameryCekajici.filter(x => x !== c);
+  });
+});
+
+// Most: jeden snímek (tělo = JPEG). Bere se jen to, o co appka stojí.
+app.post('/api/kamery/most/snimek', express.raw({ type: 'image/jpeg', limit: KAMERY_SNIMEK_MAX_B }), (req, res) => {
+  if (!kameryMostOk(req, res)) return;
+  const id = kameryId(req.query && req.query.id);
+  if (!id || !kameryZname(id)) return res.status(404).json({ error: 'Neznámá kamera.' });
+  const jpeg = req.body;
+  if (!Buffer.isBuffer(jpeg) || jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) {
+    return res.status(400).json({ error: 'Není to JPEG.' });
+  }
+  const now = Date.now();
+  kameryMostKdy = now;
+  if (!kameryChci(now).includes(id)) return res.json({ ok: true, chci: kameryChci(now) });   // nikdo se nedívá → zahodit
+  kamerySnimky.set(id, { jpeg, t: now });
+  res.json({ ok: true, chci: kameryChci(now) });
+});
+
+const kameryUklidTimer = setInterval(() => kameryUklid(), 30000);
+if (kameryUklidTimer.unref) kameryUklidTimer.unref();
 
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na

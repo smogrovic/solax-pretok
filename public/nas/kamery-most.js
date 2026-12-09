@@ -1,0 +1,310 @@
+#!/usr/bin/env node
+// Most mezi appkou a kamerami — běží trvale na NASu.
+//
+// Kamery Hikvision nahrává Surveillance Station. Appka běží na Renderu a do domácí
+// sítě nevidí. Most je jediný, kdo vidí na obojí. Spojení navazuje VŽDYCKY on
+// sám směrem ven: do domácí sítě se nic neotevírá a heslo k NASu nikam neodchází.
+// Snímky bere ze Surveillance Station, takže IP adresy ani hesla kamer nepotřebuje.
+//
+// Jedno kolo: zeptej se appky „dívá se někdo?" (dlouhý dotaz, čeká až 25 s) →
+// když ano, vezmi ze Surveillance Station snímek každé kamery, o kterou appka stojí,
+// a pošli ho → za sekundu znovu. Když se nikdo nedívá, most jen čeká a nic neposílá.
+//
+// Stažení:
+//   mkdir -p /volume1/family/scripts/kamery
+//   curl -o /volume1/family/scripts/kamery/kamery-most.js https://solax-pretok.onrender.com/nas/kamery-most.js
+//
+// Vedle leží kamery.config.json (jen pro roota: chmod 600):
+//   {
+//     "klic": "stejný jako KAMERY_KLIC na Renderu",
+//     "uzivatel": "uživatel DSM jen pro most (bez dvoufázového ověření)",
+//     "heslo": "jeho heslo",
+//     "kvalita": "stredni"
+//   }
+// Nepovinné: "appka" (výchozí Render), "nas" (výchozí http://127.0.0.1:5000),
+// "kvalita" vysoka | stredni | nizka, "interval" v sekundách (1–10, výchozí 1).
+//
+// Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
+//   node /volume1/family/scripts/kamery/kamery-most.js --test
+// Trvalý běh (bez argumentů, už se nezastaví):
+//   node /volume1/family/scripts/kamery/kamery-most.js
+
+const fs = require('node:fs');
+const path = require('node:path');
+
+const SLOZKA = '/volume1/family/scripts/kamery';
+const KONFIG = path.join(__dirname, 'kamery.config.json');
+const APPKA_VYCHOZI = 'https://solax-pretok.onrender.com';
+const NAS_VYCHOZI = 'http://127.0.0.1:5000';
+const INTERVAL_S = 1;
+const INTERVAL_MAX_S = 10;
+const APPKA_CEKANI_MS = 40000;     // dlouhý dotaz trvá až 25 s, Render po nečinnosti startuje
+const NAS_CEKANI_MS = 10000;
+const PAUZA_PO_CHYBE_S = 30;
+const SEZNAM_KAZDYCH_MS = 10 * 60000;
+const KVALITY = { vysoka: 0, stredni: 1, nizka: 2 };
+// Chyby Surveillance Station, po kterých je potřeba se přihlásit znovu
+const CHYBY_RELACE = [105, 106, 107, 119];
+
+const pauza = ms => new Promise(r => setTimeout(r, ms));
+
+function zapis(text) {
+  const ted = new Date().toISOString().slice(0, 19).replace('T', ' ');
+  console.log(`${ted}  ${text}`);
+}
+
+class ChybaRelace extends Error {}
+
+// ---------- Nastavení ----------
+
+function nactiNastaveni(cesta = KONFIG) {
+  let st;
+  try { st = fs.statSync(cesta); } catch {
+    return { chyba: `Chybí ${cesta}. Vytvoř ho podle návodu v hlavičce kamery-most.js.` };
+  }
+  // Je v něm heslo k NASu — nikdo jiný než root ho číst nesmí
+  if (st.mode & 0o077) return { chyba: `${cesta} smí číst jen vlastník. Spusť: chmod 600 ${cesta}` };
+  let data;
+  try { data = JSON.parse(fs.readFileSync(cesta, 'utf8')); } catch (e) {
+    return { chyba: `${cesta} není platný JSON: ${e.message}` };
+  }
+  const text = v => (typeof v === 'string' ? v.trim() : '');
+  const klic = text(data.klic), uzivatel = text(data.uzivatel), heslo = typeof data.heslo === 'string' ? data.heslo : '';
+  if (!klic) return { chyba: 'V konfiguraci chybí "klic" (stejný jako KAMERY_KLIC na Renderu).' };
+  if (!uzivatel || !heslo) return { chyba: 'V konfiguraci chybí "uzivatel" nebo "heslo" pro Surveillance Station.' };
+  const kvalita = text(data.kvalita) || 'stredni';
+  if (!(kvalita in KVALITY)) return { chyba: `Neznámá kvalita "${kvalita}" — jde vysoka, stredni, nizka.` };
+  const zadany = Number(data.interval);
+  const interval = Number.isFinite(zadany) && zadany >= 1 && zadany <= INTERVAL_MAX_S ? Math.round(zadany) : INTERVAL_S;
+  return { nastaveni: {
+    appka: (text(data.appka) || APPKA_VYCHOZI).replace(/\/+$/, ''),
+    nas: (text(data.nas) || NAS_VYCHOZI).replace(/\/+$/, ''),
+    klic, uzivatel, heslo, profil: KVALITY[kvalita], interval
+  } };
+}
+
+// ---------- Surveillance Station (Web API na NASu) ----------
+
+async function ssJson(nastaveni, cesta, parametry, { post = false } = {}) {
+  const telo = new URLSearchParams(parametry).toString();
+  const url = `${nastaveni.nas}/webapi/${cesta}`;
+  const res = await fetch(post ? url : `${url}?${telo}`, {
+    method: post ? 'POST' : 'GET',
+    headers: post ? { 'Content-Type': 'application/x-www-form-urlencoded' } : undefined,
+    body: post ? telo : undefined,
+    signal: AbortSignal.timeout(NAS_CEKANI_MS)
+  });
+  if (!res.ok) throw new Error(`NAS odpověděl HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data || data.success !== true) {
+    const kod = data && data.error && data.error.code;
+    if (CHYBY_RELACE.includes(kod)) throw new ChybaRelace(`relace vypršela (kód ${kod})`);
+    const e = new Error(`Surveillance Station vrátila chybu ${kod}`);
+    e.kod = kod;
+    throw e;
+  }
+  return data.data || {};
+}
+
+// Kde které API bydlí a jakou verzi umí — DSM to říká samo
+async function zjistiApi(nastaveni) {
+  const d = await ssJson(nastaveni, 'query.cgi', {
+    api: 'SYNO.API.Info', method: 'query', version: '1', query: 'SYNO.API.Auth,SYNO.SurveillanceStation.Camera'
+  });
+  const auth = d['SYNO.API.Auth'], kamera = d['SYNO.SurveillanceStation.Camera'];
+  if (!auth) throw new Error('NAS nezná přihlašovací API');
+  if (!kamera) throw new Error('Surveillance Station neodpovídá — je nainstalovaná a spuštěná?');
+  return {
+    auth: { cesta: auth.path, verze: Math.min(6, auth.maxVersion || 6) },
+    kamera: { cesta: kamera.path, verze: Math.min(9, kamera.maxVersion || 9) }
+  };
+}
+
+function vysvetliPrihlaseni(kod) {
+  if (kod === 400) return 'špatné jméno nebo heslo';
+  if (kod === 401) return 'účet je vypnutý';
+  if (kod === 402) return 'účet nemá oprávnění (přidej ho v Surveillance Station → Uživatel)';
+  if (kod === 403 || kod === 404 || kod === 406) return 'účet má dvoufázové ověření — založ pro most uživatele bez něj';
+  if (kod === 407) return 'NAS zablokoval IP po moc pokusech (DSM → Zabezpečení → Ochrana)';
+  return `chyba ${kod}`;
+}
+
+async function prihlas(nastaveni, stav) {
+  if (!stav.api) stav.api = await zjistiApi(nastaveni);
+  try {
+    // POST: heslo nemá být v adrese (ta se na NASu může logovat)
+    const d = await ssJson(nastaveni, stav.api.auth.cesta, {
+      api: 'SYNO.API.Auth', method: 'login', version: String(stav.api.auth.verze),
+      account: nastaveni.uzivatel, passwd: nastaveni.heslo, session: 'SurveillanceStation', format: 'sid'
+    }, { post: true });
+    if (!d.sid) throw new Error('NAS nevrátil relaci');
+    stav.sid = d.sid;
+  } catch (e) {
+    if (e.kod) throw new Error(`přihlášení do NASu: ${vysvetliPrihlaseni(e.kod)}`);
+    throw e;
+  }
+}
+
+function nazevKamery(c) {
+  return String(c.newName || c.name || c.camName || `Kamera ${c.id}`).trim();
+}
+
+async function nactiKamery(nastaveni, stav) {
+  const d = await ssJson(nastaveni, stav.api.kamera.cesta, {
+    api: 'SYNO.SurveillanceStation.Camera', method: 'List', version: String(stav.api.kamera.verze),
+    basic: 'true', _sid: stav.sid
+  });
+  const kamery = Array.isArray(d.cameras) ? d.cameras : [];
+  return kamery
+    .filter(c => c && Number.isInteger(Number(c.id)))
+    .map(c => ({ id: String(c.id), nazev: nazevKamery(c), stav: c.enabled === false ? 'mimo' : 'ok' }));
+}
+
+async function snimek(nastaveni, stav, id) {
+  const parametry = new URLSearchParams({
+    api: 'SYNO.SurveillanceStation.Camera', method: 'GetSnapshot', version: '1',
+    id, cameraId: id, profileType: String(nastaveni.profil), _sid: stav.sid
+  });
+  const res = await fetch(`${nastaveni.nas}/webapi/${stav.api.kamera.cesta}?${parametry}`, {
+    signal: AbortSignal.timeout(NAS_CEKANI_MS)
+  });
+  if (!res.ok) throw new Error(`snímek: NAS odpověděl HTTP ${res.status}`);
+  const typ = res.headers.get('content-type') || '';
+  if (typ.includes('json')) {
+    const data = await res.json().catch(() => ({}));
+    const kod = data && data.error && data.error.code;
+    if (CHYBY_RELACE.includes(kod)) throw new ChybaRelace(`relace vypršela (kód ${kod})`);
+    throw new Error(`snímek: Surveillance Station vrátila chybu ${kod}`);
+  }
+  const jpeg = Buffer.from(await res.arrayBuffer());
+  if (jpeg.length < 4 || jpeg[0] !== 0xff || jpeg[1] !== 0xd8) throw new Error('snímek: NAS neposlal JPEG');
+  return jpeg;
+}
+
+// ---------- Appka ----------
+
+async function appka(nastaveni, cesta, { metoda = 'GET', json, jpeg } = {}) {
+  const headers = { 'X-Kamery-Klic': nastaveni.klic };
+  let body;
+  if (json) { headers['Content-Type'] = 'application/json'; body = JSON.stringify(json); }
+  if (jpeg) { headers['Content-Type'] = 'image/jpeg'; body = jpeg; }
+  const res = await fetch(`${nastaveni.appka}${cesta}`, {
+    method: metoda, headers, body, signal: AbortSignal.timeout(APPKA_CEKANI_MS)
+  });
+  if (res.status === 401) throw new Error('appka nebere klíč — "klic" musí být stejný jako KAMERY_KLIC na Renderu');
+  if (!res.ok) throw new Error(`appka odpověděla HTTP ${res.status}`);
+  const data = await res.json().catch(() => ({}));
+  return Array.isArray(data.chci) ? data.chci.map(String) : [];
+}
+
+const posliSeznam = (nastaveni, kamery) => appka(nastaveni, '/api/kamery/most/seznam', { metoda: 'POST', json: { kamery } });
+const cekej = nastaveni => appka(nastaveni, '/api/kamery/most/cekej');
+const posliSnimek = (nastaveni, id, jpeg) =>
+  appka(nastaveni, `/api/kamery/most/snimek?id=${encodeURIComponent(id)}`, { metoda: 'POST', jpeg });
+
+// ---------- Kolo ----------
+
+// Jedno kolo: zajisti přihlášení a seznam, počkej na zájem, pošli snímky.
+// Vrací seznam kamer, o které appka stojí (prázdný = nikdo se nedívá).
+async function kolo(nastaveni, stav, pis = zapis, ted = Date.now) {
+  if (!stav.sid) await prihlas(nastaveni, stav);
+  if (!stav.kamery || ted() - stav.seznamKdy > SEZNAM_KAZDYCH_MS) {
+    stav.kamery = await nactiKamery(nastaveni, stav);
+    await posliSeznam(nastaveni, stav.kamery);
+    stav.seznamKdy = ted();
+    pis(`kamery: ${stav.kamery.map(k => k.nazev).join(', ') || 'žádná'}`);
+  }
+  const chci = (await cekej(nastaveni)).filter(id => stav.kamery.some(k => k.id === id));
+  if (!chci.length) return chci;
+  const vysledky = await Promise.allSettled(chci.map(async id => {
+    const jpeg = await snimek(nastaveni, stav, id);
+    await posliSnimek(nastaveni, id, jpeg);
+  }));
+  const chyby = vysledky.filter(v => v.status === 'rejected').map(v => v.reason);
+  if (chyby.some(e => e instanceof ChybaRelace)) throw chyby.find(e => e instanceof ChybaRelace);
+  // Stejná chyba každou sekundu by zahltila výpis — píše se jen změna
+  const zprava = chyby.length ? chyby.map(e => e.message).join('; ') : '';
+  if (zprava !== stav.posledniChyba) {
+    if (zprava) pis(zprava);
+    else if (stav.posledniChyba) pis('snímky zase jdou');
+    stav.posledniChyba = zprava;
+  }
+  return chci;
+}
+
+async function hlavni(cesta = KONFIG, pis = zapis) {
+  const konfig = nactiNastaveni(cesta);
+  if (konfig.chyba) { pis(konfig.chyba); return 1; }
+  const nastaveni = konfig.nastaveni;
+  pis(`most spuštěn — NAS ${nastaveni.nas}, appka ${nastaveni.appka}, snímek po ${nastaveni.interval} s`);
+  const stav = { sid: null, api: null, kamery: null, seznamKdy: 0, posledniChyba: '' };
+  let bezelo = false;
+  let relaceZnovu = 0;
+  // Nekonečno: most se nemá kdy zastavit. Spadlé kolo jen počká déle.
+  for (;;) {
+    const zacatek = Date.now();
+    let chci = [];
+    try {
+      chci = await kolo(nastaveni, stav, pis);
+      if (!bezelo) pis('spojení s NASem i appkou funguje');
+      bezelo = true;
+      relaceZnovu = 0;
+    } catch (e) {
+      // Vypršelá relace se obnoví hned; opakuje-li se (chybí oprávnění), počká se jako u chyby
+      if (e instanceof ChybaRelace && ++relaceZnovu <= 2) {
+        stav.sid = null;
+        pis(`${e.message} — přihlašuji znovu`);
+        await pauza(2000);
+        continue;
+      }
+      relaceZnovu = 0;
+      stav.sid = null;
+      stav.kamery = null;
+      pis(`kolo spadlo: ${e.message}`);
+      bezelo = false;
+      await pauza(PAUZA_PO_CHYBE_S * 1000);
+      continue;
+    }
+    // Když se někdo dívá, další snímek za `interval`; jinak hned zpátky do čekání
+    if (chci.length) await pauza(Math.max(0, nastaveni.interval * 1000 - (Date.now() - zacatek)));
+  }
+}
+
+// --test: jen NAS, appka se nekontaktuje
+async function test(cesta = KONFIG, pis = zapis) {
+  const konfig = nactiNastaveni(cesta);
+  if (konfig.chyba) { pis(konfig.chyba); return 1; }
+  const nastaveni = konfig.nastaveni;
+  const stav = { sid: null, api: null };
+  try {
+    await prihlas(nastaveni, stav);
+    pis('přihlášení do Surveillance Station: OK');
+    const kamery = await nactiKamery(nastaveni, stav);
+    if (!kamery.length) { pis('Surveillance Station nehlásí žádnou kameru (má uživatel oprávnění je vidět?)'); return 1; }
+    for (const k of kamery) {
+      try {
+        const jpeg = await snimek(nastaveni, stav, k.id);
+        pis(`  ${k.id}  ${k.nazev}: snímek ${Math.round(jpeg.length / 1024)} kB`);
+      } catch (e) {
+        pis(`  ${k.id}  ${k.nazev}: ${e.message}`);
+      }
+    }
+    return 0;
+  } catch (e) {
+    pis(`nepovedlo se: ${e.message}`);
+    return 1;
+  }
+}
+
+if (require.main === module) {
+  const beh = process.argv.includes('--test') ? test() : hlavni();
+  beh.then(kod => { process.exitCode = kod; }).catch(e => {
+    console.error(`Most spadl: ${e.message}`);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = {
+  SLOZKA, KONFIG, APPKA_VYCHOZI, NAS_VYCHOZI, INTERVAL_S, KVALITY, CHYBY_RELACE, ChybaRelace,
+  nactiNastaveni, zjistiApi, prihlas, nactiKamery, snimek, appka, kolo, hlavni, test, vysvetliPrihlaseni
+};
