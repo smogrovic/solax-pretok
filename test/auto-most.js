@@ -128,7 +128,7 @@ _, rozbite = zkus('{nesmysl TAJNE-HESLO')
 _, chybi = m.nacti_nastaveni(os.path.join(d, 'neni.json'))
 print(json.dumps({'appka': ok['appka'], 'interval': ok['interval'], 'vin': ok['vin'], 'bez': bez, 'rozbite': rozbite, 'chybi': chybi}))`);
   check('výchozí adresa appky', out.appka, 'https://solax-pretok.onrender.com');
-  check('interval nejméně 5 min (VW nemá rád časté dotazy)', out.interval, 300);
+  check('interval nejméně 1 min (minimum knihovny pro portál VW)', out.interval, 60);
   check('VIN velkými a bez mezer', out.vin, 'WVW1');
   check('bez hesla to řekne', /chybí/i.test(out.bez), true);
   check('rozbitý soubor heslo nevypíše', /TAJNE/.test(out.rozbite), false);
@@ -154,7 +154,7 @@ print(json.dumps({'zdroj': vych['zdroj'], 'znacky': vych['znacky'], 'br': br['zn
   check('výchozí zdroj = portál EU Data Act', out.zdroj, 'eu-data-act');
   check('  zkusí osobní a pak užitkové VW', out.znacky.join(','), 'VOLKSWAGEN_PASSENGER_CARS,VOLKSWAGEN_COMMERCIAL_VEHICLES');
   check('  značka z konfigurace jen ta', out.br.join(','), 'VWN');
-  check('  connector, značka a interval po 15 min', out.k1.join(' '), 'vw_eu_data_act VOLKSWAGEN_COMMERCIAL_VEHICLES 900');
+  check('  connector, značka a interval po 3 min', out.k1.join(' '), 'vw_eu_data_act VOLKSWAGEN_COMMERCIAL_VEHICLES 180');
   check('We Connect: starý connector bez značky', out.k2.join(' '), 'volkswagen false');
   check('neznámý zdroj → chyba', /povolené/.test(out.spatne), true);
 }

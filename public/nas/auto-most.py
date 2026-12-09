@@ -19,7 +19,7 @@
 # Vedle skriptu vytvoř auto.config.json (heslo sem, do chatu ani repozitáře ne):
 #   {"appka": "https://solax-pretok.onrender.com",
 #    "vw": {"username": "tvuj@email.cz", "password": "heslo-k-VW-ID"}}
-# Volitelně "vin" (když je na účtu víc aut), "interval" v sekundách (výchozí 900),
+# Volitelně "vin" (když je na účtu víc aut), "interval" v sekundách (výchozí 180, nejméně 60),
 # ve "vw" pak "zdroj" ("eu-data-act" / "weconnect") a "brand" (značka na portálu;
 # bez ní se zkusí osobní VW a pak užitkové VW — Multivan bývá pod užitkovými).
 #
@@ -42,9 +42,10 @@ SLOZKA = os.path.dirname(os.path.abspath(__file__))
 KONFIG = os.path.join(SLOZKA, 'auto.config.json')
 TOKENY = os.path.join(SLOZKA, 'auto.tokeny.json')
 APPKA_VYCHOZI = 'https://solax-pretok.onrender.com'
-INTERVAL_S = 900          # portál EU Data Act dává nová data po ~15 min, častěji to nemá smysl
+INTERVAL_S = 180          # portál dává dodávku po ~15 min, ale kdykoli; po 3 min ji most chytí nejpozději 3 min po vzniku
+                          # (kontrola bez nové dodávky = jen seznam souborů, data se stahují jen nová)
 ZNACKY_VW = ['VOLKSWAGEN_PASSENGER_CARS', 'VOLKSWAGEN_COMMERCIAL_VEHICLES']
-INTERVAL_MIN_S = 300
+INTERVAL_MIN_S = 60        # minimum knihovny connectoru
 INTERVAL_MAX_S = 3600
 PAUZA_PO_CHYBE_S = 900
 
