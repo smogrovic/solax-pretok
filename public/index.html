@@ -18294,8 +18294,11 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   // obrazovka po 0,25 s — kamera, jejíž snímek ještě jde, se přeskočí, takže každá
   // jede tak rychle, jak ji Surveillance Station stihne (~0,6 s na snímek).
   // Přes internet (mobil venku) se NIC nezrychluje: mřížka 3 s, celá obrazovka 1 s.
-  const INTERVAL_DOMA_MS = 500;
+  // Snímky jdou přímo z kamer (most, CPU NASu ~7 %), takže doma naplno: mřížka
+  // i celá obrazovka po 0,25 s, pruh v kalendáři iPadu po 1 s.
+  const INTERVAL_DOMA_MS = 250;
   const INTERVAL_DOMA_CELA_MS = 250;
+  const INTERVAL_DOMA_PRUH_MS = 1000;
   const ZKOUSKA_MS = 1500;
   const DOMA_SNIMEK_MS = 5000;
   let mistni = null;        // { url, token } od serveru (token platí 15 min, obnoví se se seznamem)
@@ -18569,7 +18572,8 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     bezi = false;
     // Přes internet mřížka (4 kamery) po 3 s a celá obrazovka po 1 s — šetří data mobilu i paměť serveru; doma naplno
     // Pruh v kalendáři (svítí celý den) jen po 3 s — malé dlaždice, šetří NAS
-    const interval = celaId ? (doma ? INTERVAL_DOMA_CELA_MS : INTERVAL_MS) : doma && vidim ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
+    const interval = celaId ? (doma ? INTERVAL_DOMA_CELA_MS : INTERVAL_MS)
+      : doma ? (vidim ? INTERVAL_DOMA_MS : INTERVAL_DOMA_PRUH_MS) : INTERVAL_MRIZKA_MS;
     if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 

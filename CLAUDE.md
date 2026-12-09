@@ -19,5 +19,6 @@
 - **Kamery a mobilní data:** zrychlovat obnovu kamer jen **doma po domácí síti** (appka jde
   přímo na NAS, `doma === true`). Přes internet (mobil venku, Render) obnovu nikdy nezrychlovat
   ani nezvětšovat snímky — žere to data mobilu a paměť Renderu (mřížka 3 s, celá obrazovka 1 s,
-  640 px; pruh v kalendáři 3 s a pauza po 10 min bez dotyku). Limit doma je CPU NASu
-  (Surveillance Station ~0,6 s na snímek, změř `kamery-most.js --mereni`).
+  640 px; pruh v kalendáři 3 s a pauza po 10 min bez dotyku). Doma bere most snímky přímo
+  z kamer Hikvision (`kamera` v konfiguraci na NASu; CPU NASu ~7 %, snímek 0,2–0,9 s); bez toho
+  by šly ze Surveillance Station (jen klíčové snímky ~15 s, CPU 40–60 %). Změř `kamery-most.js --mereni`.
