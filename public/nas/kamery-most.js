@@ -547,10 +547,13 @@ async function test(cesta = KONFIG, pis = zapis) {
       try {
         const t0 = Date.now();
         const jpeg = await snimekKamery(nastaveni, stav, k.id, pis);
-        const odkud = nastaveni.kamera && stav.adresy.has(k.id) && !(stav.chybaKamery && stav.chybaKamery.get(k.id))
-          ? `přímo z kamery (${Date.now() - t0} ms)` : `ze Surveillance Station (${Date.now() - t0} ms)`;
+        const ms = Date.now() - t0;
+        const odkud = !nastaveni.kamera ? `ze Surveillance Station (${ms} ms)`
+          : !stav.adresy.has(k.id) ? `ze Surveillance Station (${ms} ms) — adresu kamery NAS neprozradil, doplň "kameraIp"`
+          : stav.chybaKamery && stav.chybaKamery.get(k.id) ? `ze Surveillance Station (${ms} ms) — přímo: ${stav.chybaKamery.get(k.id)}`
+          : `přímo z kamery ${stav.adresy.get(k.id)} (${ms} ms)`;
         const kb = b => Math.round(b.length / 1024);
-        let mensi = ' — ' + odkud;
+        let mensi = '';
         if (nastaveni.sirka && nastaveni.ffmpeg) {
           const zacatek = Date.now();
           try {
@@ -560,7 +563,7 @@ async function test(cesta = KONFIG, pis = zapis) {
             mensi = ` → ${e.message}`;
           }
         }
-        pis(`  ${k.id}  ${k.nazev}: snímek ${kb(jpeg)} kB${mensi}`);
+        pis(`  ${k.id}  ${k.nazev}: snímek ${kb(jpeg)} kB${mensi} — ${odkud}`);
       } catch (e) {
         pis(`  ${k.id}  ${k.nazev}: ${e.message}`);
       }
