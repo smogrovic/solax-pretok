@@ -160,10 +160,10 @@ async function nactiKamery(nastaveni, stav) {
     .map(c => ({ id: String(c.id), nazev: nazevKamery(c), stav: c.enabled === false ? 'mimo' : 'ok' }));
 }
 
-async function snimek(nastaveni, stav, id) {
+async function snimek(nastaveni, stav, id, { verze = 1, profil = nastaveni.profil } = {}) {
   const parametry = new URLSearchParams({
-    api: 'SYNO.SurveillanceStation.Camera', method: 'GetSnapshot', version: '1',
-    id, cameraId: id, profileType: String(nastaveni.profil), _sid: stav.sid
+    api: 'SYNO.SurveillanceStation.Camera', method: 'GetSnapshot', version: String(verze),
+    id, cameraId: id, profileType: String(profil), _sid: stav.sid
   });
   const res = await fetch(`${nastaveni.nas}/webapi/${stav.api.kamera.cesta}?${parametry}`, {
     signal: AbortSignal.timeout(NAS_CEKANI_MS)
@@ -290,6 +290,19 @@ async function test(cesta = KONFIG, pis = zapis) {
         pis(`  ${k.id}  ${k.nazev}: snímek ${Math.round(jpeg.length / 1024)} kB`);
       } catch (e) {
         pis(`  ${k.id}  ${k.nazev}: ${e.message}`);
+      }
+    }
+    // Která kombinace verze API a profilu streamu dá menší snímek (první kamera)
+    const k = kamery[0];
+    pis(`zkouška profilů na kameře ${k.nazev}:`);
+    for (const verze of [...new Set([1, stav.api.kamera.verze])]) {
+      for (const [jmeno, profil] of Object.entries(KVALITY)) {
+        try {
+          const jpeg = await snimek(nastaveni, stav, k.id, { verze, profil });
+          pis(`  verze ${verze}, ${jmeno}: ${Math.round(jpeg.length / 1024)} kB`);
+        } catch (e) {
+          pis(`  verze ${verze}, ${jmeno}: ${e.message}`);
+        }
       }
     }
     return 0;
