@@ -172,6 +172,10 @@ nadpis('5) Cena podle VT/NT');
   check('  cena = NT × 3,42394 + VT × 4,32625', s.cena, Math.round((6 * 3.42394 + 6 * 4.32625) * 10) / 10);
   check('  náběh do cíle 6 kWh, udržování 6 kWh', s.nabehKwh + ' ' + s.udrzKwh, '6 6');
   check('  náběh 60 min, saunování 60 min, celkem 120', s.nabehMin + ' ' + s.saunovaniMin + ' ' + s.celkemMin, '60 60 120');
+  // Cíl změněný po dosažení (80 → 79 °C v 100. min, 9. 12.): náběh je do PRVNÍHO dosaženého cíle
+  const zmena = { ...zima, cilC: 79, zmenyCile: [{ min: 0, cilC: 80 }, { min: 100, cilC: 79 }], prahy: { cil1: { min: 60, c: 80 }, cil: { min: 100, c: 79 } } };
+  const sz = h.api.saunaSaunovani([zmena]);
+  check('změna cíle po dosažení: náběh do prvního cíle (60, ne 100)', sz.nabehMin + ' ' + sz.saunovaniMin, '60 60');
   // Léto (UTC+2): stejný místní čas = jiný UTC; posun o hodinu by dal 12 kWh v NT
   const leto = { ...zima, start: Date.UTC(2026, 6, 15, 16), konec: Date.UTC(2026, 6, 15, 18, 30) };
   check('léto: VT se trefí i v letním čase', h.api.saunaSaunovani([leto]).kwhVt, 6);

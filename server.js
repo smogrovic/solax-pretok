@@ -2627,10 +2627,14 @@ function saunaSkupiny(zaznamy) {
 function saunaSaunovani(skupina, cenik = CENIK, jeNizky = hdoNizky) {
   const prvni = skupina[0], posl = skupina[skupina.length - 1];
   let cilAt = null, cilC = null;
+  // Sauna je připravená, jakmile dosáhla PRVNÍHO cíle (cil1, cil2… = cíle dosažené
+  // před změnou). Když se cíl potom změní (třeba 80 → 79 °C v půlce saunování),
+  // náběh se nesmí natáhnout až k té změně.
   for (const r of skupina) {
-    if (r.prahy && r.prahy.cil && typeof r.prahy.cil.min === 'number') {
-      cilAt = r.start + r.prahy.cil.min * 60000; cilC = r.cilC; break;
-    }
+    const dosazeno = Object.entries(r.prahy || {})
+      .filter(([k, p]) => /^cil\d*$/.test(k) && p && typeof p.min === 'number')
+      .map(([, p]) => p.min);
+    if (dosazeno.length) { cilAt = r.start + Math.min(...dosazeno) * 60000; cilC = r.cilC; break; }
   }
   if (cilC === null && typeof posl.cilC === 'number') cilC = posl.cilC;
   const wh = { nt: 0, vt: 0, nabeh: 0, udrz: 0 };
