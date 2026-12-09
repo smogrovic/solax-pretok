@@ -301,6 +301,7 @@
   .kal-auta[hidden]{display:none;}
   .kal-auto{min-height:0;min-width:0;overflow:hidden;border-radius:18px;padding:10px;background:var(--card);box-sizing:border-box;
     display:flex;flex-direction:column;box-shadow:0 1px 4px rgba(0,0,0,0.08);}
+  .kal-auto{cursor:pointer;}
   .kal-auto-foto{display:block;width:100%;flex:0 1 auto;min-height:0;aspect-ratio:900/507;object-fit:cover;border-radius:12px;}
   .kal-auto-foto.vw-foto{aspect-ratio:900/507;}
   .kal-auto-cislo{flex:none;margin:6px 0 1px;text-align:center;font-size:20px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -12104,6 +12105,7 @@ function autoShrnuti(a) {
   if (s.chyba) radky.push({ popis: 'Pozor', pozor: true, hodnota: s.chyba });
   const meta = [];
   if (s.zmerenoV) meta.push(`auto hlásilo ${fmtSolTime(Date.parse(s.zmerenoV))}`);
+  if (a.zive && a.kdy) meta.push(`portál zkontrolován ${fmtSolTime(a.kdy)}`);
   if (!a.zive) meta.push('most na NASu mlčí');
   return { dlazdice, radky, meta: meta.join(' · '), zive: !!a.zive };
 }
@@ -15046,8 +15048,12 @@ function renderKalAuta() {
   const obal = document.getElementById('kalAuta');
   if (!obal) return;
   // Jen fotka a pod ní tučně uprostřed dojezd (VW i nabití); bez dat pomlčka
-  const karta = (foto, tridaFoto, nazev, text, stare) => {
+  const karta = (foto, tridaFoto, nazev, text, stare, kartaId) => {
     const k = termEl('div', 'kal-auto');
+    // Klepnutí → stránka Auta/Wallbox s kartou toho auta
+    k.setAttribute('role', 'button');
+    k.tabIndex = 0;
+    k.addEventListener('click', () => autaOtevri(kartaId));
     const img = termEl('img', 'kal-auto-foto' + (tridaFoto ? ' ' + tridaFoto : ''));
     img.src = foto; img.alt = nazev;
     k.appendChild(img);
@@ -15066,8 +15072,23 @@ function renderKalAuta() {
   if (a && typeof a.dojezdKm === 'number') vw.push(`${vw.length && !sBaterii ? '' : '⛽ '}${Math.round(a.dojezdKm).toLocaleString('cs-CZ')} km`);
   // Bez dojezdu aspoň najeté kilometry (portál VW dojezd u dieselu zatím neposílá)
   if (!vw.length && a && typeof a.km === 'number') vw.push(`${Math.round(a.km).toLocaleString('cs-CZ')} km`);
-  obal.replaceChildren(karta('/bmw.jpg', '', 'BMW 420d', bmwText, false),
-    karta('/vw.jpg', 'vw-foto', 'VW Multivan', vw.join(sBaterii ? '\n' : ' · '), a && !autoData.zive));
+  obal.replaceChildren(karta('/bmw.jpg', '', 'BMW 420d', bmwText, false, 'bmwKarta'),
+    karta('/vw.jpg', 'vw-foto', 'VW Multivan', vw.join(sBaterii ? '\n' : ' · '), a && !autoData.zive, 'vwKarta'));
+}
+function autaOtevri(kartaId) {
+  const karta = document.getElementById(kartaId);
+  const slide = karta && karta.closest('.slide');
+  if (!slide) return;
+  if (kalPanelEl && !kalPanelEl.hidden) kalOtevri(false);
+  const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
+  const i = slides.indexOf(slide);
+  if (i < 0) return;
+  sliderWrap.scrollTo({ left: stranaNaStred(i), behavior: 'smooth' });
+  // Stránka se posune svisle ke kartě auta (bez dalšího posunu do stran)
+  setTimeout(() => {
+    const posun = karta.getBoundingClientRect().top - slide.getBoundingClientRect().top - 8;
+    slide.scrollTo({ top: slide.scrollTop + posun, behavior: 'smooth' });
+  }, 350);
 }
 
 async function bmwVolej(cesta, telo) {
