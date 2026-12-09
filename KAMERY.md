@@ -96,3 +96,10 @@ Appka dostane od Renderu jen krátkodobý klíč (15 min, podepsaný `KAMERY_KLI
 most bez něj nic nevydá. Doma se mřížka obnovuje po 1,5 s a nepozastavuje se po nečinnosti.
 V **Nastavení → Kamery — odkud jdou** je vidět, kudy jde toto zařízení a kolik dat dnes
 prošlo přes internet (všechna zařízení).
+
+## 6. Pruh kamer v kalendáři iPadu
+
+Na iPadu (široký displej) je v kalendáři 6–20 h vpravo počasí, pod ním pruh se 4 kamerami
+(obnova po 3 s, klepnutím přes celou obrazovku) a dole auta. Pořadí kamer všude: Vchod,
+Parkování, Zahrada a pak ostatní (Čerpadla). Mimo domácí síť se pruh po 10 min bez dotyku
+pozastaví, ať nežere data přes internet.

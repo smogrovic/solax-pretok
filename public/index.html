@@ -294,10 +294,10 @@
   .kal-pocasi[hidden]{display:none;}
   /* iPad: vpravo nahoře počasí na půl výšky, pod ním auta vedle sebe */
   /* Počasí vždy celé (nikdy menší než obsah), auta dostanou zbytek — když chybí místo, zmenší se fotky */
-  .kal-den-telo.s-pocasim{grid-template-rows:minmax(max-content,1fr) minmax(0,auto);}
-  .kal-den-telo.s-pocasim > .kal-mrizka{grid-row:1 / 3;}
+  .kal-den-telo.s-pocasim{grid-template-rows:minmax(max-content,1fr) auto minmax(0,auto);}
+  .kal-den-telo.s-pocasim > .kal-mrizka{grid-row:1 / 4;}
   .kal-den-telo.s-pocasim > .kal-pocasi{grid-row:1;}
-  .kal-auta{grid-column:3;grid-row:2;margin:10px 0 0 10px;min-height:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .kal-auta{grid-column:3;grid-row:3;margin:10px 0 0 10px;min-height:0;min-width:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
   .kal-auta[hidden]{display:none;}
   .kal-auto{min-height:0;min-width:0;overflow:hidden;border-radius:18px;padding:10px;background:var(--card);box-sizing:border-box;
     display:flex;flex-direction:column;box-shadow:0 1px 4px rgba(0,0,0,0.08);}
@@ -305,6 +305,23 @@
   .kal-auto-foto.vw-foto{aspect-ratio:900/507;}
   .kal-auto-cislo{flex:none;margin:6px 0 1px;text-align:center;font-size:20px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .kal-auto-cislo.stare{opacity:0.6;}
+  /* Pod počasím pruh se 4 kamerami (jen rodiče; doma z NASu), pod ním auta na šířku */
+  .kal-kamery{grid-column:3;grid-row:2;margin:10px 0 0 10px;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
+  .kal-kamery[hidden]{display:none;}
+  .kal-kamera{border:0;padding:0;margin:0;min-width:0;background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer;
+    box-shadow:0 1px 4px rgba(0,0,0,0.08);font-family:inherit;display:flex;flex-direction:column;}
+  .kal-kamera-obraz{position:relative;aspect-ratio:4/3;background:#000;}
+  .kal-kamera-obraz img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;}
+  .kal-kamera-obraz img[hidden]{display:none;}
+  .kal-kamera-obraz .kamera-zprava{font-size:11px;}
+  .kal-kamera-nazev{padding:4px 6px;font-size:13px;font-weight:600;color:var(--navy);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .s-kamerami .poc-male{display:none;}
+  .s-kamerami .poc-scena{height:150px;}
+  .s-kamerami .poc-obsah{min-height:100%;justify-content:space-evenly;}
+  .s-kamerami .poc-hod{font-size:17px;}
+  .s-kamerami .kal-auto{flex-direction:row;align-items:center;gap:10px;padding:8px;}
+  .s-kamerami .kal-auto-foto{width:46%;flex:none;border-radius:10px;}
+  .s-kamerami .kal-auto-cislo{flex:1;margin:0;font-size:19px;text-align:left;white-space:normal;line-height:1.15;}
   .poc-cekam{text-align:center;font-size:18px;padding:40px 0;}
   .page-tab-kal.wx{color:#2f80d1;}
   /* Telefon: počasí místo celého kalendáře (denní pohled je tu jinak schovaný) */
@@ -314,7 +331,7 @@
     .kal-panel.kal-wx .kal-den-lista, .kal-panel.kal-wx .kal-mrizka{display:none;}
     .kal-panel.kal-wx .kal-den-telo{display:block;}
     .kal-panel.kal-wx .kal-pocasi{margin-left:0;overflow:hidden;padding:14px 12px;}
-    .kal-auta{display:none !important;}
+    .kal-auta, .kal-kamery{display:none !important;}
     .kal-wx .poc-teplota{font-size:58px;}
     .kal-wx .poc-male{gap:8px;}
     .kal-wx .poc-karta{padding:9px 10px 10px;}
@@ -2810,7 +2827,7 @@
   .slide[hidden]{display:none;}
   /* Kamery: mřížka 2×2, po klepnutí jedna přes celou obrazovku */
   .kamery-stav{font-size:12px;color:var(--muted);margin:2px 0 8px;}
-  .kamery-mrizka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+  .kamery-mrizka{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}   /* pod sebou přes celou šířku */
   .kamera-dlazdice{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;
     border:0;padding:0;cursor:pointer;display:block;width:100%;}
   .kamera-dlazdice img,.kamera-cela img{width:100%;height:100%;object-fit:contain;display:block;}
@@ -4365,6 +4382,7 @@
     <div class="kal-den-telo" id="kalDenTelo">
       <div class="kal-mrizka" id="kalMrizka"></div>
       <div class="kal-pocasi" id="kalPocasi" hidden></div>
+      <div class="kal-kamery" id="kalKamery" hidden></div>
       <div class="kal-auta" id="kalAuta" hidden></div>
     </div>
   </div>
@@ -16949,7 +16967,7 @@ function kalDoPruhu(udalosti) {
 // ---------- Dopoledne: místo zítřka dnešní počasí (jako Počasí na iOS) ----------
 // Zatím 6:00–12:00; jen když se díváme na dnešek a server počasí poslal
 const KAL_POCASI_OD = 6;
-const KAL_POCASI_DO = 12;
+const KAL_POCASI_DO = 20;   // s počasím vpravo i kamery a auta — přes den, večer zase zítřek
 const kalPocasiEl = document.getElementById('kalPocasi');
 const kalDenTeloEl = document.getElementById('kalDenTelo');
 let pocasiDnesData = null;          // záloha ze serveru (OpenWeather)
@@ -17318,6 +17336,7 @@ function renderKalDen() {
   }
   const kalAutaEl = document.getElementById('kalAuta');
   if (kalAutaEl) { kalAutaEl.hidden = !pocasi; if (pocasi) renderKalAuta(); }
+  if (window.kameryPruh) window.kameryPruh(pocasi);
   if (kalPrevBtn) kalPrevBtn.disabled = kalDenIndex <= 0;
   if (kalNextBtn) kalNextBtn.disabled = kalDenIndex >= dny.length - 2;
   kalMrizkaEl.textContent = '';
@@ -18136,6 +18155,15 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
 
   let kamery = [];
   const dlazdice = new Map();     // id → { img, zprava, cas, url, kdy }
+  // Pruh v kalendáři iPadu (pod počasím): stejné snímky, menší dlaždice, obnova po 3 s
+  const pruhEl = document.getElementById('kalKamery');
+  const pruhDlazdice = new Map();
+  let vidimPruh = false, pruhChce = false, muze = null;
+  // Pořadí podle přání (Vchod, Parkování, Zahrada, zadek), ostatní za nimi
+  const PORADI = ['vchod', 'parkovani', 'zahrada', 'zadek', 'cerpadla'];
+  const bezDiakr = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const poradi = k => { const i = PORADI.findIndex(p => bezDiakr(k.nazev).startsWith(p)); return i < 0 ? PORADI.length : i; };
+  const seradit = seznam => seznam.map((k, i) => [k, i]).sort((a, b) => poradi(a[0]) - poradi(b[0]) || a[1] - b[1]).map(x => x[0]);
   const celaCil = { img: celaImg, zprava: celaZprava, cas: null, url: null, kdy: 0 };
   let celaId = null;
   let vidim = false, bezi = false, casovac = null, seznamKdy = 0, zastaveno = '', start = 0;
@@ -18143,7 +18171,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   // Pojistka pro iPad, který leží zapnutý: bez dotyku 10 min se stahování zastaví
   const NECINNOST_MS = 10 * 60000;
   let posledniDotyk = Date.now();
-  const aktivni = () => vidim && document.visibilityState === 'visible' && !zastaveno;
+  const aktivni = () => (vidim || vidimPruh) && document.visibilityState === 'visible' && !zastaveno;
 
   function sCasem(url, ms) {
     const ac = new AbortController();
@@ -18151,12 +18179,20 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     return fetch(url, { cache: 'no-store', signal: ac.signal }).finally(() => clearTimeout(t));
   }
   // Jde NAS po domácí síti? Venku adresa vede na veřejnou IP bez otevřeného portu → vyprší.
+  let duvod = '';            // proč naposled domácí cesta nevyšla (pro Nastavení)
   async function zkusDoma(m) {
     if (!m) return false;
+    const t0 = Date.now();
     try {
       const r = await sCasem(m.url + '/zdravi?t=' + encodeURIComponent(m.token), ZKOUSKA_MS);
+      duvod = r.ok ? '' : `NAS odpověděl chybou ${r.status}.`;
       return r.ok;
-    } catch { return false; }
+    } catch (e) {
+      duvod = e && e.name === 'AbortError'
+        ? 'Adresa NASu do 1,5 s neodpověděla — zařízení ji asi překládá na veřejnou IP (Soukromý přenos iCloud nebo „Omezit sledování IP" na Wi-Fi, jiné DNS, mobilní data).'
+        : `Spojení s NASem selhalo za ${Date.now() - t0} ms (${(e && e.message) || 'chyba sítě'}) — prohlížeč ho zablokoval nebo adresa vede jinam.`;
+      return false;
+    }
   }
   function zapisCestu(d) {
     doma = d;
@@ -18209,19 +18245,73 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       zprava(d, k.stav === 'mimo' ? 'Kamera je vypnutá' : 'Načítám…');
       dlazdice.set(k.id, d);
     }
+    kresliPruh();
   }
+  function kresliPruh() {
+    if (!pruhEl) return;
+    for (const d of pruhDlazdice.values()) zahod(d);
+    pruhDlazdice.clear();
+    pruhEl.textContent = '';
+    for (const k of kamery.slice(0, 4)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kal-kamera';
+      const obraz = document.createElement('div');
+      obraz.className = 'kal-kamera-obraz';
+      const img = document.createElement('img');
+      img.alt = k.nazev;
+      img.hidden = true;
+      const z = document.createElement('div');
+      z.className = 'kamera-zprava';
+      obraz.append(img, z);
+      const n = document.createElement('div');
+      n.className = 'kal-kamera-nazev';
+      n.textContent = k.nazev;
+      b.append(obraz, n);
+      b.addEventListener('click', () => otevri(k.id));
+      pruhEl.appendChild(b);
+      const d = { img, zprava: z, cas: null, url: null, kdy: 0 };
+      zprava(d, k.stav === 'mimo' ? 'Vypnutá' : 'Načítám…');
+      pruhDlazdice.set(k.id, d);
+    }
+    pruhUkaz();
+  }
+  function pruhUkaz() {
+    if (!pruhEl) return;
+    const ano = pruhChce && muze === true && kamery.length > 0;
+    pruhEl.hidden = !ano;
+    const telo = pruhEl.parentElement;
+    if (telo) telo.classList.toggle('s-kamerami', ano);
+  }
+  // Volá kalendář (renderKalDen): pravá půlka s počasím je vidět / není
+  window.kameryPruh = ano => {
+    pruhChce = !!ano;
+    if (pruhChce && muze === null) {
+      muze = false;     // zjišťuje se jen jednou
+      fetch('/api/kamery', { cache: 'no-store' }).then(async r => {
+        if (!r.ok) return;
+        const j = await r.json();
+        kamery = seradit(Array.isArray(j.kamery) ? j.kamery : []);
+        muze = true;
+        kresliMrizku();
+      }).catch(() => { muze = null; });
+    }
+    pruhUkaz();
+  };
 
   function chyba(text) {
     zastaveno = text;
     stavEl.textContent = text;
     zastav();
+    for (const d of pruhDlazdice.values()) zprava(d, 'Nejde');
   }
 
   async function nactiSeznam() {
     const r = await fetch('/api/kamery', { cache: 'no-store' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return chyba(j.error || 'Kamery teď nejdou.');
-    const nove = Array.isArray(j.kamery) ? j.kamery : [];
+    const nove = seradit(Array.isArray(j.kamery) ? j.kamery : []);
+    if (muze !== true) { muze = true; pruhUkaz(); }
     seznamKdy = Date.now();
     if (JSON.stringify(nove) !== JSON.stringify(kamery)) { kamery = nove; kresliMrizku(); }
     mistni = j.mistni && j.mistni.url && j.mistni.token ? j.mistni : null;
@@ -18291,6 +18381,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       zastaveno = 'necinnost';
       stavEl.textContent = 'Pozastaveno po 10 min bez dotyku — klepni kamkoli a kamery naskočí.';
       zastav();
+      for (const d of pruhDlazdice.values()) zprava(d, 'Klepni');
       return;
     }
     bezi = true;
@@ -18299,13 +18390,15 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       // Bez kamer (most se zrovna připojuje) se seznam zkouší častěji
       if (!seznamKdy || zacatek - seznamKdy > (kamery.length ? SEZNAM_PO_MS : 5000)) await nactiSeznam();
       if (aktivni()) {
-        const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo').map(k => k.id);
-        await Promise.all(ids.map(id => snimek(id, celaId ? celaCil : dlazdice.get(id)).catch(() => {})));
+        const cile = celaId ? new Map([[celaId, celaCil]]) : vidim ? dlazdice : pruhDlazdice;
+        const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo' && cile.has(k.id)).map(k => k.id);
+        await Promise.all(ids.map(id => snimek(id, cile.get(id)).catch(() => {})));
       }
     } catch { /* síť: zkusí se za chvíli */ }
     bezi = false;
     // Přes internet mřížka (4 kamery) po 3 s, doma po 1,5 s; jedna kamera přes celou obrazovku po 1 s — šetří data i paměť serveru
-    const interval = celaId ? INTERVAL_MS : doma ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
+    // Pruh v kalendáři (svítí celý den) jen po 3 s — malé dlaždice, šetří NAS
+    const interval = celaId ? INTERVAL_MS : doma && vidim ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
     if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 
@@ -18319,6 +18412,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     if (casovac) clearTimeout(casovac);
     casovac = null;
     for (const d of dlazdice.values()) { zahod(d); zprava(d, zastaveno ? '' : 'Načítám…'); }
+    for (const d of pruhDlazdice.values()) { if (!vidimPruh || zastaveno) { zahod(d); zprava(d, zastaveno ? '' : 'Načítám…'); } }
     zahod(celaCil);
     if (!aktivni()) zavri();
   }
@@ -18352,6 +18446,11 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       if (vidim) zastaveno = '';     // po návratu na stránku to zkusit znovu
       zmena();
     }, { threshold: 0.5 }).observe(slide);
+    if (pruhEl) new IntersectionObserver(zaznamy => {
+      for (const z of zaznamy) vidimPruh = z.isIntersecting;
+      if (vidimPruh && zastaveno !== 'necinnost') zastaveno = '';
+      zmena();
+    }, { threshold: 0.5 }).observe(pruhEl);
   }
   document.addEventListener('visibilitychange', zmena);
 
@@ -18397,7 +18496,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     infoRadek('Toto zařízení', kde,
       !j.mistni ? 'Domácí cesta není nastavená (na Renderu chybí KAMERY_MISTNI_URL).'
       : cesta && cesta.ted ? (cesta.doma ? 'NAS teď odpověděl přímo — snímky nejdou přes internet a jsou ve větším rozlišení.'
-                                        : 'NAS teď přímo neodpověděl (zařízení není doma na Wi-Fi?) — kamery jdou přes Render.')
+                                        : 'NAS teď přímo neodpověděl — kamery jdou přes Render. ' + (duvod || ''))
       : 'Zjistí se při otevření Kamer.');
     const d = j.internetDnes || { bajty: 0, snimku: 0 };
     infoRadek('Přes internet dnes', mb(d.bajty), d.snimku + ' snímků · všechna zařízení dohromady · počítá se od půlnoci, po restartu serveru znovu od nuly');

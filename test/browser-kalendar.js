@@ -700,9 +700,12 @@ setTimeout(async () => {
     check('šipka › → zítřek a pozítří', nazvy() + ' ' + poc.hidden, 'Zítra,' + KAL_DNY_CZ[new Date(denMs(2)).getDay()] + ' true');
     document.getElementById('kalDenNazev').click();
     check('zpátky na dnešek → zase počasí', nazvy(), 'Dnes,Počasí');
-    Date.now = () => denMs(0) + 12 * 3600000;
+    Date.now = () => denMs(0) + 19 * 3600000 + 59 * 60000;
     renderKalDen();
-    check('ve 12:00 zase zítřek', nazvy() + ' ' + poc.hidden, 'Dnes,Zítra true');
+    check('v 19:59 pořád počasí (s kamerami)', nazvy(), 'Dnes,Počasí');
+    Date.now = () => denMs(0) + 20 * 3600000;
+    renderKalDen();
+    check('ve 20:00 zase zítřek', nazvy() + ' ' + poc.hidden, 'Dnes,Zítra true');
     Date.now = () => denMs(0) + 6 * 3600000;
     renderKalDen();
     check('v 6:00 už počasí', nazvy(), 'Dnes,Počasí');

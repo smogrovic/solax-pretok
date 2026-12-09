@@ -49,7 +49,8 @@ z Renderu (pád na paměť 9. 12. 12:11 během série nasazení; zátěžový te
 **Stav:** nasazeno a ověřeno na iPadu („Živě po domácí síti (NAS), obnova po 1,5 s").
 Most na NASu poslouchá na 127.0.0.1:3100, proxy DSM :8443 funguje, Render má `KAMERY_MISTNI_URL`.
 VW most zároveň přešel na kontrolu po 180 s (log „kolo po 180 s", funguje).
-Otevřené: varianta trvalého zobrazení na iPadu (a/b/c), ověřit i telefon doma.
+iPad 24/7 (9. 12.): varianta b/9 — v kalendáři 6–20 h vpravo počasí, pruh 4 kamer (po 3 s, doma bez pauzy) a auta na šířku. Stránka Kamery: pod sebou, pořadí Vchod, Parkování, Zahrada, Čerpadla (= „zadek“).
+Otevřené: telefon doma jde přes internet — v Nastavení → Kamery je teď důvod; podezření na Soukromý přenos / Omezit sledování IP na Wi-Fi.
 
 **Plán:** doma appka bere snímky přímo z NASu, mimo domov přes Render.
 - Uživatel: DDNS `něco.synology.me` + Let's Encrypt (bez otevírání portů!), Mikrotik static DNS
