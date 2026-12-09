@@ -23,7 +23,10 @@ check('  bez cache', v.h['Cache-Control'], 'no-cache, no-store, must-revalidate'
 const s = volej('/');
 check('stránka má otisk v hlavičce', s.telo.includes(`<script>window.APP_BUILD = "${otisk}";</script>\n</head>`), true);
 check('  jinak beze změny', s.telo.replace(`<script>window.APP_BUILD = "${otisk}";</script>\n`, '') === html, true);
-check('  bez cache, html', [s.h['Cache-Control'], s.typ].join(' '), 'no-cache, no-store, must-revalidate html');
+// Stránka se smí uložit, ale pokaždé se ověří (304 beze změny); otisk = ETag,
+// takže po nasazení přijde nová. no-store by ji stahoval celou při každém otevření.
+check('  ověřit při každém otevření, html', [s.h['Cache-Control'], s.typ].join(' '), 'no-cache html');
+check('  ETag = otisk verze', s.h.ETag, `"${otisk}"`);
 check('/index.html taky', volej('/index.html').telo === s.telo, true);
 check('otisk se mění jen se stránkou', crypto.createHash('sha256').update(html + ' ').digest('hex').slice(0, 12) !== otisk, true);
 konec();

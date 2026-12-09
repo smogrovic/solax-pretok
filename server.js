@@ -593,7 +593,11 @@ try { appVerze = appVerzeNacti(); } catch (err) { console.error('index.html se n
 const BEZ_CACHE = 'no-cache, no-store, must-revalidate';
 app.get(['/', '/index.html'], (req, res, next) => {
   if (!appVerze) return next();
-  res.setHeader('Cache-Control', BEZ_CACHE);
+  // Prohlížeč si stránku (835 kB) smí uložit, ale při každém otevření se zeptá, jestli
+  // je pořád aktuální (no-cache + ETag = otisk buildu). Beze změny dostane 304 a nic
+  // nestahuje; po nasazení se otisk změní a přijde nová. Dřív no-store = pokaždé celá.
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('ETag', `"${appVerze.build}"`);
   res.type('html').send(appVerze.html);
 });
 app.get('/version.json', (req, res) => {
