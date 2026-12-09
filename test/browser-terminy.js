@@ -308,9 +308,9 @@ setTimeout(async () => {
   check('  ani v blízkých auta nejsou', /Pojištění/.test(document.getElementById('termBlizke').textContent), false);
   const bt = document.getElementById('bmwTerminy'), vt = document.getElementById('vwTerminy');
   check('BMW a VW mají termíny ve své kartě na Wallboxu', !!bt.closest('.slide[data-title="Auta/Wallbox"]') + ' ' + bt.querySelectorAll('.term-radek').length + ' ' + vt.querySelectorAll('.term-radek').length, 'true 1 1');
-  check('  nadpis „Termíny a údaje“, údaje vidět', bt.querySelector('.graph-title').textContent + ' | ' + /5SP/.test(bt.textContent), 'Termíny a údaje | true');
+  check('  sbalené pod tlačítkem „Termíny a údaje“, údaje uvnitř', document.querySelector('#bmwKarta .auto-sbal').textContent.replace('▾', '') + ' | ' + /5SP/.test(bt.textContent) + ' | ' + bt.dataset.sbalObsah, 'Termíny a údaje | true | auto-bmw4');
   check('  VW má fotku', document.querySelector('#vwKarta img').getAttribute('src'), '/vw.jpg');
-  check('  motorka má kartu s fotkou a termíny', document.querySelector('#gsKarta img').getAttribute('src') + ' ' + document.getElementById('gsTerminy').querySelector('.graph-title').textContent, '/gs.jpg Termíny a údaje');
+  check('  motorka má kartu s fotkou a termíny', document.querySelector('#gsKarta img').getAttribute('src') + ' ' + document.querySelector('#gsKarta .auto-sbal').textContent.replace('▾', ''), '/gs.jpg Termíny a údaje');
   bt.querySelector('.term-upravit').click();
   check('úprava se otevře přímo v kartě auta', !!bt.querySelector('.term-form') + ' ' + !!document.querySelector('#termKarty .term-form'), 'true false');
   bt.querySelector('.zrusit').click();
