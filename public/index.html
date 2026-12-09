@@ -1374,6 +1374,9 @@
   .tl-tip{position:fixed;z-index:9600;pointer-events:none;background:rgba(30,40,52,0.94);color:#fff;font-size:12px;font-weight:600;
     padding:5px 9px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.2);font-variant-numeric:tabular-nums;}
   .tl-tip[hidden]{display:none;}
+  .tv-soucty{margin-top:6px;font-size:13px;color:var(--grey-text);display:grid;gap:2px;}
+  .tv-soucty b{color:var(--navy);font-weight:600;}
+  .tv-soucty:empty{display:none;}
   #obehTimeline,#tvMikyTimeline{
     width:100%;
     height:70px;
@@ -3594,6 +3597,8 @@
           </div>
           <div class="manual-hold" id="tvElenkaHold">Shelly zatím není připojené</div>
           <canvas id="tvMikyTimeline"></canvas>
+          <!-- Pod grafem: kolik byla televize zapnutá dnes a včera -->
+          <div class="tv-soucty" id="tvSoucty"></div>
         </div>
       </div>
 
@@ -6744,6 +6749,45 @@ const TV_ELENKA_LANE = { key: 'tvElenka', label: 'Televize Elenka', color: '#e06
 function renderObehTimeline() {
   drawTimeline(obehCanvas, null, [OBEH_LANE], 0, 24);
   if (tvMikyCanvas) drawTimeline(tvMikyCanvas, null, [TV_MIKY_LANE, TV_ELENKA_LANE], 0, 24);
+  renderTvSoucty();
+}
+
+// Součet, kolik byla televize zapnutá v daném dni (z týchž úseků jako graf)
+function tvZapnuto(key, odMs, doMs) {
+  let ms = 0;
+  for (const u of timelineData[key] || []) {
+    const a = Math.max(u.from, odMs), b = Math.min(u.to, doMs);
+    if (b > a) ms += b - a;
+  }
+  return ms;
+}
+function tvDelka(ms) {
+  const m = Math.round(ms / 60000);
+  if (!m) return '0 min';
+  const h = Math.floor(m / 60);
+  return h ? `${h} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}` : `${m} min`;
+}
+function renderTvSoucty(now = Date.now()) {
+  const el = document.getElementById('tvSoucty');
+  if (!el) return;
+  const dnes = new Date(now); dnes.setHours(0, 0, 0, 0);
+  const vcera = new Date(dnes); vcera.setDate(vcera.getDate() - 1);
+  // Elenka jen když už má nějaká data (Shelly zatím nemá)
+  const deti = [['Miky', TV_MIKY_LANE.key], ['Elenka', TV_ELENKA_LANE.key]]
+    .filter(([, k], i) => i === 0 || (timelineData[k] || []).length);
+  el.textContent = '';
+  for (const [nazev, od, do_] of [['Dnes', dnes.getTime(), now], ['Včera', vcera.getTime(), dnes.getTime()]]) {
+    const r = document.createElement('div');
+    r.append(nazev + ': ');
+    deti.forEach(([jmeno, k], i) => {
+      if (i) r.append(' · ');
+      r.append(jmeno + ' ');
+      const b = document.createElement('b');
+      b.textContent = tvDelka(tvZapnuto(k, od, do_));
+      r.appendChild(b);
+    });
+    el.appendChild(r);
+  }
 }
 
 // ---------- Rozvrh televize dětí (Log/Nastavení) ----------
