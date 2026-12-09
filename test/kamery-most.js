@@ -266,6 +266,9 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     check('appka se nekontaktuje', v.appka.length, 0);
     check('řádek pro každou kameru (čas, velikost, nový obraz)', vypis.filter(t => /Surveillance Station \d+ ms .* nový obraz \d× z 2/.test(t)).length, 3);
     check('čas celého kola', vypis.some(t => /^kolo všech kamer: průměr \d+ ms/.test(t)), true);
+    const v2 = [];
+    await M.mereni(konfig({ ...ZAKLAD, ffmpeg: '/bin/ffmpeg' }), t => v2.push(t), { kol: 1, kvalitaDoma: 'vysoka' });
+    check('  „vysoka" = bez zmenšení', /plná velikost bez zmenšení/.test(v2[0]), true);
   }
 
   konec();

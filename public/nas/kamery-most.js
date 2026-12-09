@@ -32,6 +32,7 @@
 //   node /volume1/family/scripts/kamery/kamery-most.js --test
 // Změřit rychlost (jako appka doma, 12 kol, čas snímku, zmenšení, CPU NASu):
 //   node /volume1/family/scripts/kamery/kamery-most.js --mereni
+// (za --mereni jde dát vysoka / stredni / nizka — vyzkouší jinou velikost doma)
 // Trvalý běh (bez argumentů, už se nezastaví):
 //   node /volume1/family/scripts/kamery/kamery-most.js
 
@@ -477,10 +478,12 @@ function cpuStav() {
 
 // --mereni: jako appka doma — všechny kamery najednou, kolo po kole, a co to stojí.
 // Vypíše čas snímku ze Surveillance Station, zmenšení, jestli je obraz nový a CPU.
-async function mereni(cesta = KONFIG, pis = zapis, { kol = 12 } = {}) {
+async function mereni(cesta = KONFIG, pis = zapis, { kol = 12, kvalitaDoma = null } = {}) {
   const konfig = nactiNastaveni(cesta);
   if (konfig.chyba) { pis(konfig.chyba); return 1; }
   const nastaveni = konfig.nastaveni;
+  // --mereni vysoka|stredni|nizka: vyzkoušet jinou velikost doma bez úpravy konfigurace
+  if (kvalitaDoma && kvalitaDoma in KVALITY) nastaveni.sirkaDoma = SIRKY[kvalitaDoma];
   const stav = { sid: null, api: null };
   try {
     await prihlas(nastaveni, stav);
@@ -535,7 +538,8 @@ async function mereni(cesta = KONFIG, pis = zapis, { kol = 12 } = {}) {
 }
 
 if (require.main === module) {
-  const beh = process.argv.includes('--test') ? test() : process.argv.includes('--mereni') ? mereni() : hlavni();
+  const beh = process.argv.includes('--test') ? test() : process.argv.includes('--mereni')
+    ? mereni(KONFIG, zapis, { kvalitaDoma: process.argv[process.argv.indexOf('--mereni') + 1] || null }) : hlavni();
   beh.then(kod => { process.exitCode = kod; }).catch(e => {
     console.error(`Most spadl: ${e.message}`);
     process.exitCode = 1;
