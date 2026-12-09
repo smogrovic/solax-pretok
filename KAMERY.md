@@ -90,7 +90,9 @@ neodpovídá, a jede přes Render.
 - **Router:** statický DNS záznam `<doména>` → vnitřní IP NASu (doma se adresa přeloží na NAS).
 - **Render → Environment:** `KAMERY_MISTNI_URL=https://<doména>:8443` (adresa jen tady, ne v repu).
 - **Most:** v logu po startu „domácí síť: poslouchám na 127.0.0.1:3100". Velikost doma
-  `kvalitaDoma` v `kamery.config.json` (výchozí `stredni` = 1280 px), port `mistniPort`.
+  `kvalitaDoma` v `kamery.config.json` (výchozí `vysoka` = plná velikost bez zmenšení — po Wi-Fi
+  to nevadí a NAS šetří procesor: měření 41 % místo 58 %), port `mistniPort`.
+  Změřit rychlost: `node kamery-most.js --mereni` (případně `--mereni stredni` pro srovnání).
 
 Appka dostane od Renderu jen krátkodobý klíč (15 min, podepsaný `KAMERY_KLIC`, jen pro rodiče);
 most bez něj nic nevydá. Doma se mřížka obnovuje po 1,5 s a nepozastavuje se po nečinnosti.

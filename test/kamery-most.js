@@ -269,6 +269,8 @@ nadpis('2) Kolo: přihlášení, seznam, snímky');
     const v2 = [];
     await M.mereni(konfig({ ...ZAKLAD, ffmpeg: '/bin/ffmpeg' }), t => v2.push(t), { kol: 1, kvalitaDoma: 'vysoka' });
     check('  „vysoka" = bez zmenšení', /plná velikost bez zmenšení/.test(v2[0]), true);
+    check('doma výchozí plná velikost (bez ffmpeg, šetří CPU NASu)', M.nactiNastaveni(konfig(ZAKLAD)).nastaveni.sirkaDoma, 0);
+    check('  kvalitaDoma stredni = 1280 px', M.nactiNastaveni(konfig({ ...ZAKLAD, kvalitaDoma: 'stredni' })).nastaveni.sirkaDoma, 1280);
   }
 
   konec();

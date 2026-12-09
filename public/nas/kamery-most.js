@@ -25,7 +25,7 @@
 // "kvalita" vysoka (plné Full HD) | stredni (1280 px) | nizka (640 px) — zmenšuje
 // ffmpeg na NASu (/bin/ffmpeg; jinou cestu dá "ffmpeg", "" = nezmenšovat),
 // "interval" v sekundách (1–10, výchozí 1),
-// "kvalitaDoma" (výchozí stredni = 1280 px) pro snímky po domácí síti,
+// "kvalitaDoma" (výchozí vysoka = plná velikost bez zmenšení) pro snímky po domácí síti,
 // "mistniPort" (výchozí 3100) — za reverzní proxy DSM https://<doména>:8443.
 //
 // Vyzkoušení bez appky (přihlásí se, vypíše kamery a velikost jednoho snímku):
@@ -91,7 +91,9 @@ function nactiNastaveni(cesta = KONFIG) {
   const kvalita = text(data.kvalita) || 'stredni';
   if (!(kvalita in KVALITY)) return { chyba: `Neznámá kvalita "${kvalita}" — jde vysoka, stredni, nizka.` };
   // Doma po domácí síti data nic nestojí → výchozí lepší kvalita (1280 px)
-  const kvalitaDoma = text(data.kvalitaDoma) || 'stredni';
+  // Doma bez zmenšování: Wi-Fi unese plné snímky (80–155 kB) a NAS ušetří ffmpeg
+  // (měření 9. 12.: CPU 41 % místo 58 % při obnově po 1 s)
+  const kvalitaDoma = text(data.kvalitaDoma) || 'vysoka';
   if (!(kvalitaDoma in KVALITY)) return { chyba: `Neznámá kvalitaDoma "${kvalitaDoma}" — jde vysoka, stredni, nizka.` };
   const port = Number(data.mistniPort);
   const mistniPort = Number.isInteger(port) && port > 1024 && port < 65536 ? port : MISTNI_PORT;
