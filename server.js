@@ -12571,8 +12571,9 @@ const KAMERY_MAX = 16;
 let kameryMostKdy = 0;
 let kamerySeznam = [];                 // [{ id, nazev, stav }] jak je hlásí most
 let kamerySeznamKdy = 0;               // 0 = od startu serveru most seznam ještě neposlal
-const kameryZajem = new Map();         // id → kdy se naposledy appka ptala
-const kamerySnimky = new Map();        // id → { jpeg, t }
+const kameryZajem = new Map();         // id → { t, n }: kdy (a kolikátý) byl poslední dotaz appky
+const kamerySnimky = new Map();        // id → { jpeg, t, n }
+let kameryPoradi = 0;                  // pořadí událostí (ms nestačí, dotaz i snímek bývají ve stejné)
 let kameryCekajici = [];               // otevřené dlouhé dotazy mostu
 
 const kameryZive = (now = Date.now()) => now - kameryMostKdy < KAMERY_MOST_ZIVY_MS;
@@ -12583,17 +12584,21 @@ function kameryId(v) {
   return /^[0-9]{1,6}$/.test(s) ? s : null;
 }
 
+// Most posílá jen tolik, kolik appka odebírá: kamera je „chtěná", když se na ni appka
+// zeptala PO posledním snímku. Mřížka po 3 s tak nedostává (a server nedrží) snímek
+// každou sekundu, který by stejně nikdo neviděl.
 function kameryChci(now = Date.now()) {
   const ids = [];
-  for (const [id, t] of kameryZajem) {
-    if (now - t < KAMERY_ZAJEM_MS && kameryZname(id)) ids.push(id);
+  for (const [id, z] of kameryZajem) {
+    const s = kamerySnimky.get(id);
+    if (now - z.t < KAMERY_ZAJEM_MS && kameryZname(id) && (!s || z.n > s.n)) ids.push(id);
   }
   return ids.sort();
 }
 
 // Staré snímky a zájem pryč — nic z domu nemá v paměti ležet déle, než je nutné
 function kameryUklid(now = Date.now()) {
-  for (const [id, t] of kameryZajem) if (now - t >= KAMERY_ZAJEM_MS) kameryZajem.delete(id);
+  for (const [id, z] of kameryZajem) if (now - z.t >= KAMERY_ZAJEM_MS) kameryZajem.delete(id);
   for (const [id, s] of kamerySnimky) if (now - s.t >= KAMERY_SNIMEK_PLATI_MS) kamerySnimky.delete(id);
 }
 
@@ -12659,7 +12664,7 @@ app.get('/api/kamery/snimek', (req, res) => {
   const id = kameryId(req.query && req.query.id);
   if (!id || !kameryZname(id)) return res.status(404).json({ error: 'Neznámá kamera.' });
   const now = Date.now();
-  kameryZajem.set(id, now);
+  kameryZajem.set(id, { t: now, n: ++kameryPoradi });
   kameryProbud(now);
   const s = kamerySnimky.get(id);
   if (!s || now - s.t >= KAMERY_SNIMEK_PLATI_MS) return res.status(204).end();
@@ -12715,7 +12720,7 @@ app.post('/api/kamery/most/snimek', express.raw({ type: 'image/jpeg', limit: KAM
   const now = Date.now();
   kameryMostKdy = now;
   if (!kameryChci(now).includes(id)) return res.json({ ok: true, chci: kameryChci(now) });   // nikdo se nedívá → zahodit
-  kamerySnimky.set(id, { jpeg, t: now });
+  kamerySnimky.set(id, { jpeg, t: now, n: ++kameryPoradi });
   res.json({ ok: true, chci: kameryChci(now) });
 });
 

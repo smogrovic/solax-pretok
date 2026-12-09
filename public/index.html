@@ -18097,6 +18097,7 @@ if (prihlaseniKartaEl) {
   const celaNazev = document.getElementById('kameraCelaNazev');
   if (!slide || !mrizka || !stavEl || !cela) return;
   const INTERVAL_MS = 1000;
+  const INTERVAL_MRIZKA_MS = 3000;
   const SEZNAM_PO_MS = 60000;
   const BEZ_SNIMKU_MS = 8000;
 
@@ -18207,7 +18208,9 @@ if (prihlaseniKartaEl) {
       }
     } catch { /* síť: zkusí se za chvíli */ }
     bezi = false;
-    if (aktivni()) casovac = setTimeout(tik, Math.max(200, INTERVAL_MS - (Date.now() - zacatek)));
+    // Mřížka (4 kamery) po 3 s, jedna kamera přes celou obrazovku po 1 s — šetří data i paměť serveru
+    const interval = celaId ? INTERVAL_MS : INTERVAL_MRIZKA_MS;
+    if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 
   function spust() {

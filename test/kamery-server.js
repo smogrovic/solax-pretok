@@ -118,12 +118,16 @@ nadpis('3) Snímky jen při dívání');
   check('nesmyslné id 404', h.volej('GET /api/kamery/snimek', { ...rodic, query: { id: '../x' } }).kod, 404);
   check('dítě snímek nedostane', h.volej('GET /api/kamery/snimek', { prihlasen: 'dite@example.com', query: { id: '1' } }).kod, 403);
   const p = h.most('POST /api/kamery/most/snimek', { query: { id: '1' }, body: JPEG });
-  check('most pošle snímek, vrátí co dál chce', p.out.chci.join(','), '1');
+  check('most pošle snímek, víc ho appka zatím nechce', p.out.chci.join(','), '');
+  check('  druhý snímek bez nového dotazu appky se zahodí',
+    h.most('POST /api/kamery/most/snimek', { query: { id: '1' }, body: Buffer.from([0xff, 0xd8, 9, 9]) }).out.ok
+    + ' ' + h.api.kamerySnimky.get('1').jpeg.length, 'true ' + JPEG.length);
   check('ne-JPEG se nevezme', h.most('POST /api/kamery/most/snimek', { query: { id: '1' }, body: Buffer.from('<html>') }).kod, 400);
   const d = h.volej('GET /api/kamery/snimek', { ...rodic, query: { id: '1' } });
   check('appka dostane JPEG', d.kod + ' ' + d.zahlavi['Content-Type'], '200 image/jpeg');
   check('  ten samý', Buffer.compare(d.poslano, JPEG), 0);
   check('  bez cache', d.zahlavi['Cache-Control'], 'no-store');
+  check('  a tím si appka řekla o další', h.api.kameryChci(Date.now() + 1).join(','), '1');
   // Starý snímek a vyprchaný zájem
   const t = Date.now() + h.api.KAMERY_SNIMEK_PLATI_MS + 1;
   h.api.kameryUklid(t);
