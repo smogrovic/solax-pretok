@@ -18465,7 +18465,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     mistni = j.mistni && j.mistni.url && j.mistni.token ? j.mistni : null;
     // Domácí síť se zkouší s každým seznamem (po minutě) — i po výpadku nebo příchodu domů
     if (!mistni) { if (doma !== false) zapisCestu(false); }
-    else if (doma !== true) zapisCestu(await zkusDoma(mistni));
+    else if (doma !== true) { const ok = await zkusDoma(mistni); if (ok) chybDoma = 0; zkouskaKdy = Date.now(); zapisCestu(ok); }
     stavText(j);
   }
   let posledniSeznam = {};
@@ -18475,23 +18475,33 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       : !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
       : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
-      : 'Živě přes internet, obnova po 3 s.';
+      : 'Živě přes internet, obnova po 3 s.' + (mistni && duvod ? ' (NAS přímo nejde: ' + duvod + ')' : '');
   }
 
   // Snímek rovnou z NASu. Při chybě zpět na Render; domácí síť se zkusí znovu se seznamem.
+  // Jedna pomalá odpověď (Surveillance Station občas 2 s i víc) zařízení na internet
+  // nepřehodí — až 3 chyby za sebou; domácí síť se pak zkusí znovu po 15 s.
+  let chybDoma = 0, zkouskaKdy = 0;
+  const DOMA_CHYB_MAX = 3, DOMA_ZNOVU_MS = 15000;
   async function snimekDoma(id, cil) {
-    let r;
+    let r, proc = '';
+    const t0 = Date.now();
     try {
       r = await sCasem(mistni.url + '/snimek?id=' + encodeURIComponent(id) + '&t=' + encodeURIComponent(mistni.token), DOMA_SNIMEK_MS);
-    } catch { r = null; }
-    if (!r || r.status === 401 || r.status >= 500) {
-      if (r && r.status === 401) seznamKdy = 0;     // prošlý klíč → nový se seznamem
-      else { zapisCestu(false); stavText(); }
-      return snimekRender(id, cil);
+    } catch (e) { r = null; proc = e && e.name === 'AbortError' ? `snímek nepřišel do ${DOMA_SNIMEK_MS / 1000} s` : 'spojení selhalo'; }
+    if (r && r.status === 401) { seznamKdy = 0; return; }     // prošlý klíč → nový se seznamem
+    if (!r || r.status >= 500) {
+      chybDoma++;
+      if (chybDoma >= DOMA_CHYB_MAX) {
+        duvod = (proc || `NAS vrátil chybu ${r.status}`) + `, ${chybDoma}× za sebou`;
+        zapisCestu(false); zkouskaKdy = Date.now(); stavText();
+      }
+      return;
     }
+    chybDoma = 0;
     if (r.status === 404) { seznamKdy = 0; return; }
     const blob = await r.blob();
-    ukaz(cil, blob, 0);
+    ukaz(cil, blob, Date.now() - t0 > 3000 ? Date.now() - t0 : 0);
   }
 
   function ukaz(cil, blob, stariMs) {
@@ -18508,7 +18518,8 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   const snimek = (id, cil) => doma && mistni ? snimekDoma(id, cil) : snimekRender(id, cil);
 
   async function snimekRender(id, cil) {
-    const r = await fetch('/api/kamery/snimek?id=' + encodeURIComponent(id), { cache: 'no-store' });
+    // S časovým limitem: zaseknutý dotaz by kameru zastavil (stahuje se jen jeden naráz)
+    const r = await sCasem('/api/kamery/snimek?id=' + encodeURIComponent(id), 10000);
     if (r.status === 200) {
       ukaz(cil, await r.blob(), Number(r.headers.get('X-Snimek-Stari')) || 0);
       return;
@@ -18538,6 +18549,11 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     try {
       // Bez kamer (most se zrovna připojuje) se seznam zkouší častěji
       if (!seznamKdy || zacatek - seznamKdy > (kamery.length ? SEZNAM_PO_MS : 5000)) await nactiSeznam();
+      else if (mistni && doma === false && zacatek - zkouskaKdy > DOMA_ZNOVU_MS) {
+        zkouskaKdy = zacatek;
+        if (await zkusDoma(mistni)) { chybDoma = 0; duvod = ''; zapisCestu(true); stavText(); }
+        else stavText();
+      }
       if (aktivni()) {
         const cile = celaId ? new Map([[celaId, celaCil]]) : vidim ? dlazdice : pruhDlazdice;
         const ids = celaId ? [celaId] : kamery.filter(k => k.stav !== 'mimo' && cile.has(k.id)).map(k => k.id);
