@@ -28,6 +28,16 @@ Zkratky a zpátky do appky se to samo nevrátí.
 **Bezpečnost:** kód alarmu prošel chatem na snímku, takže je potřeba ho změnit.
 Číslo a kód nikdy nepatří do repozitáře ani do chatu.
 
+## Kamery (Surveillance Station přes most na NASu)
+
+**Stav (9. 12. 2026):** kód je nasazený (stránka Kamery, `public/nas/kamery-most.js`, návod
+`KAMERY.md`). Na NASu je hotový uživatel `most-kamery` (bez přístupu do sdílených složek),
+stažený most a `kamery.config.json` (chmod 600, klíč i heslo vygenerované v terminálu).
+
+**Zbývá:** `KAMERY_KLIC` na Render → profil Divák pro `most-kamery` v Surveillance Station →
+`node kamery-most.js --test` (výpis poslat; GetSnapshot ještě neověřený na skutečném NASu) →
+trvalý běh v hlídači / Plánovači úloh → zkontrolovat stránku Kamery v appce.
+
 ## VW Multivan — živá data přes portál EU Data Act
 
 **Stav (27. 11. 2026, 22:35):** most běží na NASu (verze 14 548 B), spouští ho hlídač
