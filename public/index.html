@@ -2833,7 +2833,7 @@
   }
   .slide[hidden]{display:none;}
   /* Kamery: mřížka 2×2, po klepnutí jedna přes celou obrazovku */
-  .kamery-stav{font-size:12px;color:var(--muted);margin:2px 0 8px;}
+  .kamery-stav{font-size:12px;color:var(--muted);margin:8px 0 0;}
   .kamery-mrizka{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;}   /* pod sebou přes celou šířku */
   .kamera-dlazdice{position:relative;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;
     border:0;padding:0;cursor:pointer;display:block;width:100%;}
@@ -3997,8 +3997,9 @@
   <div class="slide" data-title="Kamery" id="kamerySlide" data-rezim="full">
     <div class="page">
       <div class="card" data-emoji="📷">
-        <div class="kamery-stav" id="kameryStav">Načítám…</div>
         <div class="kamery-mrizka" id="kameryMrizka"></div>
+        <!-- Odkud jdou snímky (domácí síť / internet) — pod poslední kamerou -->
+        <div class="kamery-stav" id="kameryStav">Načítám…</div>
       </div>
     </div>
   </div>
@@ -18400,11 +18401,11 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   let posledniSeznam = {};
   function stavText(j = posledniSeznam) {
     posledniSeznam = j;
-    stavEl.textContent = doma && kamery.length ? 'Živě po domácí síti (NAS), obnova po 1,5 s. Klepni na kameru: přes celou obrazovku po 1 s.'
+    stavEl.textContent = doma && kamery.length ? 'Živě po domácí síti (NAS), obnova po 1,5 s.'
       : !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
       : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
-      : 'Živě přes internet, obnova po 3 s. Klepni na kameru: přes celou obrazovku po 1 s.';
+      : 'Živě přes internet, obnova po 3 s.';
   }
 
   // Snímek rovnou z NASu. Při chybě zpět na Render; domácí síť se zkusí znovu se seznamem.
