@@ -18290,7 +18290,12 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   const BEZ_SNIMKU_MS = 8000;
   // Doma po domácí síti jde appka rovnou na NAS (most za proxy DSM): bez dat přes
   // internet, větší rozlišení, mřížka častěji a bez pauzy po nečinnosti.
-  const INTERVAL_DOMA_MS = 1500;
+  // Doma (NAS po Wi-Fi, žádná data přes internet): mřížka se ptá po 0,5 s, celá
+  // obrazovka po 0,25 s — kamera, jejíž snímek ještě jde, se přeskočí, takže každá
+  // jede tak rychle, jak ji Surveillance Station stihne (~0,6 s na snímek).
+  // Přes internet (mobil venku) se NIC nezrychluje: mřížka 3 s, celá obrazovka 1 s.
+  const INTERVAL_DOMA_MS = 500;
+  const INTERVAL_DOMA_CELA_MS = 250;
   const ZKOUSKA_MS = 1500;
   const DOMA_SNIMEK_MS = 5000;
   let mistni = null;        // { url, token } od serveru (token platí 15 min, obnoví se se seznamem)
@@ -18466,7 +18471,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   let posledniSeznam = {};
   function stavText(j = posledniSeznam) {
     posledniSeznam = j;
-    stavEl.textContent = doma && kamery.length ? 'Živě po domácí síti (NAS), obnova po 1,5 s.'
+    stavEl.textContent = doma && kamery.length ? 'Živě po domácí síti (NAS), obnova co nejrychleji.'
       : !j.most ? 'Most na NASu se neozývá — kamery teď nejdou.'
       : j.seznamZnamy === false ? 'Appka se právě aktualizovala, kamery naskočí do půl minuty…'
       : !kamery.length ? 'Surveillance Station nehlásí žádnou kameru.'
@@ -18546,9 +18551,9 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       }
     } catch { /* síť: zkusí se za chvíli */ }
     bezi = false;
-    // Přes internet mřížka (4 kamery) po 3 s, doma po 1,5 s; jedna kamera přes celou obrazovku po 1 s — šetří data i paměť serveru
+    // Přes internet mřížka (4 kamery) po 3 s a celá obrazovka po 1 s — šetří data mobilu i paměť serveru; doma naplno
     // Pruh v kalendáři (svítí celý den) jen po 3 s — malé dlaždice, šetří NAS
-    const interval = celaId ? INTERVAL_MS : doma && vidim ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
+    const interval = celaId ? (doma ? INTERVAL_DOMA_CELA_MS : INTERVAL_MS) : doma && vidim ? INTERVAL_DOMA_MS : INTERVAL_MRIZKA_MS;
     if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 

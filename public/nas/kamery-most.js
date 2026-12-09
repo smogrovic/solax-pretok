@@ -58,7 +58,7 @@ const SIRKY = { vysoka: 0, stredni: 1280, nizka: 640 };
 const FFMPEG_KDE = ['/bin/ffmpeg', '/usr/bin/ffmpeg', '/var/packages/ffmpeg/target/bin/ffmpeg'];
 const FFMPEG_CEKANI_MS = 5000;
 const MISTNI_PORT = 3100;          // za reverzní proxy DSM (https://<doména>:8443 → localhost:3100)
-const MISTNI_CERSTVY_MS = 800;     // snímek mladší než tohle se pošle znovu (víc zařízení najednou)
+const MISTNI_CERSTVY_MS = 300;     // snímek mladší než tohle se pošle znovu (víc zařízení najednou; appka doma jede naplno)
 // Chyby Surveillance Station, po kterých je potřeba se přihlásit znovu
 const CHYBY_RELACE = [105, 106, 107, 119];
 
