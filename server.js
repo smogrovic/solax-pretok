@@ -12556,7 +12556,8 @@ app.post('/api/nuki/lock', async (req, res) => {
 //
 // Dívat se smí jen přihlášený účet ze seznamu KAMERY_EMAILY (výchozí: rodiče).
 // Bez zapnutého přihlášení kamery nejdou vůbec: obraz z domu nesmí být veřejný.
-const KAMERY_KLIC = process.env.KAMERY_KLIC || '';
+// Ořezat: při kopírování z terminálu se snadno přibere mezera nebo konec řádku
+const KAMERY_KLIC = (process.env.KAMERY_KLIC || '').trim();
 const KAMERY_EMAILY = ((process.env.KAMERY_EMAILY || '').trim()
   ? process.env.KAMERY_EMAILY.split(/[,\s]+/) : AUTH_EMAILY_VYCHOZI.slice(0, 2))
   .map(e => e.trim().toLowerCase()).filter(Boolean);
