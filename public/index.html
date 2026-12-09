@@ -17101,8 +17101,13 @@ function kalDoPruhu(udalosti) {
 // po kalendářích a se společnou časovou osou vlevo. Listuje se po jednom dni.
 // ---------- Dopoledne: místo zítřka dnešní počasí (jako Počasí na iOS) ----------
 // Zatím 6:00–12:00; jen když se díváme na dnešek a server počasí poslal
-const KAL_POCASI_OD = 6;
-const KAL_POCASI_DO = 20;   // s počasím vpravo i kamery a auta — přes den, večer zase zítřek
+// iPad: vpravo nonstop počasí, kamery a auta; vlevo jeden den — do 18:00 dnešek,
+// od 18:00 zítřek (šipkou ‹ jde zpátky na dnešek)
+const KAL_ZITREK_OD = 18;
+const kalSirokyDisplej = () => window.matchMedia('(min-width: 1000px)').matches;
+function kalVychoziDen(now = Date.now()) {
+  return kalSirokyDisplej() && new Date(now).getHours() >= KAL_ZITREK_OD ? 1 : 0;
+}
 const kalPocasiEl = document.getElementById('kalPocasi');
 const kalDenTeloEl = document.getElementById('kalDenTelo');
 let pocasiDnesData = null;          // záloha ze serveru (OpenWeather)
@@ -17212,25 +17217,19 @@ function pocasiAktualni(now = Date.now()) {
 let kalWx = null;
 const kalMamPocasi = () => { const p = pocasiAktualni(); return !!(p && p.ted && typeof p.ted.tempC === 'number'); };
 
-function kalRanniPocasi(now = Date.now()) {
-  const h = new Date(now).getHours();
-  return kalDenIndex === 0 && h >= KAL_POCASI_OD && h < KAL_POCASI_DO && kalMamPocasi();
-}
-
-// Má se teď ukázat počasí? Na iPadu jen u dneška (vpravo místo zítřka), na
-// telefonu jen na přání (místo celého kalendáře).
-function kalPocasiVidet(now = Date.now()) {
+// Má se teď ukázat počasí? Na iPadu pořád vpravo (s kamerami a auty), dokud ho
+// někdo záložkou neschová; na telefonu jen na přání (místo celého kalendáře).
+function kalPocasiVidet() {
   if (kalPrehledZap) return false;
-  if (!window.matchMedia('(min-width: 1000px)').matches) return kalWx === true;
-  if (kalDenIndex !== 0) return false;
-  return kalWx !== null ? kalWx : kalRanniPocasi(now);
+  if (!kalSirokyDisplej()) return kalWx === true;
+  return kalWx !== null ? kalWx : kalMamPocasi();
 }
 
 function kalPrepniPocasi() {
   const ted = kalPocasiVidet();
   if (kalPrehledZap) kalPrehledPrepni(false);
   kalDetailZavri();
-  kalDenIndex = 0;
+  kalDenIndex = kalVychoziDen();
   kalWx = !ted;
   renderKalDen();
   if (kalWx) bezpecne(pocasiOmStahni);
@@ -17463,11 +17462,13 @@ function renderKalDen() {
     : [...new Set(dny.flatMap(x => (x.udalosti || []).map(u => u.kalendar)).filter(Boolean))]
         .map(nazev => ({ nazev, barva: null }));
   // Poslední platný začátek je předposlední den — ať je vpravo pořád co ukázat
-  kalDenIndex = Math.max(0, Math.min(kalDenIndex, dny.length - 2));
+  // S počasím vpravo je vlevo jen jeden den → dá se dolistovat až na poslední
+  const sPocasim = kalPocasiVidet();
+  kalDenIndex = Math.max(0, Math.min(kalDenIndex, dny.length - (sPocasim ? 1 : 2)));
   // Počasí: na iPadu vpravo místo zítřka (dopoledne samo, jinak ze záložky),
   // na telefonu místo celého kalendáře
   const pocasi = kalPocasiVidet();
-  const vidim = pocasi ? dny.slice(0, 1) : dny.slice(kalDenIndex, kalDenIndex + 2);
+  const vidim = pocasi ? dny.slice(kalDenIndex, kalDenIndex + 1) : dny.slice(kalDenIndex, kalDenIndex + 2);
   if (kalDenTeloEl) kalDenTeloEl.classList.toggle('s-pocasim', pocasi);
   if (kalPanelEl) kalPanelEl.classList.toggle('kal-wx', pocasi);
   const zalozkaKal = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
@@ -17481,7 +17482,7 @@ function renderKalDen() {
   if (kalAutaEl) { kalAutaEl.hidden = !pocasi; if (pocasi) renderKalAuta(); }
   if (window.kameryPruh) window.kameryPruh(pocasi);
   if (kalPrevBtn) kalPrevBtn.disabled = kalDenIndex <= 0;
-  if (kalNextBtn) kalNextBtn.disabled = kalDenIndex >= dny.length - 2;
+  if (kalNextBtn) kalNextBtn.disabled = kalDenIndex >= dny.length - (pocasi ? 1 : 2);
   kalMrizkaEl.textContent = '';
   const N = Math.max(1, kalendare.length);
   const sloupcu = String(N * Math.max(1, vidim.length));
@@ -17627,8 +17628,9 @@ if (kalDenNazevEl) kalDenNazevEl.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kalDenNazevEl.click(); }
 });
 if (kalDenNazevEl) kalDenNazevEl.addEventListener('click', () => {
-  if (kalDenIndex === 0) return;
-  kalDenIndex = 0;
+  const vychozi = kalVychoziDen();
+  if (kalDenIndex === vychozi) return;
+  kalDenIndex = vychozi;
   renderKalDen();
   kalOzivMrizku('kal-den-zpet');
 });
@@ -18041,10 +18043,11 @@ function kalNaDnesek() {
   kalWx = null;
   if (kalPrehledZap) kalPrehledPrepni(false);
   kalDetailZavri();
-  if (kalDenIndex !== 0) { kalDenIndex = 0; renderKalDen(); }
+  const vychozi = kalVychoziDen();
+  if (kalDenIndex !== vychozi) { kalDenIndex = vychozi; renderKalDen(); }
 }
 function kalJeNaDnesku() {
-  return kalDenIndex === 0 && kalWx === null && !kalPrehledZap && !(kalDetailEl && !kalDetailEl.hidden);
+  return kalDenIndex === kalVychoziDen() && kalWx === null && !kalPrehledZap && !(kalDetailEl && !kalDetailEl.hidden);
 }
 
 function ipadVychozi(now = Date.now()) {

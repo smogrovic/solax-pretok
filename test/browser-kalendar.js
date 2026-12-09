@@ -25,6 +25,9 @@ setTimeout(async () => {
   const panel = document.getElementById('kalPanel');
   const zalozka = document.querySelector('.page-tab-kal');
   const dnes = new Date();
+  // Pevně 10:00 — od 18:00 je na iPadu vlevo zítřek, sada nesmí záviset na hodinách
+  dnes.setHours(10, 0, 0, 0);
+  Date.now = () => dnes.getTime();
   const den = o => {
     const d = new Date(dnes); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + o);
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -697,21 +700,25 @@ setTimeout(async () => {
     check('pozadí podle počasí (zataženo)', poc.style.getPropertyValue('--poc-a'), '#5f7a96');
     check('nic nepřetéká do šířky', poc.scrollWidth <= poc.clientWidth + 1, true);
     document.getElementById('kalNext').click();
-    check('šipka › → zítřek a pozítří', nazvy() + ' ' + poc.hidden, 'Zítra,' + KAL_DNY_CZ[new Date(denMs(2)).getDay()] + ' true');
+    check('šipka › → vlevo zítřek, vpravo pořád počasí', nazvy() + ' ' + poc.hidden, 'Zítra,Počasí false');
     document.getElementById('kalDenNazev').click();
-    check('zpátky na dnešek → zase počasí', nazvy(), 'Dnes,Počasí');
-    Date.now = () => denMs(0) + 19 * 3600000 + 59 * 60000;
+    check('klik na datum → zpátky na dnešek', nazvy(), 'Dnes,Počasí');
+    Date.now = () => denMs(0) + 3 * 3600000;
     renderKalDen();
-    check('v 19:59 pořád počasí (s kamerami)', nazvy(), 'Dnes,Počasí');
-    Date.now = () => denMs(0) + 20 * 3600000;
-    renderKalDen();
-    check('ve 20:00 zase zítřek', nazvy() + ' ' + poc.hidden, 'Dnes,Zítra true');
-    Date.now = () => denMs(0) + 6 * 3600000;
-    renderKalDen();
-    check('v 6:00 už počasí', nazvy(), 'Dnes,Počasí');
-    Date.now = () => denMs(0) + 5 * 3600000 + 59 * 60000;
-    renderKalDen();
-    check('v 5:59 ještě ne', nazvy(), 'Dnes,Zítra');
+    check('počasí, kamery a auta i v noci (24/7)', nazvy() + ' ' + poc.hidden, 'Dnes,Počasí false');
+    Date.now = () => denMs(0) + 17 * 3600000 + 59 * 60000;
+    kalNaDnesek(); renderKalDen();
+    check('v 17:59 vlevo dnešek', nazvy(), 'Dnes,Počasí');
+    Date.now = () => denMs(0) + 18 * 3600000;
+    check('  v 18:00 to už není výchozí stav (iPad se sám vrátí)', kalJeNaDnesku(), false);
+    kalNaDnesek(); renderKalDen();
+    check('od 18:00 vlevo zítřek, vpravo počasí', nazvy() + ' ' + poc.hidden, 'Zítra,Počasí false');
+    document.getElementById('kalPrev').click();
+    check('  šipkou ‹ zpátky na dnešek', nazvy(), 'Dnes,Počasí');
+    document.getElementById('kalDenNazev').click();
+    check('  klik na datum večer → zítřek (výchozí)', nazvy(), 'Zítra,Počasí');
+    Date.now = () => v7;
+    kalNaDnesek(); renderKalDen();
     pocasiDnesData = { ...POC, ted: { ...POC.ted, kod: 800, oblacnost: 0, pocitC: 6 }, srazky: { pop: 0, mm: 0, od: null }, hodiny: [] };
     Date.now = () => v7;
     renderKalDen();
@@ -769,18 +776,16 @@ setTimeout(async () => {
       pocasiOm = { j: null, ts: 0, pokus: Date.now(), chyba: null };
     }
     pocasiDnesData = POC;
-    Date.now = () => denMs(0) + 15 * 3600000;            // odpoledne: samo se neukáže
+    Date.now = () => denMs(0) + 15 * 3600000;
     kalDenIndex = 1;                                      // prolistováno na zítřek
     renderKalDen();
-    check('odpoledne prolistováno: zítra a pozítří', nazvy(), 'Zítra,' + KAL_DNY_CZ[new Date(denMs(2)).getDay()]);
+    check('prolistováno: zítra, vpravo počasí', nazvy(), 'Zítra,Počasí');
     zalozka.click();
-    check('klik na záložku: dnešek a počasí vpravo', nazvy() + ' ' + poc.hidden, 'Dnes,Počasí false');
+    check('klik na záložku: počasí pryč, dnes a zítra', nazvy() + ' ' + poc.hidden, 'Dnes,Zítra true');
     zalozka.click();
-    check('  další klik: zítřek zpátky', nazvy() + ' ' + poc.hidden, 'Dnes,Zítra true');
-    Date.now = () => v7;
-    renderKalDen();
-    check('  i dopoledne jde počasí schovat', nazvy(), 'Dnes,Zítra');
-    check('  není to výchozí stav (vrátí se po klidu)', kalJeNaDnesku(), false);
+    check('  další klik: počasí zpátky', nazvy() + ' ' + poc.hidden, 'Dnes,Počasí false');
+    zalozka.click();
+    check('  schované počasí není výchozí stav (vrátí se po klidu)', kalJeNaDnesku(), false);
     kalNaDnesek();
     renderKalDen();
     check('po klidu zase samo počasí', nazvy(), 'Dnes,Počasí');
