@@ -13659,7 +13659,28 @@ async function bmwPrihlasitCekej(now = Date.now()) {
   return 'chyba';
 }
 
-async function bmwObnovToken(now = Date.now()) {
+// Novější refresh token BMW ze zálohy v Upstash (zapsala ho druhá instance), jinak null.
+// Druhá instance ukládá asi 5 s po obnově, proto se při neúspěchu jednou počká.
+const BMW_ZALOHA_CEKEJ_MS = 12000;
+async function bmwTokenZeZalohy(o, cekejMs = BMW_ZALOHA_CEKEJ_MS) {
+  if (typeof storeFetch !== 'function' || !storeEnabled) return null;
+  for (let pokus = 0; pokus < 2; pokus++) {
+    if (pokus) await new Promise(res => setTimeout(res, cekejMs));
+    try {
+      const r = await storeFetch(`/get/${encodeURIComponent(STORE_KEY)}`);
+      const snap = storeDecode(r && r.result);
+      const z = snap && snap.primo && snap.primo.bmwOauth;
+      if (z && typeof z.refresh === 'string' && z.refresh && z.refresh !== o.refresh && z.clientId === o.clientId) {
+        return { refresh: z.refresh, access: z.access || null, id: z.id || o.id || null, gcid: z.gcid || o.gcid || null };
+      }
+    } catch (err) {
+      console.error('BMW: čtení zálohy selhalo:', err.message);
+    }
+  }
+  return null;
+}
+
+async function bmwObnovToken(now = Date.now(), moznaZnovu = true) {
   const o = state.bmwOauth;
   if (!o || !o.refresh) return false;
   if (o.exp && o.exp - now > BMW_OBNOVA_PRED_MS && o.access) return true;
@@ -13671,6 +13692,19 @@ async function bmwObnovToken(now = Date.now()) {
   }
   const err = r.j && r.j.error;
   if (err === 'invalid_grant' || err === 'invalid_client' || r.status === 400 || r.status === 401) {
+    // Při nasazení běží chvíli stará i nová instance. Obnoví-li přihlášení ta druhá,
+    // náš refresh token propadne, i když přihlášení žije — novější je v záloze.
+    if (moznaZnovu) {
+      if (state.bmwOauth !== o) return bmwObnovToken(Date.now(), false);   // mezitím obnoveno tady
+      const zeZalohy = await bmwTokenZeZalohy(o);
+      if (state.bmwOauth !== o) return bmwObnovToken(Date.now(), false);
+      if (zeZalohy) {
+        state.bmwOauth = { ...o, ...zeZalohy, exp: 0 };
+        addLog('BMW: přihlášení obnovila druhá instance serveru — převzato ze zálohy');
+        return bmwObnovToken(Date.now(), false);
+      }
+    }
+    if (state.bmwOauth !== o && state.bmwOauth && state.bmwOauth.refresh !== o.refresh) return false;
     // Přihlášení propadlo — tokeny pryč, auto se musí připojit znovu
     state.bmwOauth = { clientId: o.clientId, vin: o.vin || null, model: o.model || null, kontejner: o.kontejner || null };
     bmwStreamZastav();

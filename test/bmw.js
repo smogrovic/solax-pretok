@@ -27,12 +27,22 @@ function build() {
     return k;
   } };
   const req = n => (n === 'mqtt' ? mqtt : require(n));
+  // Záloha v Upstash: h.zaloha = pole snímků, každé čtení vezme další (poslední zůstává)
+  h.zaloha = null; h.cteniZalohy = 0;
+  const storeFetch = async () => {
+    h.cteniZalohy++;
+    const z = h.zaloha && (h.zaloha.length > 1 ? h.zaloha.shift() : h.zaloha[0]);
+    return { result: z ? JSON.stringify(z) : null };
+  };
+  const storeDecode = t => (t ? JSON.parse(t) : null);
   h.api = new Function('state', 'app', 'requireAuth', 'addLog', 'broadcast', 'storeUlozBrzy', 'fetch', 'require', 'setTimeout', 'clearTimeout',
+    'storeFetch', 'storeEnabled', 'STORE_KEY', 'storeDecode',
     CODE + '\n; return { bmwPrijmi, bmwShrnuti, bmwPayload, bmwPrihlasitStart, bmwPrihlasitCekej, bmwObnovToken, bmwDotaz, bmwTik, bmwStreamPripoj,'
-      + ' bmwHodnota, BMW_DOTAZ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
+      + ' bmwHodnota, BMW_DOTAZ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
   )(h.state, { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, t => h.log.push(t),
     (typ, d) => h.zpravy.push([typ, d]), () => { h.ulozeni++; }, h.fetch, req,
-    (f, ms) => { h.casovace.push([f, ms]); return h.casovace.length; }, () => {});
+    (f, ms) => { h.casovace.push([f, ms]); if (ms === 12000) f(); return h.casovace.length; }, () => {},
+    storeFetch, true, 'solax:state', storeDecode);
   h.volej = async (cesta, body) => {
     let out = null;
     const res = { status(s) { this.s = s; return this; }, json(j) { out = { s: this.s || 200, ...j }; return this; } };
@@ -95,6 +105,44 @@ nadpis('2) Obnova tokenu');
   check('  tokeny pryč, VIN a Client ID zůstanou, chyba', [h.state.bmwOauth.refresh, h.state.bmwOauth.clientId, h.state.bmwOauth.vin, h.api.bmwPayload().pripojeno, /vypršelo/.test(h.api.bmwPayload().chyba)].join(' '),
     ' cid12345 V false true');
   check('  propadlé přihlášení se zapíše do logu', h.log.some(t => /BMW: přihlášení k BMW vypršelo/.test(t)), true);
+  check('  než odhlásí, podívá se 2× do zálohy (s čekáním)', h.cteniZalohy + ' ' + h.casovace.some(c => c[1] === 12000), '2 true');
+}
+{
+  // Druhá instance (nasazení) obnovila přihlášení dřív — náš refresh token propadl
+  const h = build();
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vin: 'V' };
+  h.zaloha = [{ primo: { bmwOauth: { clientId: 'cid12345', access: 'A9', refresh: 'R9', exp: 9e12 } } }];
+  h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
+  h.odpovedi.push({ status: 200, j: { access_token: 'A10', refresh_token: 'R10', expires_in: 3600 } });
+  check('novější token v záloze → převezme a obnoví', await h.api.bmwObnovToken(5e6), true);
+  check('  druhá obnova už s tokenem ze zálohy', h.dotazy[1].telo.refresh_token + ' ' + h.state.bmwOauth.refresh + ' ' + h.state.bmwOauth.vin, 'R9 R10 V');
+  check('  bez chyby, zapsáno do logu', h.api.bmwPayload().pripojeno + ' ' + h.log.some(t => /druhá instance/.test(t)), 'true true');
+}
+{
+  // Druhá instance uloží až po chvíli — napoprvé v záloze stejný token, napodruhé nový
+  const h = build();
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0 };
+  h.zaloha = [{ primo: { bmwOauth: { clientId: 'cid12345', refresh: 'R1' } } }, { primo: { bmwOauth: { clientId: 'cid12345', refresh: 'R9' } } }];
+  h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
+  h.odpovedi.push({ status: 200, j: { access_token: 'A10', refresh_token: 'R10', expires_in: 3600 } });
+  check('nový token se v záloze objeví až po čekání → převezme', (await h.api.bmwObnovToken(5e6)) + ' ' + h.state.bmwOauth.refresh, 'true R10');
+}
+{
+  // Ani token ze zálohy neprojde → odhlásí (a podruhé už zálohu nečte)
+  const h = build();
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vin: 'V' };
+  h.zaloha = [{ primo: { bmwOauth: { clientId: 'cid12345', refresh: 'R9' } } }];
+  h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
+  h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
+  check('token ze zálohy taky propadlý → odhlásí', (await h.api.bmwObnovToken(5e6)) + ' ' + (h.state.bmwOauth.refresh || '-') + ' ' + h.state.bmwOauth.vin + ' ' + h.cteniZalohy, 'false - V 1');
+}
+{
+  // Jiné Client ID v záloze (auto připojené znovu jinak) se nepřebírá
+  const h = build();
+  h.state.bmwOauth = { clientId: 'cid12345', refresh: 'R1', exp: 0 };
+  h.zaloha = [{ primo: { bmwOauth: { clientId: 'jine', refresh: 'R9' } } }];
+  h.odpovedi.push({ status: 401, j: {} });
+  check('záloha s jiným Client ID → nepřevezme, odhlásí', (await h.api.bmwObnovToken(5e6)) + ' ' + (h.state.bmwOauth.refresh || '-') + ' ' + h.dotazy.length, 'false - 1');
 }
 
 nadpis('3) Data z auta');
