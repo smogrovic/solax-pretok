@@ -4123,9 +4123,9 @@
         <div class="zaloha-btns">
           <button class="sek-btn" id="zalohaStahnout" type="button">⬇️ Stáhnout zálohu (data + aplikace)</button>
           <button class="sek-btn" id="zalohaObnovit" type="button">⬆️ Obnovit data ze zálohy</button>
-          <input type="file" id="zalohaSoubor" accept=".json,application/json" hidden>
+          <input type="file" id="zalohaSoubor" accept=".zip,application/zip,.json,application/json" hidden>
         </div>
-        <div class="rezim-hint" id="zalohaHint">Data se zálohují i automaticky. Soubor obsahuje i aplikaci, ale bez hesel a přihlášení.</div>
+        <div class="rezim-hint" id="zalohaHint">Data se zálohují i automaticky. Stáhne se ZIP: data.json (data) a složka aplikace (soubory appky), bez hesel a přihlášení. Obnova bere ZIP i starší JSON.</div>
       </div>
 
       <!-- Přihlášení: kdo je přihlášený, odhlášení a kód pro další zařízení -->
@@ -8726,7 +8726,7 @@ async function zalohaStahni() {
     if (res.status === 401) { setLocked(true); throw new Error('Ovládání je zamčené.'); }
     if (!res.ok) throw new Error('Server zálohu nevydal (HTTP ' + res.status + ').');
     const blob = await res.blob();
-    const jm = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'solinator-zaloha.json';
+    const jm = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'smghome-zaloha.zip';
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -8739,6 +8739,34 @@ async function zalohaStahni() {
   } catch (err) {
     zalohaHintEl.textContent = err.message;
   }
+}
+// ZIP zálohy: najde v něm data.json (centrální adresář na konci souboru) a rozbalí ho.
+// Rozbalení umí prohlížeč sám (DecompressionStream, deflate-raw).
+async function zalohaZeZipu(buf) {
+  const b = new Uint8Array(buf), v = new DataView(buf);
+  let k = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { k = i; break; }
+  if (k < 0) throw new Error('ZIP je poškozený.');
+  const pocet = v.getUint16(k + 10, true);
+  let p = v.getUint32(k + 16, true);
+  const dek = new TextDecoder();
+  for (let n = 0; n < pocet; n++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const metoda = v.getUint16(p + 10, true), velikost = v.getUint32(p + 20, true);
+    const delka = v.getUint16(p + 28, true), extra = v.getUint16(p + 30, true), pozn = v.getUint16(p + 32, true);
+    const lok = v.getUint32(p + 42, true);
+    const jmeno = dek.decode(b.subarray(p + 46, p + 46 + delka));
+    if (jmeno === 'data.json') {
+      const od = lok + 30 + v.getUint16(lok + 26, true) + v.getUint16(lok + 28, true);
+      const telo = b.subarray(od, od + velikost);
+      if (metoda === 0) return dek.decode(telo);
+      if (metoda !== 8 || typeof DecompressionStream === 'undefined') throw new Error('Tenhle prohlížeč ZIP nerozbalí — vyber data.json z rozbaleného ZIPu.');
+      const proud = new Blob([telo]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(proud).text();
+    }
+    p += 46 + delka + extra + pozn;
+  }
+  throw new Error('V ZIPu není data.json — není to záloha SMGhome.');
 }
 async function zalohaObnov(text) {
   let zaloha;
@@ -8771,7 +8799,13 @@ async function zalohaObnov(text) {
     ob.addEventListener('click', () => { vstup.value = ''; vstup.click(); });
     vstup.addEventListener('change', async () => {
       const f = vstup.files && vstup.files[0];
-      if (f) zalohaObnov(await f.text());
+      if (!f) return;
+      // ZIP (nová záloha) i JSON (starší záloha)
+      const buf = await f.arrayBuffer();
+      const b = new Uint8Array(buf);
+      if (b[0] === 0x50 && b[1] === 0x4b) {
+        try { zalohaObnov(await zalohaZeZipu(buf)); } catch (err) { zalohaHintEl.textContent = err.message; }
+      } else zalohaObnov(new TextDecoder().decode(b));
     });
   }
 }

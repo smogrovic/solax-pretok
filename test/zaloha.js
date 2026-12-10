@@ -25,11 +25,12 @@ function build(o = {}) {
     async (port, posts) => { volani.push('posts:' + port + ':' + Object.keys(posts).length); return Object.keys(posts).length; },
     t => volani.push('topeni:' + t.zaznamy.length), t => logy.push(t), () => volani.push('ulozit'),
     ['/api/log/restore', '/api/sauna/nahrev/restore', '/api/nakup/restore'], 3000);
-  const volej = async (k, body) => {
-    let out, kod = 200; const hlavicky = {};
-    const res = { json: v => { out = v; return res; }, status: c => { kod = c; return res; }, setHeader: (a, b) => { hlavicky[a] = b; } };
-    await routy[k]({ body, socket: { localPort: 4321 } }, res);
-    return { out, kod, hlavicky };
+  const volej = async (k, body, query = {}) => {
+    let out, kod = 200, poslano = null; const hlavicky = {};
+    const res = { json: v => { out = v; return res; }, status: c => { kod = c; return res; }, setHeader: (a, b) => { hlavicky[a] = b; },
+      send: b => { poslano = b; return res; } };
+    await routy[k]({ body, query, socket: { localPort: 4321 } }, res);
+    return { out, kod, hlavicky, poslano };
   };
   return { api, volej, logy, volani };
 }
@@ -37,8 +38,8 @@ function build(o = {}) {
 (async () => {
   nadpis('Stažení');
   const h = build();
-  const r = await h.volej('GET /api/zaloha');
-  check('soubor ke stažení s datem', r.hlavicky['Content-Disposition'], 'attachment; filename="solinator-zaloha-2026-11-02.json"');
+  const r = await h.volej('GET /api/zaloha', undefined, { format: 'json' });
+  check('starý JSON (?format=json) ke stažení s datem', r.hlavicky['Content-Disposition'], 'attachment; filename="solinator-zaloha-2026-11-02.json"');
   const d = r.out.data;
   check('data: snímek jako do Upstash + topení', [Object.keys(d.posts).length, d.topeni.zaznamy.length, d.primo.wbAuto].join(' '), '2 1 true');
   check('bez přihlášení k Rohlíku a push odběrů', ['rohlikOauth', 'rohlikWebCookies', 'push'].filter(k => k in d.primo).join(',') || 'nic', 'nic');
@@ -55,6 +56,28 @@ function build(o = {}) {
     .filter(f => !h.api.ZALOHA_NE.test(f)).join(',') || 'vše vynecháno', 'vše vynecháno');
   check('  běžné soubory projdou', ['public/nas/zavlaha-most.js', 'data/spotreba-historie.json'].some(f => h.api.ZALOHA_NE.test(f)), false);
   check('zamčeno → 401', (await build({ zamceno: true }).volej('GET /api/zaloha')).kod, 401);
+
+  nadpis('Stažení jako ZIP (výchozí)');
+  {
+    const fs = require('fs'), os = require('os'), cp = require('child_process');
+    const z = await build().volej('GET /api/zaloha');
+    check('ZIP s datem v názvu', z.hlavicky['Content-Type'] + ' ' + z.hlavicky['Content-Disposition'],
+      'application/zip attachment; filename="smghome-zaloha-2026-11-02.zip"');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'zip-'));
+    const soubor = path.join(dir, 'z.zip');
+    fs.writeFileSync(soubor, z.poslano);
+    const t = cp.spawnSync('unzip', ['-tq', soubor], { encoding: 'utf8' });
+    check('  unzip ho přečte, CRC sedí', t.status + ' ' + /No errors/.test(t.stdout), '0 true');
+    cp.spawnSync('unzip', ['-q', soubor, '-d', path.join(dir, 'x')]);
+    const x = p => path.join(dir, 'x', p);
+    const data = JSON.parse(fs.readFileSync(x('data.json'), 'utf8'));
+    check('  data.json: data k obnově, bez tajností', Object.keys(data.data.posts).length + ' ' + /TAJNE|COOKIE/.test(JSON.stringify(data)), '2 false');
+    check('  aplikace/server.js je celý', fs.readFileSync(x('aplikace/server.js')).equals(fs.readFileSync(path.join(KOREN, 'server.js'))), true);
+    check('  ikona je skutečný PNG', fs.readFileSync(x('aplikace/public/icon-180.png')).subarray(1, 4).toString(), 'PNG');
+    check('  návod uvnitř', /data\.json/.test(fs.readFileSync(x('PRECTI.txt'), 'utf8')), true);
+    check('  konfigurace s hesly ne', fs.existsSync(x('aplikace/.env')), false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 
   nadpis('Obnova');
   const o = build();

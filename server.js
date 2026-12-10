@@ -16318,7 +16318,8 @@ const ZALOHA_NE = /(^|\/)(\.env|[^/]*\.config\.json|[^/]*tokeny[^/]*|[^/]*relace
 const ZALOHA_BINARNI = /\.(png|jpe?g|gif|ico|webp|pdf|zip)$/i;
 const ZALOHA_PRIMO_TAJNE = ['rohlikOauth', 'rohlikWebCookies', 'push', 'bmwOauth'];
 
-function zalohaSoubory(koren = __dirname) {
+// Soubory aplikace jako Buffery (pro ZIP); zalohaSoubory() z nich dělá text/base64 pro JSON
+function zalohaSouboryRaw(koren = __dirname) {
   const fs = require('fs'), path = require('path');
   const out = {};
   const pridej = rel => {
@@ -16329,13 +16330,67 @@ function zalohaSoubory(koren = __dirname) {
     if (st.isDirectory()) {
       for (const f of fs.readdirSync(plna).sort()) pridej(rel + '/' + f);
     } else if (st.isFile() && st.size <= 5 * 1024 * 1024) {
-      out[rel] = ZALOHA_BINARNI.test(rel) ? { base64: fs.readFileSync(plna).toString('base64') } : fs.readFileSync(plna, 'utf8');
+      out[rel] = fs.readFileSync(plna);
     }
   };
   for (const f of ZALOHA_SOUBORY) pridej(f);
   try { for (const f of fs.readdirSync(koren).filter(f => /\.md$/i.test(f)).sort()) pridej(f); } catch {}
   for (const d of ZALOHA_SLOZKY) pridej(d);
   return out;
+}
+function zalohaSoubory(koren = __dirname) {
+  const out = {};
+  for (const [rel, buf] of Object.entries(zalohaSouboryRaw(koren))) {
+    out[rel] = ZALOHA_BINARNI.test(rel) ? { base64: buf.toString('base64') } : buf.toString('utf8');
+  }
+  return out;
+}
+
+// ZIP bez knihoven: deflate ze zlib, CRC-32 vlastní (zlib.crc32 má až novější Node)
+const ZIP_CRC = (() => {
+  const t = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+  return t;
+})();
+function zipCrc(buf) {
+  let c = 0xffffffff;
+  for (let i = 0; i < buf.length; i++) c = ZIP_CRC[(c ^ buf[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+// polozky = [[název v ZIPu, Buffer], …]
+function zipVytvor(polozky, kdy = new Date()) {
+  const zlib = require('zlib');
+  // Čas v ZIPu je místní (DOS) — pražský
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', year: 'numeric', month: '2-digit',
+    day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })
+    .formatToParts(kdy).filter(x => x.type !== 'literal').map(x => [x.type, Number(x.value)]));
+  const dosCas = ((p.hour % 24) << 11) | (p.minute << 5) | Math.floor(p.second / 2);
+  const dosDatum = ((p.year - 1980) << 9) | (p.month << 5) | p.day;
+  const lokalni = [], centralni = [];
+  let posun = 0;
+  for (const [nazev, data] of polozky) {
+    const jmeno = Buffer.from(nazev, 'utf8');
+    const zabaleno = zlib.deflateRawSync(data, { level: 9 });
+    const metoda = zabaleno.length < data.length ? 8 : 0;
+    const telo = metoda ? zabaleno : data;
+    const crc = zipCrc(data);
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x0800, 6); h.writeUInt16LE(metoda, 8);
+    h.writeUInt16LE(dosCas, 10); h.writeUInt16LE(dosDatum, 12); h.writeUInt32LE(crc, 14);
+    h.writeUInt32LE(telo.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(jmeno.length, 26);
+    lokalni.push(h, jmeno, telo);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8);
+    c.writeUInt16LE(metoda, 10); c.writeUInt16LE(dosCas, 12); c.writeUInt16LE(dosDatum, 14); c.writeUInt32LE(crc, 16);
+    c.writeUInt32LE(telo.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(jmeno.length, 28); c.writeUInt32LE(posun, 42);
+    centralni.push(c, jmeno);
+    posun += h.length + jmeno.length + telo.length;
+  }
+  const cd = Buffer.concat(centralni);
+  const konec = Buffer.alloc(22);
+  konec.writeUInt32LE(0x06054b50, 0); konec.writeUInt16LE(polozky.length, 8); konec.writeUInt16LE(polozky.length, 10);
+  konec.writeUInt32LE(cd.length, 12); konec.writeUInt32LE(posun, 16);
+  return Buffer.concat([...lokalni, cd, konec]);
 }
 
 function zalohaData() {
@@ -16346,10 +16401,29 @@ function zalohaData() {
     topeni: { zaznamy: (state.topeni && state.topeni.zaznamy) || [] } };
 }
 
+// Výchozí je ZIP: data.json (data k obnově) + aplikace/… (skutečné soubory appky).
+// ?format=json = starý jeden JSON (obnova ho umí dál).
 app.get('/api/zaloha', (req, res) => {
   if (!requireAuth(req, res)) return;
-  const soubory = zalohaSoubory();
   const at = Date.now();
+  if (!(req.query && req.query.format === 'json')) {
+    const raw = zalohaSouboryRaw();
+    const data = JSON.stringify({ zaloha: 'solinator', verze: 2, at, data: zalohaData() }, null, 1);
+    const precti = [
+      'Záloha SMGhome z ' + new Date(at).toLocaleString('cs-CZ', { timeZone: 'Europe/Prague' }),
+      '',
+      'data.json   – data appky (obnova: Log/Nastavení → Obnovit data ze zálohy, vyber tenhle ZIP)',
+      'aplikace/   – soubory appky (' + Object.keys(raw).length + '), ze kterých jde appka postavit znovu',
+      '',
+      'Hesla, klíče a přihlášení (Rohlík, BMW, push) v záloze nejsou – jsou v proměnných prostředí na Renderu.'
+    ].join('\n');
+    const zip = zipVytvor([['PRECTI.txt', Buffer.from(precti, 'utf8')], ['data.json', Buffer.from(data, 'utf8')],
+      ...Object.entries(raw).map(([rel, buf]) => ['aplikace/' + rel, buf])], new Date(at));
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="smghome-zaloha-${pragueDateString(at)}.zip"`);
+    return res.send(zip);
+  }
+  const soubory = zalohaSoubory();
   const nazev = `solinator-zaloha-${pragueDateString(at)}.json`;
   res.setHeader('Content-Disposition', `attachment; filename="${nazev}"`);
   res.json({
