@@ -41,9 +41,10 @@ nadpis('2) Hodina se sbírá a uzavře');
   const { state, zpravy, api } = build();
   const T0 = Math.floor(Date.now() / HOD) * HOD - 3 * HOD;   // před třemi hodinami
   // Slunce nad obzorem od 15. do 24. vzorku (v rámci jedné hodiny, bez přechodu přes půlnoc)
-  state.weather = { tempC: 4, oblacnost: 75, sunriseMs: T0 + 15 * 120000, sunsetMs: T0 + 25 * 120000, fetchedAt: new Date().toISOString() };
-  state.sensors = { obyvak: { tempC: 21.5, reportedAt: Date.now() }, miky: { tempC: 20.5, reportedAt: Date.now() },
-    loznice: { tempC: 30, reportedAt: T0 - 7 * HOD } };
+  state.weather = { tempC: 4, oblacnost: 75, vlhkostVenku: 93, vitrMs: 3.4, srazkyMm: 0.2, kod: 741,
+    sunriseMs: T0 + 15 * 120000, sunsetMs: T0 + 25 * 120000, fetchedAt: new Date().toISOString() };
+  state.sensors = { obyvak: { tempC: 21.5, humidity: 48, reportedAt: Date.now() }, miky: { tempC: 20.5, reportedAt: Date.now() },
+    loznice: { tempC: 30, humidity: 70, reportedAt: T0 - 7 * HOD } };
   state.aircon = { fetchedAt: new Date().toISOString(),
     devices: [{ power: true, mode: 'heat' }, { power: true, mode: 'cool' }, { power: false, mode: 'heat' }],
     aquarea: [{ venku: 3.4, tankTemp: 45, tankTarget: 50, zones: [{ on: true, temp: 34, target: -1, pouzita: true }, { on: false, temp: 20, target: 0, pouzita: false }] }] };
@@ -62,6 +63,8 @@ nadpis('2) Hodina se sbírá a uzavře');
   check('  venku', z.venkuC, 4);
   check('  oblačnost a podíl hodiny se sluncem nad obzorem', z.oblacnost + ' ' + z.slunceNahore, '75 0.33');
   check('  pokoje jen s čerstvým čidlem', JSON.stringify(z.pokoje), '{"obyvak":21.5,"miky":20.5}');
+  check('  venku: vlhkost, vítr, srážky, mlha', [z.vlhkostVenku, z.vitrMs, z.srazkyMm, z.mlha].join(' '), '93 3.4 0.2 1');
+  check('  vlhkost v pokojích (jen čerstvé čidlo s vlhkostí)', JSON.stringify(z.pokojeVlhkost), '{"obyvak":48}');
   check('  topící klimatizace', z.klimaTopi, 1);
   check('  Aquarea topí', z.aqTopi, 1);
   check('  čidla TČ: venku, topná voda, posun (jen používaná zóna)', [z.tcVenkuC, z.tcVodaC, z.tcPosun].join(' '), '3.4 34 -1');
