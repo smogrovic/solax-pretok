@@ -18336,6 +18336,8 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   const INTERVAL_DOMA_MS = 250;
   const INTERVAL_DOMA_CELA_MS = 250;
   const INTERVAL_DOMA_PRUH_MS = 1000;
+  const INTERVAL_PRUH_NECINNY_MS = 30000;   // pruh přes internet, nikdo se nedotýká
+  const CHYBA_ZNOVU_MS = 30000;             // pruh po chybě zkusí kamery znovu sám
   const ZKOUSKA_MS = 1500;
   const DOMA_SNIMEK_MS = 5000;
   let mistni = null;        // { url, token } od serveru (token platí 15 min, obnoví se se seznamem)
@@ -18492,6 +18494,8 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     stavEl.textContent = text;
     zastav();
     for (const d of pruhDlazdice.values()) zprava(d, 'Nejde');
+    // Pruh na iPadu (24/7) nečeká na dotyk — zkusí to znovu sám
+    setTimeout(() => { if (zastaveno === text && vidimPruh) { zastaveno = ''; spust(); } }, CHYBA_ZNOVU_MS);
   }
 
   async function nactiSeznam() {
@@ -18577,7 +18581,11 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   async function tik() {
     casovac = null;
     if (!aktivni() || bezi) return;
-    if (!doma && Date.now() - posledniDotyk > NECINNOST_MS) {
+    // Pruh v kalendáři iPadu běží 24/7 i bez dotyku (přes internet jen zpomalí),
+    // pauza po nečinnosti platí jen pro stránku Kamery a celou obrazovku
+    const necinny = Date.now() - posledniDotyk > NECINNOST_MS;
+    const jenPruh = vidimPruh && !vidim && !celaId;
+    if (!doma && necinny && !jenPruh) {
       zastaveno = 'necinnost';
       stavEl.textContent = 'Pozastaveno po 10 min bez dotyku — klepni kamkoli a kamery naskočí.';
       zastav();
@@ -18609,8 +18617,10 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     bezi = false;
     // Přes internet mřížka (4 kamery) po 3 s a celá obrazovka po 1 s — šetří data mobilu i paměť serveru; doma naplno
     // Pruh v kalendáři (svítí celý den) jen po 3 s — malé dlaždice, šetří NAS
+    // Pruh přes internet bez dotyku po 30 s (šetří Render); domácí síť se mezitím zkouší po 15 s
     const interval = celaId ? (doma ? INTERVAL_DOMA_CELA_MS : INTERVAL_MS)
-      : doma ? (vidim ? INTERVAL_DOMA_MS : INTERVAL_DOMA_PRUH_MS) : INTERVAL_MRIZKA_MS;
+      : doma ? (vidim ? INTERVAL_DOMA_MS : INTERVAL_DOMA_PRUH_MS)
+      : jenPruh && necinny ? INTERVAL_PRUH_NECINNY_MS : INTERVAL_MRIZKA_MS;
     if (aktivni()) casovac = setTimeout(tik, Math.max(200, interval - (Date.now() - zacatek)));
   }
 
@@ -18660,7 +18670,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
     }, { threshold: 0.5 }).observe(slide);
     if (pruhEl) new IntersectionObserver(zaznamy => {
       for (const z of zaznamy) vidimPruh = z.isIntersecting;
-      if (vidimPruh && zastaveno !== 'necinnost') zastaveno = '';
+      if (vidimPruh) zastaveno = '';   // pruh se po nečinnosti nepozastavuje
       zmena();
     }, { threshold: 0.5 }).observe(pruhEl);
   }
