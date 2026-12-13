@@ -1,6 +1,58 @@
 {
- "pozn": "Pračka a sušička (Shelly PM Mini Gen3) po měsících, Wh — export z appky Shelly 13. 12. 2026 ráno (prosinec jen do té doby). Od nasazení měření dál počítá server z počítadla v měřáku.",
+ "pozn": "Pračka a sušička (Shelly PM Mini Gen3) po měsících, Wh — export z appky Shelly: 12/2024 (jen sušička; měřáky od prosince 2024, pračka 2024 nedodaná), 2025 a 2026 do 13. 12. 2026 ráno. Od nasazení měření dál počítá server z počítadla v měřáku.",
  "mesice": {
+  "2024-12": {
+   "pracka": 0,
+   "susicka": 7976
+  },
+  "2025-01": {
+   "pracka": 21370,
+   "susicka": 18351
+  },
+  "2025-02": {
+   "pracka": 14593,
+   "susicka": 46619
+  },
+  "2025-03": {
+   "pracka": 21626,
+   "susicka": 13778
+  },
+  "2025-04": {
+   "pracka": 16544,
+   "susicka": 13129
+  },
+  "2025-05": {
+   "pracka": 14397,
+   "susicka": 15481
+  },
+  "2025-06": {
+   "pracka": 17703,
+   "susicka": 17849
+  },
+  "2025-07": {
+   "pracka": 15164,
+   "susicka": 15622
+  },
+  "2025-08": {
+   "pracka": 16814,
+   "susicka": 16217
+  },
+  "2025-09": {
+   "pracka": 13069,
+   "susicka": 12551
+  },
+  "2025-10": {
+   "pracka": 15307,
+   "susicka": 17248
+  },
+  "2025-11": {
+   "pracka": 12447,
+   "susicka": 11320
+  },
+  "2025-12": {
+   "pracka": 20842,
+   "susicka": 17475
+  },
   "2026-01": {
    "pracka": 18909,
    "susicka": 13036

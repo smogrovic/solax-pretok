@@ -15,8 +15,8 @@
   analýzy jsou topení domu a náběh + spotřeba sauny. Nové měřené veličiny přidávej sem
   (`topeniVzorek`) a popiš je v `analyzaNavod`.
 - **Pračka a sušička:** Shelly PM Mini Gen3 (`PRACKA_DEVICE_ID`, `SUSICKA_DEVICE_ID`), spotřeba
-  z počítadla v měřáku. Ve Spotřebě vlastní sloupec, odečtený ze zbytku domu; historie do
-  13. 12. 2026 je v `data/pracky-historie.json` (export z appky Shelly).
+  z počítadla v měřáku. Ve Spotřebě vlastní sloupec, odečtený ze zbytku domu; historie (sušička od 12/2024, pračka od 1/2025,
+  do 13. 12. 2026) je v `data/pracky-historie.json` (export z appky Shelly).
 - **Televize dětí:** rozvrh řídí appka (Log/Nastavení → Rozvrh televize dětí, server `runTvRozvrh`),
   ne Shelly. **Elenka zatím Shelly nemá — uživatel ho přidá.** Až ho přidá: vyplnit
   `TV_ELENKA_DEVICE_ID` (Render → Environment); relé `tvElenka`, tlačítka na Ovládání a spouštění

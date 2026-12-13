@@ -188,7 +188,7 @@ nadpis('Pračka + sušička');
   const p = h.api.spotrebaPayload(T('2026-12-20'));
   const rij = p.mesice.find(x => x.m === '2026-10'), rucne = HISTORIE.find(x => x.m === '2026-10');
   check('říjen z exportu Shelly, odečte se ze zbytku domu', [rij.pracky, rij.prackaKwh, rij.susickaKwh, rucne.zbytek - rij.zbytek].join(' '), '36 16.8 19.1 36');
-  check('  rok 2025 data nemá → bez sloupce, zbytek beze změny', [p.mesice[0].pracky, p.mesice[0].zbytek === HISTORIE[0].zbytek].join(' '), ' true');
+  check('  únor 2025 z exportu taky (14,6 + 46,6 kWh)', [p.mesice[0].m, p.mesice[0].pracky, HISTORIE[0].zbytek - p.mesice[0].zbytek].join(' '), '2025-02 61 61');
   const pro = p.mesice.find(x => x.m === '2026-12');
   check('  prosinec = export do 13. 12. + změřeno serverem', [pro.prackaKwh, pro.susickaKwh, pro.pracky].join(' '), '8.3 6.5 15');
 }
