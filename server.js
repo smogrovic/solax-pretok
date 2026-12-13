@@ -4868,18 +4868,6 @@ app.post('/api/wb-nabijeni/restore', (req, res) => {
   }
   res.json({ ok: true, nabijeni: state.wbNabijeni.length });
 });
-
-// Celý záznam nabíjení k analýze „kdy nabíjet" (tlačítko Zkopírovat data na kartě nabíjení)
-app.get('/api/auto/nabijeni-export', (req, res) => {
-  if (!requireAuth(req, res)) return;
-  res.json({
-    navod: 'Jednotlivá nabíjení auta z wallboxu. od/do = ms (UTC), Wh z FVE (pvWh, zdarma), ze sítě v nízkém tarifu (ntWh) '
-      + 'a ve vysokém (vtWh); hod = totéž po hodinách pražského času [pv, nt, vt] Wh. Ze sítě je jen menší z odběru ze sítě '
-      + 'a výkonu wallboxu. cenaKc = NT × cenik.nt + VT × cenik.vt (Kč/kWh vč. distribuce a DPH, bez stálých plateb). '
-      + 'hdoNt = hodiny nízkého tarifu. Cíl: kdy nabíjet nejlevněji.',
-    ...nabijeniPayload(NAB_MAX), dny: (state.wbDays || []).filter(d => d.grid > 0 || d.pv > 0)
-  });
-});
 app.post('/api/pool-days/restore', denniRestore('poolDays', 300000));
 app.post('/api/usage-days/restore', denniRestore('usageDays', 500000));
 
@@ -4978,7 +4966,8 @@ function analyzaNavod() {
     'HODINOVÉ ZÁZNAMY (`zaznamy`, až 365 dní): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta, bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
-    'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?'
+    'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
+    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT).'
   ];
 }
 function analyzaPayload(now = Date.now()) {
@@ -4994,6 +4983,7 @@ function analyzaPayload(now = Date.now()) {
     spotreba: { mesice: sp.mesice, cenik: sp.cenik },
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
       dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
+    nabijeni: nabijeniPayload(NAB_MAX),
     zaznamy: topeniExportZaznamy()
   };
 }

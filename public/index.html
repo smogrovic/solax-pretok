@@ -3678,8 +3678,6 @@
         <div class="nab-cenik" id="nabCenik"></div>
         <div class="wbsrc-list" id="nabList"></div>
         <div class="wbsrc-note" id="nabPozn"></div>
-        <button class="sbal-btn" id="nabKopirBtn" type="button">Zkopírovat data nabíjení<i id="nabStav">▾</i></button>
-        <textarea class="diag-zaloha" id="nabZaloha" readonly hidden></textarea>
       </div>
 
       <!-- BMW: stav auta z BMW CarData (server drží přihlášení a stream) -->
@@ -11477,13 +11475,10 @@ function renderPracky() {
 }
 
 // ---------- Nabíjení auta: ceník VT/NT a jednotlivá nabíjení ----------
-// Data sbírá server (recordNabijeni); tady jen posledních 10 a tlačítko na celý export k analýze.
+// Data sbírá server (recordNabijeni); tady jen posledních 10, celé jsou v Datech k analýze (Log/Nastavení).
 const nabCenikEl = document.getElementById('nabCenik');
 const nabListEl = document.getElementById('nabList');
 const nabPoznEl = document.getElementById('nabPozn');
-const nabKopirBtnEl = document.getElementById('nabKopirBtn');
-const nabStavEl = document.getElementById('nabStav');
-const nabZalohaEl = document.getElementById('nabZaloha');
 let nabData = null;
 const NAB_NA_KARTE = 10;
 
@@ -11503,7 +11498,7 @@ function renderNabijeni() {
   const vt = nahrevVtText(cen.hdoNt);
   if (nabPoznEl) nabPoznEl.textContent = 'Ze sítě včetně distribuce a DPH, bez stálých plateb' + (cen.nazev ? ` (${cen.nazev})` : '') + '. '
     + (vt ? `Vysoký tarif je jen ${vt} h, jinak platí nízký. ` : '')
-    + 'Ze sítě se autu počítá jen to, co zrovna šlo ze sítě (zbytek je ze slunce nebo z baterky). Data se sbírají od 13. 12. 2026.';
+    + 'Ze sítě se autu počítá jen to, co zrovna šlo ze sítě (zbytek je ze slunce nebo z baterky). Nabíjení se zapisují od 13. 12. 2026, všechna jsou v Log/Nastavení → Data k analýze.';
   if (!nabListEl) return;
   const frag = document.createDocumentFragment();
   const posl = (nabData.nabijeni || []).slice(-NAB_NA_KARTE).reverse();
@@ -11555,34 +11550,7 @@ function renderNabijeni() {
   nabListEl.appendChild(frag);
 }
 
-async function nabZkopiruj() {
-  if (nabStavEl) nabStavEl.textContent = 'stahuji…';
-  let zamceno = false, vysledek;
-  try {
-    vysledek = await doSchranky(async () => {
-      const r = await fetch('/api/auto/nabijeni-export', { headers: { 'X-Auth-Token': authToken } });
-      if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return JSON.stringify(await r.json(), null, 1);
-    });
-  } catch {
-    if (zamceno) setLocked(true);
-    if (nabStavEl) nabStavEl.textContent = zamceno ? 'zamčeno' : 'nestáhlo se';
-    return;
-  }
-  const { text, ok } = vysledek;
-  if (ok) {
-    if (nabZalohaEl) nabZalohaEl.hidden = true;
-    if (nabStavEl) nabStavEl.textContent = `zkopírováno, ${Math.max(1, Math.round(text.length / 1024))} kB`;
-  } else if (nabZalohaEl) {
-    nabZalohaEl.hidden = false;
-    nabZalohaEl.value = text;
-    nabZalohaEl.focus();
-    nabZalohaEl.select();
-    if (nabStavEl) nabStavEl.textContent = 'označ a zkopíruj';
-  }
-}
-if (nabKopirBtnEl) nabKopirBtnEl.addEventListener('click', nabZkopiruj);
+
 
 function renderSaunaDays() {
   if (!saunaTotalEl) return;
