@@ -13,10 +13,10 @@ const CODE_THIN = between('const THIN_AFTER_MS', '// Špička kbelíku');
 function build(den = '2026-08-31') {
   const state = { wbDays: [], poolDays: [], usageDays: [] };
   let dnes = den;
-  const api = new Function('state', 'pragueDateString', 'pruneHistory',
+  const api = new Function('state', 'pragueDateString', 'pruneHistory', 'pragueTime',
     CODE_DNY + '\n; return { recordGridSplit, recordWbDay, recordPoolDay, recordUsageDay,'
              + ' USAGE_DAYS_MAX, DEN_MAX };'
-  )(state, () => dnes, () => {});
+  )(state, () => dnes, () => {}, () => ({ hour: 12, minute: 0 }));
   return { api, state, setDen: d => { dnes = d; } };
 }
 

@@ -89,6 +89,9 @@ const uklid = () => { try { fs.unlinkSync(tmp); } catch {} };
     await spat(3995, '/api/months/restore', { months: [{ m: '2026-07', sauna: 40000, pool: 12000, wb: 300000 }] });
     await spat(3995, '/api/sauna-days/restore', { saunaDays: [{ d: '2026-08-30', wh: 8000, ms: 7200000 }] });
     await spat(3995, '/api/log/restore', { entries: [{ t: T, msg: 'zkušební řádek' }] });
+    await spat(3995, '/api/wb-nabijeni/restore', { nabijeni: [
+      { od: T, do: T + 3600000, pv: 2000, nt: 5000, vt: 1000, maxW: 7400, hod: { '18': [2000, 5000, 1000], '25': [1, 1, 1] } },
+      { od: T + 1e12, do: T + 1e12, pv: 1, nt: 1, vt: 1 }] });
     await spat(3995, '/api/tempauto', { key: 'loznice', enabled: true });
 
     const prvni = await snapshot(3995);
@@ -121,6 +124,10 @@ const uklid = () => { try { fs.unlinkSync(tmp); } catch {} };
     check('dny sauny přežily', s.saunaDays[0] && s.saunaDays[0].wh, 8000);
     check('výroba po dnech přežila', s.pvDays[0] && s.pvDays[0].actual, 21);
     check('log přežil', s.log.some(e => e.msg === 'zkušební řádek'), true);
+    const nab = (s.wbNabijeni && s.wbNabijeni.nabijeni) || [];
+    check('nabíjení auta přežilo (bez nesmyslů z budoucnosti a 25. hodiny)', nab.length + ' ' + (nab[0] && [nab[0].kwh, nab[0].cenaKc, Object.keys(nab[0].hod).join()].join(' ')),
+      '1 8 ' + (Math.round((5 * 3.42394 + 1 * 4.32625) * 100) / 100) + ' 18');
+    check('  i ceník pro kartu', s.wbNabijeni.cenik.vt, 4.32625);
     check('přepínač klimatizace přežil', s.tempAuto.loznice, true);
     check('nezaložil se prázdný stav', s.history.length > 0 && s.months.length > 0, true);
   } finally {

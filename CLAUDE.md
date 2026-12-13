@@ -11,7 +11,8 @@
   Novou změnu, kterou uživatel udělá, připiš na konec seznamu.
 - **Data k analýze** (Log/Nastavení, `/api/analyza`): jeden balíček se vším, co server sbírá —
   hodinové záznamy domu (`state.topeni.zaznamy`: topení, pokoje, počasí, bojlery, wallbox, bazén,
-  síť, pračka + sušička, sauna), denní řady, měsíce a nahřívání sauny, s návodem pro AI. Hlavní
+  síť, pračka + sušička, sauna), denní řady, měsíce, nahřívání sauny a jednotlivá nabíjení auta
+  (`state.wbNabijeni`, od 13. 12. 2026: FVE / NT / VT po hodinách – k analýze, kdy nabíjet), s návodem pro AI. Hlavní
   analýzy jsou topení domu a náběh + spotřeba sauny. Nové měřené veličiny přidávej sem
   (`topeniVzorek`) a popiš je v `analyzaNavod`.
 - **Pračka a sušička:** Shelly PM Mini Gen3 (`PRACKA_DEVICE_ID`, `SUSICKA_DEVICE_ID`), spotřeba

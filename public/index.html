@@ -1010,6 +1010,12 @@
   .wbsrc-total{margin-top:8px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.12);}
   .wbsrc-total .wbsrc-head{font-size:14px;color:var(--navy);font-weight:700;}
   .wbsrc-note{font-size:11px;color:var(--grey-text);margin-top:10px;line-height:1.35;}
+  .wbsrc-nt{background:#2e86c1;}
+  .wbsrc-legend .n{color:#2e86c1;}
+  .nab-cenik{display:flex;gap:8px;margin:2px 0 10px;}
+  .nab-cenik div{flex:1;text-align:center;border-radius:10px;padding:8px 4px;background:rgba(44,62,80,0.05);}
+  .nab-cenik b{display:block;font-size:17px;color:var(--navy);}
+  .nab-cenik span{font-size:11px;color:var(--grey-text);}
   .sauna-power{font-size:34px;font-weight:800;color:var(--navy);text-align:center;margin:10px 0 2px;}
   /* Drobným písmem pod odběrem: kdy naposledy dorazilo měření, jestli se ozval skript
      v Shelly (ten shazuje relé do vteřiny) a dokud drží blokace bazénu */
@@ -3664,6 +3670,14 @@
         <canvas id="wbChart" class="pan-chart"></canvas>
         <div class="graph-total" id="wbEnergyTotal"></div>
         <div class="timeline-legend" id="wbModeLegend"></div>
+      </div>
+
+      <!-- Jednotlivá nabíjení: kdy, z FVE / sítě v NT / ve VT a cena (server recordNabijeni) -->
+      <div class="card stats-card" id="nabKarta">
+        <div class="graph-title">Nabíjení auta · cena za 1 kWh</div>
+        <div class="nab-cenik" id="nabCenik"></div>
+        <div class="wbsrc-list" id="nabList"></div>
+        <div class="wbsrc-note" id="nabPozn"></div>
       </div>
 
       <!-- BMW: stav auta z BMW CarData (server drží přihlášení a stream) -->
@@ -11460,6 +11474,84 @@ function renderPracky() {
   }
 }
 
+// ---------- Nabíjení auta: ceník VT/NT a jednotlivá nabíjení ----------
+// Data sbírá server (recordNabijeni); tady jen posledních 10, celé jsou v Datech k analýze (Log/Nastavení).
+const nabCenikEl = document.getElementById('nabCenik');
+const nabListEl = document.getElementById('nabList');
+const nabPoznEl = document.getElementById('nabPozn');
+let nabData = null;
+const NAB_NA_KARTE = 10;
+
+function renderNabijeni() {
+  if (!nabCenikEl || !nabData) return;
+  const cen = nabData.cenik || {};
+  const kc = v => v.toFixed(2).replace('.', ',') + ' Kč';
+  nabCenikEl.textContent = '';
+  for (const [popis, cena] of [['vysoký tarif (VT)', cen.vt], ['nízký tarif (NT)', cen.nt], ['ze slunce (FVE)', 0]]) {
+    if (typeof cena !== 'number') continue;
+    const d = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = kc(cena);
+    const s = document.createElement('span'); s.textContent = popis;
+    d.appendChild(b); d.appendChild(s);
+    nabCenikEl.appendChild(d);
+  }
+  const vt = nahrevVtText(cen.hdoNt);
+  if (nabPoznEl) nabPoznEl.textContent = 'Ze sítě včetně distribuce a DPH, bez stálých plateb' + (cen.nazev ? ` (${cen.nazev})` : '') + '. '
+    + (vt ? `Vysoký tarif je jen ${vt} h, jinak platí nízký. ` : '')
+    + 'Ze sítě se autu počítá jen to, co zrovna šlo ze sítě (zbytek je ze slunce nebo z baterky). Nabíjení se zapisují od 13. 12. 2026, všechna jsou v Log/Nastavení → Data k analýze.';
+  if (!nabListEl) return;
+  const frag = document.createDocumentFragment();
+  const posl = (nabData.nabijeni || []).slice(-NAB_NA_KARTE).reverse();
+  const cas = ms => new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+  const kwh = wh => (wh / 1000).toFixed(1).replace('.', ',');
+  for (const n of posl) {
+    const row = document.createElement('div');
+    row.className = 'wbsrc-row';
+    const head = document.createElement('div');
+    head.className = 'wbsrc-head';
+    const den = document.createElement('span');
+    den.className = 'wbsrc-day';
+    den.textContent = `${denNadpis(n.od)} ${cas(n.od)}–${cas(n.do)}`;
+    const soucet = document.createElement('span');
+    soucet.textContent = `${kwh(n.pvWh + n.ntWh + n.vtWh)} kWh · ${Math.round(n.cenaKc)} Kč`;
+    head.appendChild(den); head.appendChild(soucet);
+    row.appendChild(head);
+    const celk = n.pvWh + n.ntWh + n.vtWh;
+    if (celk > 0) {
+      const bar = document.createElement('div');
+      bar.className = 'wbsrc-bar';
+      for (const [cls, wh] of [['wbsrc-pv', n.pvWh], ['wbsrc-nt', n.ntWh], ['wbsrc-grid', n.vtWh]]) {
+        if (!(wh > 0)) continue;
+        const i = document.createElement('i');
+        i.className = cls; i.style.width = (wh / celk * 100) + '%';
+        bar.appendChild(i);
+      }
+      row.appendChild(bar);
+      const leg = document.createElement('div');
+      leg.className = 'wbsrc-legend';
+      for (const [cls, popis, wh] of [['p', 'FVE', n.pvWh], ['n', 'NT', n.ntWh], ['g', 'VT', n.vtWh]]) {
+        const s = document.createElement('span');
+        s.className = cls;
+        const b = document.createElement('b'); b.textContent = kwh(wh);
+        s.append(popis + ' ', b, ' kWh');
+        leg.appendChild(s);
+      }
+      row.appendChild(leg);
+    }
+    frag.appendChild(row);
+  }
+  if (!posl.length) {
+    const e = document.createElement('div');
+    e.className = 'wbsrc-empty';
+    e.textContent = 'Zatím žádné nabíjení — první se tu objeví, až auto začne nabíjet.';
+    frag.appendChild(e);
+  }
+  nabListEl.textContent = '';
+  nabListEl.appendChild(frag);
+}
+
+
+
 function renderSaunaDays() {
   if (!saunaTotalEl) return;
   let celkem = 0;
@@ -13702,6 +13794,7 @@ function applySnapshot(snap) {
   const localWbDays = loadWbDaysLocal();
   wbDaysData = mergeWbDays(serverWbDays, localWbDays);
   bezpecne(renderWbSrc);
+  if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
   saveWbDaysLocal();
   maybeRestoreDny('/api/wbdays/restore', 'wbDays', serverWbDays, localWbDays);
   // Odkud bral okruh bazénu — stejné slučování jako u wallboxu
@@ -13992,6 +14085,10 @@ function connectStream() {
     pvDaysData = mergePvDays(JSON.parse(e.data).pvDays || [], pvDaysData);
     renderPvChart();
     savePvDaysLocal();
+  });
+  es.addEventListener('wbNabijeni', e => {
+    nabData = JSON.parse(e.data);
+    renderNabijeni();
   });
   es.addEventListener('wbDays', e => {
     wbDaysData = mergeWbDays(JSON.parse(e.data).wbDays || [], wbDaysData);

@@ -14,13 +14,13 @@ function build(odemceno = true) {
     pracky: { pracka: { powerW: 1800, fetchedAt: 'x' } }
   };
   const api = new Function('state', 'app', 'requireAuth', 'spotrebaPayload', 'topeniNavod', 'topeniModel', 'topeniAnalyza',
-    'TOPENI_ZMENY', 'topeniVodaDny', 'topeniTcDny', 'saunaOdhad', 'saunaAnalyza', 'topeniExportZaznamy', 'PRACKY', 'cerstve',
+    'TOPENI_ZMENY', 'topeniVodaDny', 'topeniTcDny', 'saunaOdhad', 'saunaAnalyza', 'topeniExportZaznamy', 'PRACKY', 'cerstve', 'nabijeniPayload', 'NAB_MAX',
     CODE + '\n; return { analyzaPayload, analyzaNavod, prackyPayload };')(
     state, { get: (c, f) => { routy[c] = f; } }, (req, res) => { if (!odemceno) res.status(401).json({}); return odemceno; },
     () => ({ mesice: [{ m: '2026-11', pracky: 36 }], cenik: { vt: 4 } }), () => ['topení návod'], () => ({ zakladW: 500 }),
     () => ({ kwhNaK: 2.5 }), [{ d: '2026-12-01', co: 'x' }], () => [{ d: '2026-12-12' }], () => [{ d: '2026-12-12', topeniKwh: 20 }],
     () => ({ model: { tau: 118 } }), () => ({ prumer: { pocet: 3 } }), () => [{ t: 0, dumW: 2000, prackyW: 0 }],
-    { pracka: {}, susicka: {} }, at => at === 'x');
+    { pracka: {}, susicka: {} }, at => at === 'x', n => ({ cenik: { nt: 3 }, nabijeni: [{ kwh: n }] }), 600);
   return { api, routy, state };
 }
 
@@ -28,7 +28,8 @@ nadpis('Balíček');
 {
   const { api, state } = build();
   const p = api.analyzaPayload(Date.UTC(2026, 11, 13, 10));
-  check('oddíly', Object.keys(p).join(','), 'navod,vytvoreno,topeni,sauna,spotreba,dny,zaznamy');
+  check('oddíly', Object.keys(p).join(','), 'navod,vytvoreno,topeni,sauna,spotreba,dny,nabijeni,zaznamy');
+  check('nabíjení auta: všechna (NAB_MAX) s ceníkem a popsaná v návodu', [p.nabijeni.nabijeni[0].kwh, p.nabijeni.cenik.nt, /NABÍJENÍ AUTA/.test(p.navod.join(' '))].join(' '), '600 3 true');
   check('  návod jde první a zmíní hlavní analýzy', /topení domu/.test(p.navod[0]) && /náběh a spotřeba sauny/.test(p.navod[0]), true);
   check('  návod popíše nová pole', ['prackyW', 'b1W', 'wallboxW', 'bojler2C', 'baterieSoc'].every(k => p.navod.join(' ').includes(k)), true);
   check('topení: návod, model, rozbor, změny, program, voda, TČ', Object.keys(p.topeni).join(','), 'navod,model,analyza,zmenyNastaveni,program,vodaDny,tcDny');
