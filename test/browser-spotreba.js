@@ -41,7 +41,7 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   check('  legenda: TČ topení', [...souhrn.querySelectorAll('.sp-leg')].find(l => /TČ topení/.test(l.textContent)).querySelector('b').textContent,
     '3 352 kWh');
   check('  ze sítě a přetok', /ze sítě 8 841 kWh/.test(souhrn.textContent) && /přetok 1 549 kWh/.test(souhrn.textContent), true);
-  check('  pruh má 6 dílů', souhrn.querySelectorAll('.sp-pruh i').length, 6);
+  check('  pruh má 7 dílů (i pračka + sušička)', souhrn.querySelectorAll('.sp-pruh i').length, 7);
   check('  i z FVE (celková − ze sítě)', /z FVE 9 183 kWh/.test(souhrn.querySelector('.sp-sit').textContent), true);
   const vy = souhrn.querySelector('.sp-vyuct');
   const dnesT = new Date();
@@ -104,9 +104,9 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   const tab = document.querySelector('.sp-tabulka');
   const hlavicka = [...tab.querySelectorAll('thead tr:last-child th')].map(t => t.textContent).slice(1).join('|');
   check('tabulka: skupiny sloupců', [...tab.querySelectorAll('thead tr.sp-skupiny th')].map(t => t.textContent + (t.colSpan > 1 ? '×' + t.colSpan : '')).slice(1).join('|'),
-    'Spotřeba×5|Teplá voda×4|Dům|Síť×2|FVE×2|Počasí|Peníze×2');
+    'Spotřeba×5|Teplá voda×4|Dům×2|Síť×2|FVE×2|Počasí|Peníze×2');
   check('tabulka: sloupce jako ručně vedená', hlavicka,
-    'Celková|Bazén|Sauna|Auto|TČ topení|TČ voda|TČ dohřev bojler 1|Bojler 2 (přídavný)|Voda celkem|Dům zbytek|Ze sítě|Přetok|Výroba FVE|Sobě­stač­nost|Venku|Náklady|Ušetřeno FVE');
+    'Celková|Bazén|Sauna|Auto|TČ topení|TČ voda|TČ dohřev bojler 1|Bojler 2 (přídavný)|Voda celkem|Pračka + sušička|Dům zbytek|Ze sítě|Přetok|Výroba FVE|Sobě­stač­nost|Venku|Náklady|Ušetřeno FVE');
   const radky = [...tab.querySelectorAll('tbody tr')];
   check('  nahoře součet 12 měsíců (MWh)', /^12 měsíců ▸18,02/.test(radky[0].textContent), true);
   try { localStorage.removeItem('sbaleno:spRoky'); } catch (e) {}
@@ -128,13 +128,13 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   const radkyR = [...document.querySelectorAll('.sp-tabulka tbody tr')];
   check('  pak součty roků', [radkyR[1], radkyR[2]].map(r => r.classList.contains('sp-rok') && r.children[0].textContent + ' ' + r.children[1].firstChild.textContent).join(' / '),
     'rok 2026 (zatím) 14,70 / rok 2025 (od února) 13,59');
-  check('  12 měsíců: náklady a úspora', [...radky[0].querySelectorAll('td')].slice(16).map(t => t.textContent).join(' | '), '~41 809 Kč | ~32 826 Kč');
+  check('  12 měsíců: náklady a úspora', [...radky[0].querySelectorAll('td')].slice(17).map(t => t.textContent).join(' | '), '~41 809 Kč | ~32 826 Kč');
   check('  pak běžící měsíc s označením', radky[3].classList.contains('sp-bezi') && /běží/.test(radky[3].textContent), true);
   const rij = [...tab.querySelector('tr[data-m="2026-10"]').querySelectorAll('td')];
-  check('  říjen 2026 hodnoty jako v tabulce', rij.slice(0, 13).map(t => t.firstChild.textContent).join(' '),
-    'říj 26 1,43 0,04 0,09 0,30 0,12 0,06 0,09 0,05 0,20 0,69 0,80 0,04');
-  check('  výroba = celková − síť + přetok, soběstačnost', rij[13].textContent + ' | ' + rij[14].textContent, '0,66 | 44 %');
-  check('  venku, náklady (~ = VT/NT podle času), ušetřeno', [rij[15].textContent, rij[16].textContent, rij[17].textContent].join(' | '),
+  check('  říjen 2026 hodnoty jako v tabulce', rij.slice(0, 14).map(t => t.firstChild.textContent).join(' '),
+    'říj 26 1,43 0,04 0,09 0,30 0,12 0,06 0,09 0,05 0,20 – 0,69 0,80 0,04');
+  check('  výroba = celková − síť + přetok, soběstačnost', rij[14].textContent + ' | ' + rij[15].textContent, '0,66 | 44 %');
+  check('  venku, náklady (~ = VT/NT podle času), ušetřeno', [rij[16].textContent, rij[17].textContent, rij[18].textContent].join(' | '),
     '9,4 °C | ~3 724 Kč | ~2 241 Kč');
   check('  proti říjnu 2025: celková víc (červeně), TČ topení míň (zeleně)',
     rij[1].querySelector('.sp-zmena').textContent + ' ' + rij[1].querySelector('.sp-zmena').className + ' | ' + rij[5].querySelector('.sp-zmena').textContent + ' ' + rij[5].querySelector('.sp-zmena').className,

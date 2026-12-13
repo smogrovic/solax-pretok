@@ -59,6 +59,16 @@ const POOL_PM_IDS = (process.env.POOL_PM_IDS || '54320470d17c,5432046cb538,54320
 const SAUNA_DEVICE_ID = process.env.SAUNA_DEVICE_ID || process.env.SAUNA_PM_ID || 'd885ac0cfb80';
 const SAUNA_SERVER_URI = process.env.SAUNA_SERVER_URI || SHELLY_SERVER_URI;
 const saunaEnabled = !!(SAUNA_DEVICE_ID && SHELLY_AUTH_KEY);
+// Pračka a sušička: dva Shelly PM Mini Gen3 na zásuvkách (jen měření, nespínají).
+// Spotřeba se bere z počítadla energie v měřáku (aenergy.total), ne ze vzorků po
+// 2 min — pračka hřeje v krátkých špičkách a vzorky by je trefovaly náhodně.
+// Počítadlo navíc pokryje i dobu, kdy server neběžel.
+const PRACKA_DEVICE_ID  = process.env.PRACKA_DEVICE_ID  || 'ecda3bc61cb4';
+const SUSICKA_DEVICE_ID = process.env.SUSICKA_DEVICE_ID || 'ecda3bc138c8';
+const PRACKY_SERVER_URI = process.env.PRACKY_SERVER_URI || SHELLY_SERVER_URI;
+const PRACKY = { pracka: { deviceId: PRACKA_DEVICE_ID, nazev: 'Pračka' }, susicka: { deviceId: SUSICKA_DEVICE_ID, nazev: 'Sušička' } };
+// Větší skok počítadla mezi dvěma čteními je chyba (výměna měřáku), ne spotřeba
+const PRACKY_MAX_SKOK_WH = 60000;
 // Kamna HUUM s jednotkou UKU WiFi. Vlastní cloudové API (lokální jednotka nemá),
 // přihlášení je stejné jméno a heslo jako do appky HUUM. Zatím JEN ČTENÍ — start/stop
 // (POST /start s targetTemperature, POST /stop, GET /light) se schválně nezapojuje.
@@ -349,6 +359,9 @@ const state = {
   spotreba: { citace: {}, pv: {} },  // stránka Spotřeba: počítadla elektroměru a výroba po dnech  // TČ Aquarea po dnech { d, topeni, voda, chlazeni } kWh
   assistantLog: [],  // { t, text } — co asistent provedl, za 24 h
   sensors: {},       // pokoj -> { tempC, humidity, battery, online, reportedAt, fetchedAt } (Shelly H&T)
+  pracky: {},        // pracka|susicka -> { powerW, totalWh, fetchedAt } (Shelly PM, poslední čtení)
+  prackyCitac: {},   // pracka|susicka -> stav počítadla (Wh), od kterého se počítá další přírůstek
+  prackyDny: [],     // { d, pracka, susicka } Wh po dnech (do Dat k analýze)
   // teploty v pokojích za 24 h pro graf: temps = podle guid klimatizace, sens = Shelly čidla
   airconHistory: []  // { t, temps: { guid: °C }, sens: { pokoj: °C } }
 };
@@ -861,6 +874,7 @@ function snapshot() {
     saunaNahrev: state.saunaNahrev,
     saunaAnalyza: saunaAnalyza(),
     topeni: topeniPayload(),
+    pracky: prackyPayload(),
     saunaZapnuto: state.saunaZapnuto,
     pripominky: state.pripominky,
     terminy: terminyPayload(),
@@ -1165,6 +1179,70 @@ async function fetchShellyPowerW(deviceId, serverUri = SHELLY_SERVER_URI) {
   }
 }
 
+// Shelly PM: okamžitý příkon a počítadlo energie (Wh celkem). null = nevíme.
+async function fetchShellyPm(deviceId, serverUri = SHELLY_SERVER_URI) {
+  try {
+    const url = `https://${serverUri}/device/status`;
+    const body = new URLSearchParams({ id: deviceId, auth_key: SHELLY_AUTH_KEY });
+    const response = await shellyQueued(() => fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      signal: AbortSignal.timeout(10000)
+    }));
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (!data.isok) return null;
+    const pm = data.data?.device_status?.['pm1:0'] || data.data?.device_status?.['switch:0'];
+    if (!pm) return null;
+    const cislo = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+    return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: data.data?.online !== false };
+  } catch {
+    return null;
+  }
+}
+
+// Přírůstek počítadla pračky/sušičky do měsíce a dne. První čtení (nebo po výměně
+// měřáku, kdy počítadlo spadne) jen nastaví výchozí stav.
+function prackyZapocti(klic, totalWh, now = Date.now()) {
+  if (!PRACKY[klic] || typeof totalWh !== 'number' || !(totalWh >= 0)) return 0;
+  if (!state.prackyCitac || typeof state.prackyCitac !== 'object') state.prackyCitac = {};
+  const pred = state.prackyCitac[klic];
+  state.prackyCitac[klic] = totalWh;
+  if (typeof pred !== 'number') return 0;
+  const delta = totalWh - pred;
+  if (!(delta > 0) || delta > PRACKY_MAX_SKOK_WH) return 0;
+  recordMonth(klic, delta, 1);
+  if (!Array.isArray(state.prackyDny)) state.prackyDny = [];
+  const d = pragueDateString(now);
+  let r = state.prackyDny.find(x => x.d === d);
+  if (!r) { r = { d, pracka: 0, susicka: 0 }; state.prackyDny.push(r); }
+  r[klic] = Math.round(((r[klic] || 0) + delta) * 10) / 10;
+  state.prackyDny.sort((a, b) => a.d.localeCompare(b.d));
+  if (state.prackyDny.length > PRACKY_DNU) state.prackyDny = state.prackyDny.slice(-PRACKY_DNU);
+  return delta;
+}
+const PRACKY_DNU = 400;
+
+async function pollPracky(now = Date.now()) {
+  for (const [klic, cfg] of Object.entries(PRACKY)) {
+    const r = await fetchShellyPm(cfg.deviceId, PRACKY_SERVER_URI);
+    if (!r) { if (state.pracky[klic]) state.pracky[klic].online = false; continue; }
+    state.pracky[klic] = { ...r, fetchedAt: new Date(now).toISOString() };
+    prackyZapocti(klic, r.totalWh, now);
+  }
+  if (typeof prackyPayload === 'function') broadcast('pracky', { pracky: prackyPayload() });
+}
+// Pračka + sušička teď (W), jen z čerstvého čtení; null = nevíme
+function prackyW() {
+  let sum = 0, nekde = false;
+  for (const klic of Object.keys(PRACKY)) {
+    const p = state.pracky && state.pracky[klic];
+    if (p && typeof p.powerW === 'number' && cerstve(p.fetchedAt)) { sum += Math.max(0, p.powerW); nekde = true; }
+  }
+  return nekde ? sum : null;
+}
+
 async function pollDevice(key) {
   const dev = DEVICES[key];
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -1268,6 +1346,8 @@ async function pollShelly() {
     if (saunaEnabled) {
       updateSauna(await fetchShellyPowerW(SAUNA_DEVICE_ID, SAUNA_SERVER_URI));
     }
+    // Pračka a sušička (dva měřáky, dva dotazy navíc za cyklus)
+    if (SHELLY_AUTH_KEY) await pollPracky();
 
     const valid = powers.filter(p => typeof p === 'number');
     state.poolPowerW = valid.length > 0 ? valid.reduce((a, b) => a + b, 0) : null;
@@ -1451,10 +1531,11 @@ const TOPENI_MIN_VZORKU = 10;     // hodina s menším pokrytím (výpadek, rest
 const TOPENI_SOUHRN_DNU = 14;
 const TOPENI_POKOJE = ['obyvak', 'loznice', 'elenka', 'miky'];
 
-function topeniOdhadW(dumW, bojleryW, saunaW, hodina, zakladW = TOPENI_ZAKLAD_W) {
+// prackyW = pračka + sušička (Shelly PM), měří se od 13. 12. 2026
+function topeniOdhadW(dumW, bojleryW, saunaW, hodina, zakladW = TOPENI_ZAKLAD_W, prackyW = 0) {
   if (typeof dumW !== 'number' || !Number.isFinite(dumW)) return null;
   const vareni = hodina >= TOPENI_VARENI_OD && hodina < TOPENI_VARENI_DO ? TOPENI_VARENI_W : 0;
-  return Math.max(0, Math.round(dumW - (bojleryW || 0) - (saunaW || 0) - zakladW - vareni));
+  return Math.max(0, Math.round(dumW - (bojleryW || 0) - (saunaW || 0) - (prackyW || 0) - zakladW - vareni));
 }
 
 // Stálý odběr domu z naměřených dat místo pevných 400 W: noční hodiny (0–5 Praha)
@@ -1462,7 +1543,7 @@ function topeniOdhadW(dumW, bojleryW, saunaW, hodina, zakladW = TOPENI_ZAKLAD_W)
 // nebo jen dobíhá. Málo nocí → pevný odhad.
 const TOPENI_ZAKLAD_MIN_HODIN = 20;
 function topeniZaklad(zaznamy = state.topeni.zaznamy) {
-  const noc = zaznamy.filter(z => typeof z.dumW === 'number' && !(z.bojleryW > 50) && !(z.saunaW > 50)
+  const noc = zaznamy.filter(z => typeof z.dumW === 'number' && !(z.bojleryW > 50) && !(z.saunaW > 50) && !(z.prackyW > 50)
     && pragueTime(z.t).hour < 5).map(z => z.dumW).sort((a, b) => a - b);
   if (noc.length < TOPENI_ZAKLAD_MIN_HODIN) return { w: TOPENI_ZAKLAD_W, zDat: false, hodin: noc.length };
   const w = noc[Math.floor(noc.length * 0.1)];
@@ -1470,11 +1551,13 @@ function topeniZaklad(zaznamy = state.topeni.zaznamy) {
 }
 // Odhad topení hodiny s aktuálním stálým odběrem (starší záznamy mají topeniW se starým)
 const topeniHodinaW = (z, zakladW) => (typeof z.dumW === 'number'
-  ? topeniOdhadW(z.dumW, z.bojleryW, z.saunaW, pragueTime(z.t).hour, zakladW) : z.topeniW);
+  ? topeniOdhadW(z.dumW, z.bojleryW, z.saunaW, pragueTime(z.t).hour, zakladW, z.prackyW) : z.topeniW);
 
 // Volá se z updateRuntimes s tím, co se tam zrovna spočítalo. Nevědět se smí cokoli —
 // chybějící hodnota se do průměru prostě nepočítá.
-function topeniVzorek({ dumW, bojleryW, saunaW }, now = Date.now()) {
+// Další výkony do hodinového záznamu (W, průměr hodiny) — podklad pro Data k analýze
+const TOPENI_DALSI_W = ['b1W', 'b2W', 'wallboxW', 'bazenW', 'importW', 'pretokW'];
+function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.now()) {
   const t = state.topeni;
   const hodina = Math.floor(now / 3600000) * 3600000;   // Praha má celé hodiny posunu
   if (t.bezici && t.bezici.t !== hodina) topeniUzavri();
@@ -1488,6 +1571,17 @@ function topeniVzorek({ dumW, bojleryW, saunaW }, now = Date.now()) {
   pridej('dumW', dumW);
   pridej('bojleryW', bojleryW);
   pridej('saunaW', saunaW);
+  pridej('prackyW', prackyW);
+  for (const k of TOPENI_DALSI_W) pridej(k, dalsi[k]);
+  // Teploty: druhý bojler (Infigy), bazén, sauna; baterie FVE (%)
+  const inf = state.infigy;
+  if (inf && cerstve(inf.fetchedAt)) pridej('bojler2C', inf.hwTemp);
+  const pt = state.poolTemp;
+  if (pt && typeof pt.at === 'number' && now - pt.at <= 2 * 3600000) pridej('bazenC', pt.c);
+  const hu = state.huum;
+  if (hu && cerstve(hu.fetchedAt)) pridej('saunaC', hu.temperature);
+  const sol = state.solax;
+  if (sol && cerstve(sol.fetchedAt)) pridej('baterieSoc', sol.batterySoc);
   const w = state.weather;
   if (w && cerstve(w.fetchedAt, 2 * 3600000)) {
     pridej('venkuC', w.tempC);
@@ -1634,9 +1728,13 @@ function topeniUzavri() {
   }
   if (Object.keys(pokoje).length) z.pokoje = pokoje;
   if (Object.keys(pokojeVlhkost).length) z.pokojeVlhkost = pokojeVlhkost;
-  for (const k of ['dumW', 'bojleryW', 'saunaW']) {
+  for (const k of ['dumW', 'bojleryW', 'saunaW', 'prackyW', ...TOPENI_DALSI_W]) {
     const v = prumer(k);
     if (v !== null) z[k] = Math.round(v);
+  }
+  for (const k of ['bojler2C', 'bazenC', 'saunaC', 'baterieSoc']) {
+    const v = prumer(k);
+    if (v !== null) z[k] = zaokr(v, 10);
   }
   const klima = prumer('klimaTopi');
   if (klima !== null) z.klimaTopi = zaokr(klima, 10);
@@ -1650,7 +1748,7 @@ function topeniUzavri() {
   if (typeof b.nadrzMin === 'number') { z.tcNadrzMin = zaokr(b.nadrzMin, 10); z.tcNadrzMax = zaokr(b.nadrzMax, 10); }
   const fve = prumer('fveW');
   if (fve !== null) z.fveW = Math.round(fve);
-  z.topeniW = topeniOdhadW(z.dumW, z.bojleryW, z.saunaW, pragueTime(b.t).hour, topeniZaklad(t.zaznamy).w);
+  z.topeniW = topeniOdhadW(z.dumW, z.bojleryW, z.saunaW, pragueTime(b.t).hour, topeniZaklad(t.zaznamy).w, z.prackyW);
   t.zaznamy.push(z);
   const od = Date.now() - TOPENI_DNU * 86400000;
   t.zaznamy = t.zaznamy.filter(r => r.t >= od);
@@ -1837,7 +1935,7 @@ function topeniNavod() {
     'ČAS: `t` = začátek hodiny v ms od 1970 (UTC). Hodiny dne a dny počítej v časovém pásmu Europe/Prague. `n` = počet vzorků v hodině (~1 za 2 min; hodina s méně než ' + TOPENI_MIN_VZORKU + ' vzorky se nezapisuje).',
     'POLE: venkuC = venkovní teplota (OpenWeatherMap). oblacnost = průměrná oblačnost v hodině (0 = jasno, 100 = zataženo; OpenWeatherMap). slunceNahore = podíl hodiny (0–1), kdy je slunce nad obzorem. vlhkostVenku = venkovní relativní vlhkost (%), vitrMs = vítr (m/s), srazkyMm = srážky (mm/h), mlha = podíl hodiny s mlhou/oparem (vše OpenWeatherMap; sbírá se od 10. 12. 2026). Za vlhka a mlhy kolem 0 °C venkovní jednotka namrzá a odtává, takže na stejné teplo spotřebuje víc elektřiny; vítr zvyšuje tepelnou ztrátu domu. pokojeVlhkost.{obyvak,…} = vlhkost v pokojích (%, Shelly H&T); prudký pokles vlhkosti spolu s poklesem teploty = větrání. Jasno + slunce nahoře = sluneční teplo okny ohřívá pokoje a dům potřebuje méně topit; skutečné oslunění na místě ukazuje i fveW. pokoje.{obyvak,loznice,elenka,miky} = nástěnná čidla v pokojích (°C). dumW = elektrická spotřeba domu bez nabíjení auta a bez bazénu (W, ze střídače). bojleryW = oba bojlery na vodu (měřené). saunaW = sauna (měřená). klimaTopi = průměrný počet klimatizací v režimu topení. aqTopi = podíl hodiny (0–1), kdy Aquarea hlásí zapnutou topnou zónu. tcVenkuC = venkovní teplota z čidla tepelného čerpadla. tcVodaC = teplota topné vody v zóně (°C). tcPosun = posun ekvitermní křivky zóny (−5…+5; nebo cílová teplota vody, pokud je zóna nastavená napevno). tcNadrzC / tcNadrzCil = teplota a cíl nádrže na teplou vodu; tcNadrzNarust = o kolik °C nádrž za hodinu stoupla (kladné = čerpadlo ohřívalo vodu, ne dům — takové hodiny z topení vyřaď nebo oprav). tcNadrzMin / tcNadrzMax = nejnižší a nejvyšší teplota nádrže v hodině (velký pokles = odběr teplé vody, např. sprcha; nárůst = dohřev). fveW = výroba FVE (míra oslunění: sluneční teplo okny snižuje potřebu topení, hlavně odpoledne). tcTopeniWh / tcVodaWh = elektřina TČ v té hodině podle Comfort Cloudu, pokud ji cloud po hodinách dává (přesné, má přednost před odhadem). topeniW = odhad elektrického příkonu topení. Chybějící pole znamená „neměřeno“, ne nulu.',
     'SKUTEČNÁ SPOTŘEBA TČ: `tcDny` = elektřina tepelného čerpadla po dnech podle Comfort Cloudu (měřené jednotkou), i zpětně za dobu, kdy hodinové záznamy ještě nebyly: topeniKwh = topení, vodaKwh = ohřev teplé vody, venkuC = průměrná venkovní teplota dne z čidla TČ. Kde jsou, mají přednost před odhadem topeniW. Dnešek je neúplný.',
-    'ODHAD TOPENÍ: topeniW = max(0, dumW − bojleryW − saunaW − ' + m.zakladW + ' W stálý odběr domu − vaření). Stálý odběr je ' + (m.zakladZDat ? 'spočítaný z dat (10. percentil spotřeby v ' + m.zakladHodin + ' nočních hodinách 0–5 h bez bojlerů a sauny)' : 'pevný odhad (zatím málo nočních hodin k výpočtu)') + '. Vaření = ' + m.vareniW + ' W v hodinách ' + m.vareniOd + ':00–' + m.vareniDo + ':00 (Praha), jinak 0 — hrubý odhad. topeniW v exportu je přepočítaný s aktuálním stálým odběrem. Klidně ho přepočítej ze surových dumW/bojleryW/saunaW.',
+    'ODHAD TOPENÍ: topeniW = max(0, dumW − bojleryW − saunaW − prackyW (pračka + sušička, od 13. 12. 2026) − ' + m.zakladW + ' W stálý odběr domu − vaření). Stálý odběr je ' + (m.zakladZDat ? 'spočítaný z dat (10. percentil spotřeby v ' + m.zakladHodin + ' nočních hodinách 0–5 h bez bojlerů a sauny)' : 'pevný odhad (zatím málo nočních hodin k výpočtu)') + '. Vaření = ' + m.vareniW + ' W v hodinách ' + m.vareniOd + ':00–' + m.vareniDo + ':00 (Praha), jinak 0 — hrubý odhad. topeniW v exportu je přepočítaný s aktuálním stálým odběrem. Klidně ho přepočítej ze surových dumW/bojleryW/saunaW/prackyW.',
     'CYKLOVÁNÍ: Tepelné čerpadlo cykluje (běží/stojí, odtávání, ohřev teplé vody v nádrži), takže jednotlivé hodiny skáčou a samy o sobě nic neříkají. Pracuj s denními součty (kWh/den) nebo klouzavým průměrem přes 6–24 h a páruj je s průměrnou venkovní teplotou za stejné období. Ohřev teplé vody čerpadlem je schovaný v dumW a oddělit nejde — ber ho jako přibližně stálou denní složku (v regresi skončí v posunu).',
     'POSTUP: 1) Seskup podle dne (Praha), vyřaď dny s méně než ~20 hodinami dat. 2) Denní energie topení = Σ topeniW / 1000 (kWh). 3) Porovnej s denostupni Σ max(0, 20 − venkuC)/24, případně s rozdílem průměru pokojů a venku. 4) Lineární regrese: sklon = elektrická energie na stupeň a den → W/K; bod zlomu = venkovní teplota, pod kterou se začíná topit. 5) Uveď rozptyl a odlehlé dny (sauna, hosté, nepřítomnost, chybějící data).',
     'POZOR: topeniW je ELEKTRICKÝ příkon, ne teplo. Teplo = příkon × COP (u vzduch-voda zhruba 2–5, klesá s venkovní teplotou), takže skutečná tepelná ztráta domu je vyšší. Odečet stálého odběru a vaření je hrubý, denní součty jsou spolehlivější než hodiny.',
@@ -3751,7 +3849,7 @@ const MONTH_SPLIT = ['pool', 'wb', 'dum'];
 // Tepelné čerpadlo: měsíční součty z Comfort Cloudu (viz tcMesice), v „domu" jsou obsažené
 const MONTH_TC = ['tc', 'tcTopeni', 'tcVoda'];
 // Pro stránku Spotřeba: oba bojlery, odběr ze sítě a přetok (Wh ze vzorků)
-const MONTH_OSTATNI = ['b1', 'b2', 'imp', 'feed', 'impVt', 'impNt'];
+const MONTH_OSTATNI = ['b1', 'b2', 'imp', 'feed', 'impVt', 'impNt', 'pracka', 'susicka'];
 const MONTH_KEYS = MONTH_CELKEM.concat(MONTH_SPLIT.flatMap(k => [k + 'Grid', k + 'Pv']), MONTH_TC, MONTH_OSTATNI);
 
 function pragueMonthString(at) {
@@ -3949,6 +4047,22 @@ function spotrebaMesic(m, dnes = pragueDateString()) {
   return radek;
 }
 
+// Pračka + sušička: export z appky Shelly (do 13. 12. 2026) + co od té doby napočítal
+// server z počítadel. Odečítají se ze zbytku domu. Měsíc bez dat (2025) zůstane bez nich.
+const PRACKY_HISTORIE = (() => {
+  try { return require('./data/pracky-historie.json').mesice || {}; } catch { return {}; }
+})();
+function spotrebaPracky(r) {
+  const h = PRACKY_HISTORIE[r.m];
+  const mo = state.months.find(x => x.m === r.m) || {};
+  const zmereno = (mo.pracka || 0) + (mo.susicka || 0);
+  if (!h && !zmereno) return r;
+  const pracka = ((h && h.pracka) || 0) + (mo.pracka || 0), susicka = ((h && h.susicka) || 0) + (mo.susicka || 0);
+  const pracky = Math.round((pracka + susicka) / 1000);
+  return { ...r, pracky, prackaKwh: Math.round(pracka / 100) / 10, susickaKwh: Math.round(susicka / 100) / 10,
+    zbytek: Math.max(0, (r.zbytek || 0) - pracky) };
+}
+
 function spotrebaPayload(now = Date.now()) {
   const dnes = pragueDateString(now);
   const rucne = SPOTREBA_HISTORIE.map(x => ({ ...x, rucne: true }));
@@ -3966,7 +4080,7 @@ function spotrebaPayload(now = Date.now()) {
     teploty.set(d.d.slice(0, 7), t);
   }
   const archiv = (state.spotreba && state.spotreba.teploty) || {};
-  const mesice = rucne.concat(samo).map(r => {
+  const mesice = rucne.concat(samo).map(spotrebaPracky).map(r => {
     const a = archiv[r.m];
     if (a && a.n) return { ...r, venku: Math.round(a.s / a.n * 10) / 10 };
     const t = teploty.get(r.m);
@@ -4271,7 +4385,15 @@ function updateRuntimes() {
   topeniVzorek({
     dumW: podil ? podil.dumW : null,
     bojleryW: (boiler ? Math.max(0, b1W) : 0) + Math.max(0, b2Kw) * 1000,
-    saunaW
+    saunaW,
+    prackyW: prackyW(),
+    // Do Dat k analýze: okruhy zvlášť, wallbox, bazén a síť (jen čerstvá měření)
+    b1W: boiler ? Math.max(0, b1W) : null,
+    b2W: cerstve(inf.fetchedAt) && typeof inf.hwPower === 'number' ? Math.max(0, inf.hwPower) * 1000 : null,
+    wallboxW: Math.max(0, wbW),
+    bazenW: (typeof state.poolPowerW === 'number' && cerstve(state.poolPowerAt)) ? poolW : null,
+    importW: feedKw !== null ? importW : null,
+    pretokW: feedKw !== null ? Math.max(0, feedKw) * 1000 : null
   }, now);
 
   // Měsíční součty — každý okruh jen z čerstvého měření. Rozpad na síť a FVE se bere
@@ -4844,6 +4966,46 @@ app.get('/api/topeni', (req, res) => {
   // Návod jde první — kdo data vloží do AI, uvidí ho hned nahoře
   res.json({ navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(), zmenyNastaveni: TOPENI_ZMENY, program: state.aquareaProgram || null, vodaDny: topeniVodaDny(), tcDny: topeniTcDny(), zaznamy: topeniExportZaznamy() });
 });
+
+// ---------- Data k analýze (Log/Nastavení) ----------
+// Jeden balíček se vším, co server sbírá: hodinové záznamy domu (topení, pokoje, počasí,
+// bojlery, wallbox, bazén, síť, pračka+sušička, sauna), denní řady, měsíce a nahřívání
+// sauny. Hlavní analýzy: topení domu a náběh + spotřeba sauny. Stahuje se jen tlačítkem.
+function analyzaNavod() {
+  return [
+    'DATA K ANALÝZE (pro AI): jeden balíček ze SMGhome — rodinný dům s FVE a baterií, tepelné čerpadlo Panasonic Aquarea (topení + teplá voda), druhý bojler (Infigy), venkovní sauna (měřák Shelly 3EM, kamna HUUM), bazén, wallbox, pračka a sušička (Shelly PM). Hlavní analýzy: (1) topení domu v závislosti na počasí a změnách nastavení — oddíl `topeni` + hodinové `zaznamy`, (2) náběh a spotřeba sauny — oddíl `sauna`. Ostatní oddíly jsou podklad pro další otázky.',
+    'ČAS: `t` v hodinových záznamech = začátek hodiny v ms (UTC); dny (`d`, YYYY-MM-DD) a hodiny dne počítej v Europe/Prague. Chybějící pole = neměřeno, ne nula.',
+    'HODINOVÉ ZÁZNAMY (`zaznamy`, až 365 dní): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta, bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
+    'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
+    'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
+    'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?'
+  ];
+}
+function analyzaPayload(now = Date.now()) {
+  const kopie = a => (Array.isArray(a) ? a.map(x => ({ ...x })) : []);
+  const sp = spotrebaPayload(now);
+  return {
+    navod: analyzaNavod(),
+    vytvoreno: new Date(now).toISOString(),
+    topeni: { navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(now), zmenyNastaveni: TOPENI_ZMENY,
+      program: state.aquareaProgram || null, vodaDny: topeniVodaDny(), tcDny: topeniTcDny() },
+    sauna: { zaznamy: kopie(state.saunaNahrev && state.saunaNahrev.zaznamy), model: saunaOdhad(now).model,
+      analyza: saunaAnalyza() },
+    spotreba: { mesice: sp.mesice, cenik: sp.cenik },
+    dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
+      dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
+    zaznamy: topeniExportZaznamy()
+  };
+}
+app.get('/api/analyza', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  res.json(analyzaPayload());
+});
+// Do appky jen malé: pračka a sušička po dnech (karta Data k analýze)
+function prackyPayload() {
+  return { dny: (state.prackyDny || []).slice(-14), ted: Object.fromEntries(Object.keys(PRACKY).map(k => [k,
+    state.pracky[k] && cerstve(state.pracky[k].fetchedAt) ? state.pracky[k].powerW : null])) };
+}
 
 app.post('/api/sauna/nahrev/restore', (req, res) => {
   if (!nahrevObnov(req.body)) return res.status(400).json({ error: 'Chybí zaznamy.' });
@@ -15668,6 +15830,9 @@ function storeSnapshot() {
     saunaVypnoutV: state.saunaVypnoutV || null,
     // Hodinové koše posledních 24 h — nasazení by jinak přehled vynulovalo
     hodiny24: state.hodiny24 || [],
+    // Pračka a sušička: stav počítadel (od něj se počítá přírůstek) a dny
+    prackyCitac: state.prackyCitac || {},
+    prackyDny: state.prackyDny || [],
     push: Array.from(pushSubscriptions.values())
   };
   return { v: 1, at: Date.now(), posts, primo };
@@ -15685,6 +15850,25 @@ function storeApplyPrimo(p) {
     }
   }
   if (typeof p.wbAuto === 'boolean') state.wbAuto = p.wbAuto;
+  // Pračka/sušička: počítadlo ze zálohy patří k měsíčním součtům ze stejné zálohy —
+  // přírůstek od něj pokryje i dobu nasazení. Co už přečetl tenhle server, má přednost.
+  if (p.prackyCitac && typeof p.prackyCitac === 'object') {
+    if (!state.prackyCitac || typeof state.prackyCitac !== 'object') state.prackyCitac = {};
+    for (const k of Object.keys(PRACKY)) {
+      const v = p.prackyCitac[k];
+      if (typeof state.prackyCitac[k] !== 'number' && typeof v === 'number' && Number.isFinite(v) && v >= 0) state.prackyCitac[k] = v;
+    }
+  }
+  if (Array.isArray(p.prackyDny)) {
+    const mam = new Map((state.prackyDny || []).map(x => [x.d, x]));
+    for (const x of p.prackyDny) {
+      if (!x || typeof x.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.d)) continue;
+      const r = mam.get(x.d) || { d: x.d, pracka: 0, susicka: 0 };
+      for (const k of Object.keys(PRACKY)) if (Number.isFinite(x[k]) && x[k] > (r[k] || 0)) r[k] = x[k];
+      mam.set(x.d, r);
+    }
+    state.prackyDny = [...mam.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-PRACKY_DNU);
+  }
   // Hodinové koše: co přišlo ze zálohy a server ještě nemá (podle startu hodiny)
   if (Array.isArray(p.hodiny24)) {
     const mam = new Map((state.hodiny24 || []).map(x => [x.h, x]));

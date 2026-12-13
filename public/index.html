@@ -3214,18 +3214,6 @@
         <div class="timeline-legend" id="airconChartLegend"></div>
       </div>
 
-      <!-- Podklad pro analýzu topení: server každou hodinu zapíše průměr venku,
-           v pokojích a odhad topení ze spotřeby domu. Tady se jen ukazuje. -->
-      <button class="sbal-btn" data-sbal="topeni" type="button" aria-expanded="false">Topení a teplota v domě<i>▾</i></button>
-      <div class="card stats-card" data-sbal-obsah="topeni">
-        <div class="graph-title">Topení po dnech</div>
-        <div class="topeni-analyza" id="topeniAnalyza" hidden></div>
-        <div class="wbsrc-list" id="topeniList"></div>
-        <div class="wbsrc-note" id="topeniPozn"></div>
-        <button class="sbal-btn" id="topeniKopirBtn" type="button">Zkopírovat data<i id="topeniStav">▾</i></button>
-        <textarea class="diag-zaloha" id="topeniZaloha" readonly hidden></textarea>
-      </div>
-
       <div class="card lockable timer-card">
         <div class="graph-title">Časovač klimatizací</div>
         <select id="timerDevice" class="timer-select"></select>
@@ -3941,21 +3929,6 @@
         <div class="stat-row" data-huum="light"><span>Světlo</span><span class="stat-val" id="huumLightState">–</span></div>
       </div>
 
-      <!-- Podklad pro předpověď „za jak dlouho bude hotovo". Sbírá se samo pokaždé,
-           co se sauna nahřívá — z appky i z měřáku, takže i nahřívání puštěná
-           z appky HUUM se započítají. -->
-      <button class="sbal-btn" data-sbal="nahrev" type="button" aria-expanded="false">Nahřívání a cena<i>▾</i></button>
-      <div class="card stats-card" data-sbal-obsah="nahrev">
-        <!-- Souhrn a cena po saunováních: počítá server (saunaAnalyza) -->
-        <div class="nahrev-souhrn" id="nahrevSouhrn"></div>
-        <div class="nahrev-tab-obal" id="nahrevTabObal" hidden><table class="nahrev-tab" id="nahrevTab"></table></div>
-        <div class="graph-title nahrev-mereni-nadpis">Jednotlivá měření</div>
-        <div class="wbsrc-list" id="nahrevList"></div>
-        <div class="wbsrc-note" id="nahrevPozn"></div>
-        <button class="sbal-btn" id="nahrevKopirBtn" type="button">Zkopírovat data<i id="nahrevStav">▾</i></button>
-        <textarea class="diag-zaloha" id="nahrevZaloha" readonly hidden></textarea>
-      </div>
-
       <button class="sbal-btn" data-sbal="sauna" type="button" aria-expanded="false">Přehled spotřeby<i>▾</i></button>
       <div class="card stats-card" data-sbal-obsah="sauna">
         <div class="graph-title">Spotřeba za 7 dní</div>
@@ -4142,6 +4115,33 @@
           <input type="file" id="zalohaSoubor" accept=".zip,application/zip,.json,application/json" hidden>
         </div>
         <div class="rezim-hint" id="zalohaHint">Data se zálohují i automaticky. Stáhne se ZIP: data.json (data) a složka aplikace (soubory appky), bez hesel a přihlášení. Obnova bere ZIP i starší JSON.</div>
+      </div>
+
+      <!-- Data k analýze: jeden balíček se vším, co server sbírá (topení, sauna, pokoje,
+           bojlery, wallbox, bazén, síť, pračka + sušička). Hlavní je topení a sauna. -->
+      <button class="sbal-btn jen-full" data-sbal="analyza" type="button" aria-expanded="false">Data k analýze<i>▾</i></button>
+      <div class="card stats-card jen-full" id="analyzaKarta" data-sbal-obsah="analyza">
+        <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až rok zpátky). Tlačítkem se zkopíruje všechno najednou i s návodem pro AI — pošli to Claudovi.</div>
+        <button class="sbal-btn" id="analyzaKopirBtn" type="button">Zkopírovat data k analýze<i id="analyzaStav">▾</i></button>
+        <textarea class="diag-zaloha" id="analyzaZaloha" readonly hidden></textarea>
+
+        <div class="graph-title">Topení a teplota v domě</div>
+        <div class="topeni-analyza" id="topeniAnalyza" hidden></div>
+        <div class="wbsrc-list" id="topeniList"></div>
+        <div class="wbsrc-note" id="topeniPozn"></div>
+
+        <!-- Souhrn a cena po saunováních: počítá server (saunaAnalyza). Měří se samo
+             pokaždé, co se sauna nahřívá — i nahřívání puštěná z appky HUUM. -->
+        <div class="graph-title">Sauna — náběh a spotřeba</div>
+        <div class="nahrev-souhrn" id="nahrevSouhrn"></div>
+        <div class="nahrev-tab-obal" id="nahrevTabObal" hidden><table class="nahrev-tab" id="nahrevTab"></table></div>
+        <div class="graph-title nahrev-mereni-nadpis">Jednotlivá měření</div>
+        <div class="wbsrc-list" id="nahrevList"></div>
+        <div class="wbsrc-note" id="nahrevPozn"></div>
+
+        <div class="graph-title">Pračka a sušička</div>
+        <div class="wbsrc-list" id="prackyList"></div>
+        <div class="wbsrc-note" id="prackyPozn"></div>
       </div>
 
       <!-- Přihlášení: kdo je přihlášený, odhlášení a kód pro další zařízení -->
@@ -11098,9 +11098,6 @@ const saunaDnyListEl = document.getElementById('saunaDnyList');
 let saunaNahrevData = null;
 const nahrevListEl = document.getElementById('nahrevList');
 const nahrevPoznEl = document.getElementById('nahrevPozn');
-const nahrevKopirBtnEl = document.getElementById('nahrevKopirBtn');
-const nahrevStavEl = document.getElementById('nahrevStav');
-const nahrevZalohaEl = document.getElementById('nahrevZaloha');
 
 function nahrevMin(v) {
   return v === null || v === undefined ? null : Math.round(v) + ' min';
@@ -11266,38 +11263,12 @@ function renderSaunaNahrev() {
   }
 }
 
-async function nahrevZkopiruj() {
-  if (!nahrevKopirBtnEl) return;
-  // Celá historie a k ní model, se kterým appka zrovna počítá
-  const model = huumData && huumData.odhad ? huumData.odhad.model : null;
-  const text = JSON.stringify({ ...(saunaNahrevData || { zaznamy: [] }), model, analyza: saunaAnalyzaData }, null, 1);
-  const kb = Math.max(1, Math.round(text.length / 1024));
-  const { ok } = await doSchranky(() => text);
-  // Schránka nemusí být povolená (http). Aspoň ať jde text označit rukou,
-  // místo aby tlačítko jen mlčelo.
-  if (ok) {
-    if (nahrevZalohaEl) nahrevZalohaEl.hidden = true;
-    if (nahrevStavEl) nahrevStavEl.textContent = `zkopírováno, ${kb} kB`;
-  } else if (nahrevZalohaEl) {
-    nahrevZalohaEl.hidden = false;
-    nahrevZalohaEl.value = text;
-    nahrevZalohaEl.focus();
-    nahrevZalohaEl.select();
-    if (nahrevStavEl) nahrevStavEl.textContent = 'označ a zkopíruj';
-  }
-}
-
-if (nahrevKopirBtnEl) nahrevKopirBtnEl.addEventListener('click', nahrevZkopiruj);
-
 // ---------- Topení a teplota v domě (FVE) ----------
 // Server sbírá hodinové průměry sám; appka dostane jen denní souhrn a celou řadu
 // si stáhne až tlačítkem, ať se stovky kilobajtů netahají při každém připojení.
 let topeniData = null;
 const topeniListEl = document.getElementById('topeniList');
 const topeniPoznEl = document.getElementById('topeniPozn');
-const topeniKopirBtnEl = document.getElementById('topeniKopirBtn');
-const topeniStavEl = document.getElementById('topeniStav');
-const topeniZalohaEl = document.getElementById('topeniZaloha');
 
 function topeniStupne(v) {
   return typeof v === 'number' ? v.toFixed(1).replace('.', ',') + ' °C' : '–';
@@ -11442,39 +11413,68 @@ function renderTopeni() {
   }
 }
 
-async function topeniZkopiruj() {
-  if (!topeniKopirBtnEl) return;
-  if (topeniStavEl) topeniStavEl.textContent = 'stahuji…';
-  // Schránka se zavolá hned v kliknutí a celá řada do ní doteče po stažení
+// ---------- Data k analýze (Log/Nastavení) ----------
+// Celý balíček (topení, sauna, pokoje, bojlery, wallbox, bazén, síť, pračka + sušička)
+// se stáhne až tlačítkem — stovky kilobajtů se netahají při každém připojení.
+const analyzaKopirBtnEl = document.getElementById('analyzaKopirBtn');
+const analyzaStavEl = document.getElementById('analyzaStav');
+const analyzaZalohaEl = document.getElementById('analyzaZaloha');
+async function analyzaZkopiruj() {
+  if (!analyzaKopirBtnEl) return;
+  if (analyzaStavEl) analyzaStavEl.textContent = 'stahuji…';
+  // Schránka se zavolá hned v kliknutí a celá data do ní dotečou po stažení
   let zamceno = false, vysledek;
   try {
     vysledek = await doSchranky(async () => {
-      const r = await fetch('/api/topeni', { headers: { 'X-Auth-Token': authToken } });
+      const r = await fetch('/api/analyza', { headers: { 'X-Auth-Token': authToken } });
       if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
       if (!r.ok) throw new Error('HTTP ' + r.status);
       return JSON.stringify(await r.json(), null, 1);
     });
   } catch {
     if (zamceno) setLocked(true);
-    if (topeniStavEl) topeniStavEl.textContent = zamceno ? 'zamčeno' : 'nestáhlo se';
+    if (analyzaStavEl) analyzaStavEl.textContent = zamceno ? 'zamčeno' : 'nestáhlo se';
     return;
   }
   const { text, ok } = vysledek;
   const kb = Math.max(1, Math.round(text.length / 1024));
   // Jen když schránka nejde vůbec — pak aspoň text k ručnímu označení
   if (ok) {
-    if (topeniZalohaEl) topeniZalohaEl.hidden = true;
-    if (topeniStavEl) topeniStavEl.textContent = `zkopírováno, ${kb} kB`;
-  } else if (topeniZalohaEl) {
-    topeniZalohaEl.hidden = false;
-    topeniZalohaEl.value = text;
-    topeniZalohaEl.focus();
-    topeniZalohaEl.select();
-    if (topeniStavEl) topeniStavEl.textContent = 'označ a zkopíruj';
+    if (analyzaZalohaEl) analyzaZalohaEl.hidden = true;
+    if (analyzaStavEl) analyzaStavEl.textContent = `zkopírováno, ${kb} kB`;
+  } else if (analyzaZalohaEl) {
+    analyzaZalohaEl.hidden = false;
+    analyzaZalohaEl.value = text;
+    analyzaZalohaEl.focus();
+    analyzaZalohaEl.select();
+    if (analyzaStavEl) analyzaStavEl.textContent = 'označ a zkopíruj';
   }
 }
+if (analyzaKopirBtnEl) analyzaKopirBtnEl.addEventListener('click', analyzaZkopiruj);
 
-if (topeniKopirBtnEl) topeniKopirBtnEl.addEventListener('click', topeniZkopiruj);
+// Pračka a sušička po dnech (Wh z počítadla v měřáku)
+let prackyData = null;
+const prackyListEl = document.getElementById('prackyList');
+const prackyPoznEl = document.getElementById('prackyPozn');
+function renderPracky() {
+  if (!prackyListEl) return;
+  const dny = (prackyData && prackyData.dny) || [];
+  prackyListEl.textContent = '';
+  const kwh = wh => (Math.round((wh || 0) / 100) / 10).toFixed(1).replace('.', ',') + ' kWh';
+  if (!dny.length) jidEl('div', 'log-empty', prackyListEl, 'Měří se od nasazení — první den přibude po prvním praní.');
+  for (const d of [...dny].reverse()) {
+    const row = jidEl('div', 'wbsrc-row', prackyListEl);
+    const head = jidEl('div', 'wbsrc-head', row);
+    jidEl('span', 'wbsrc-day', head, denNadpis(new Date(d.d + 'T12:00:00').getTime()));
+    jidEl('span', '', head, kwh((d.pracka || 0) + (d.susicka || 0)));
+    jidEl('div', 'wbsrc-legend', row, 'pračka ' + kwh(d.pracka) + ' · sušička ' + kwh(d.susicka));
+  }
+  if (prackyPoznEl) {
+    const ted = (prackyData && prackyData.ted) || {};
+    const w = v => (typeof v === 'number' ? Math.round(v) + ' W' : '–');
+    prackyPoznEl.textContent = `Teď: pračka ${w(ted.pracka)}, sušička ${w(ted.susicka)}. Měsíce jsou ve Spotřebě (sloupec Pračka + sušička, odečtený ze zbytku domu).`;
+  }
+}
 
 // ---------- Nabíjení auta: ceník VT/NT a jednotlivá nabíjení ----------
 // Data sbírá server (recordNabijeni); tady jen posledních 10 a tlačítko na celý export k analýze.
@@ -11642,6 +11642,7 @@ async function maybeRestoreSaunaDays(server, local) {
 let spotrebaData = null;
 const SP_DILY = [
   { k: 'zbytek', popis: 'Dům (zbytek)', barva: '#5d6d7e' },
+  { k: 'pracky', popis: 'Pračka + sušička', barva: '#9aa7b5' },
   { k: 'tcTopeni', popis: 'TČ topení', barva: '#f5933d' },
   { k: 'voda', popis: 'Teplá voda', barva: '#2f8fd8' },
   { k: 'auto', popis: 'Auto', barva: '#8e6bd1' },
@@ -11659,6 +11660,7 @@ const SP_SLOUPCE = [
   { k: 'b1', popis: 'TČ dohřev bojler 1', cls: 'c-vodas', sk: 'voda' },
   { k: 'b2', popis: 'Bojler 2 (přídavný)', cls: 'c-vodas', sk: 'voda' },
   { k: 'voda', popis: 'Voda celkem', cls: 'c-voda', sk: 'voda' },
+  { k: 'pracky', popis: 'Pračka + sušička', cls: 'c-dum', sk: 'dum' },
   { k: 'zbytek', popis: 'Dům zbytek', cls: 'c-dum', sk: 'dum' },
   { k: 'sit', popis: 'Ze sítě', cls: 'c-sit', sk: 'sit' },
   { k: 'pretok', popis: 'Přetok', cls: 'c-pre', sk: 'sit' },
@@ -11670,7 +11672,7 @@ const SP_SLOUPCE = [
 ];
 // Skupiny sloupců (řádek záhlaví nad nimi)
 const SP_SKUPINY = { sp: 'Spotřeba', voda: 'Teplá voda', dum: 'Dům', sit: 'Síť', fve: 'FVE', poc: 'Počasí', kc: 'Peníze' };
-const SP_SOUCTY = ['celkova', 'bazen', 'sauna', 'auto', 'tcTopeni', 'tcVoda', 'b1', 'b2', 'voda', 'zbytek', 'sit', 'pretok', 'vyroba', 'naklady', 'uspora'];
+const SP_SOUCTY = ['celkova', 'bazen', 'sauna', 'auto', 'tcTopeni', 'tcVoda', 'b1', 'b2', 'voda', 'pracky', 'zbytek', 'sit', 'pretok', 'vyroba', 'naklady', 'uspora'];
 // Zkratky měsíců — červen a červenec se jinak obě zkrátí na „čer"
 const SP_MES_ZKR = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
 const SP_MES_GEN = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
@@ -13708,6 +13710,8 @@ function applySnapshot(snap) {
   bezpecne(renderSaunaNahrev);
   topeniData = snap.topeni || null;
   bezpecne(renderTopeni);
+  prackyData = snap.pracky || null;
+  bezpecne(renderPracky);
   saunaZapnutoData = snap.saunaZapnuto || null;
   bezpecne(renderHuum);
   pripData = snap.pripominky || null;
@@ -14219,6 +14223,10 @@ function connectStream() {
   es.addEventListener('topeni', e => {
     topeniData = JSON.parse(e.data).topeni || null;
     bezpecne(renderTopeni);
+  });
+  es.addEventListener('pracky', e => {
+    prackyData = JSON.parse(e.data).pracky || null;
+    bezpecne(renderPracky);
   });
   es.addEventListener('saunaNahrev', e => {
     const d = JSON.parse(e.data);

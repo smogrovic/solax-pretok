@@ -54,7 +54,7 @@ setTimeout(() => {
   const saunaKarty = Array.from(sauna.querySelectorAll('.page > .card')).filter(viditelna);
   // Pět: kamna, měřák, stav jednotky, měření nahřívání a karta spotřeby (měsíce jsou na Spotřebě).
   // Karty s topením a světlem jsou do prvního snímku ze serveru schované.
-  check('sauna má pět karet', saunaKarty.length, 5);
+  check('sauna má čtyři karty (nahřívání je v Datech k analýze)', saunaKarty.length, 4);
   check('  a měřák má mezeru od kamen', mezera(saunaKarty[1]) >= 12, true);
 
   // Grafy si drží svých 10 px — obecné pravidlo je nesmí přebít
@@ -86,8 +86,8 @@ setTimeout(() => {
     // v pořadí stránek: FVE, Klima, Žaluzie, Wallbox, Bazén, Sauna, Závlaha, Log/Nastavení
     klice.join(', '),
     // a k tomu každý časovač (casovac-…), ten ukazuje nastavené i sbalený
-    'odhad, fve, sptabulka, tyden, aqprogram, klima, topeni, casovac-timerList, casovac-zaluzie1, rozvrh, casovac-zaluzie2, casovac-relayTimerList, auto-bmw4, auto-vw, auto-gs, '
-    + 'wallbox, bazen, solinator, nahrev, sauna, zavlaha, terminy, termvloz, log, zaloha, prihlaseni, velikost, kameryinfo, tvrozvrh, bmwpole, zkratky, oblibene');
+    'odhad, fve, sptabulka, tyden, aqprogram, klima, casovac-timerList, casovac-zaluzie1, rozvrh, casovac-zaluzie2, casovac-relayTimerList, auto-bmw4, auto-vw, auto-gs, '
+    + 'wallbox, bazen, solinator, sauna, zavlaha, terminy, termvloz, log, zaloha, analyza, prihlaseni, velikost, kameryinfo, tvrozvrh, bmwpole, zkratky, oblibene');
   // Přehled spotřeby na FVE: odkud šla spotřeba, dnešek i týden (z bývalé stránky Přehled)
   check('Přehled spotřeby na FVE je jedna karta (24 h, 7 dní, odkud)',
     document.querySelectorAll('.card[data-sbal-obsah="fve"]').length, 1);

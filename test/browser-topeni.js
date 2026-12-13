@@ -1,4 +1,5 @@
-// Karta „Topení a teplota v domě" na Klimatu (do 11/2026 na FVE): denní souhrn a kopírování celé řady.
+// Karta „Data k analýze" na Log/Nastavení (do 12/2026 „Topení a teplota v domě" na Klimatu):
+// topení po dnech, sauna, pračka + sušička a kopírování celého balíčku (/api/analyza).
 const fs = require('fs');
 const path = require('path');
 const SP = process.env.TEST_OUT || require('os').tmpdir();
@@ -19,12 +20,14 @@ window.fetch = async (url, init) => {
 let schranka = null;
 setTimeout(async () => {
  try {
-  const klima = document.querySelector('.slide[data-title="Klima"]');
-  const btn = klima.querySelector('.sbal-btn[data-sbal="topeni"]');
-  check('tlačítko je na Klimatu', !!btn, true);
-  check('  hned pod teplotou v pokojích', klima.querySelector('[data-sbal-obsah="klima"]').nextElementSibling === btn, true);
-  check('  na FVE už není', !!document.querySelector('.slide[data-title="FVE"] [data-sbal="topeni"]'), false);
-  check('  výchozí sbalené', document.querySelector('[data-sbal-obsah="topeni"]').hidden, true);
+  const nast = document.querySelector('.slide[data-title="Log/Nastavení"]');
+  const btn = nast.querySelector('.sbal-btn[data-sbal="analyza"]');
+  check('tlačítko Data k analýze je na Nastavení', !!btn && btn.textContent.startsWith('Data k analýze'), true);
+  check('  hned pod zálohou', nast.querySelector('[data-sbal-obsah="zaloha"]').nextElementSibling === btn, true);
+  check('  na Klimatu ani na sauně už topení/nahřívání není', !!document.querySelector('[data-sbal="topeni"], [data-sbal="nahrev"]'), false);
+  check('  výchozí sbalené', document.querySelector('[data-sbal-obsah="analyza"]').hidden, true);
+  const karta = document.getElementById('analyzaKarta');
+  check('v kartě topení, sauna i pračky', ['topeniList', 'nahrevList', 'nahrevSouhrn', 'prackyList'].every(id => karta.contains(document.getElementById(id))), true);
 
   topeniData = null;
   renderTopeni();
@@ -100,17 +103,27 @@ setTimeout(async () => {
   check('den po změně: počkat na data', [...an.querySelectorAll('div')].some(e => e.textContent === 'Po změně zatím není celý den dat — porovnání se ukáže zítra.'), true);
   check('nic nepřetéká', an.scrollWidth <= an.clientWidth + 1, true);
 
-  // Kopírování: celá řada se stahuje až teď, se zámkem
+  // Pračka a sušička po dnech
+  prackyData = null;
+  renderPracky();
+  check('pračky bez dat hláška', /Měří se od nasazení/.test(document.getElementById('prackyList').textContent), true);
+  prackyData = { dny: [{ d: '2026-12-13', pracka: 1250, susicka: 0 }, { d: '2026-12-14', pracka: 900, susicka: 2400 }], ted: { pracka: 1900, susicka: null } };
+  renderPracky();
+  const pr = [...document.querySelectorAll('#prackyList .wbsrc-row')].map(e => e.textContent);
+  check('pračky: nejnovější nahoře, součet a rozpad', pr[0].includes('3,3 kWh') && pr[0].includes('pračka 0,9 kWh · sušička 2,4 kWh'), true);
+  check('  teď', /pračka 1900 W, sušička –/.test(document.getElementById('prackyPozn').textContent), true);
+
+  // Kopírování: celý balíček se stahuje až teď, se zámkem
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { schranka = t; } }, configurable: true });
-  await topeniZkopiruj();
-  check('stáhne celou řadu', dotazy.length && dotazy[0].url, '/api/topeni');
+  await analyzaZkopiruj();
+  check('stáhne celý balíček', dotazy.length && dotazy[0].url, '/api/analyza');
   check('  s tokenem', 'X-Auth-Token' in dotazy[0].init.headers, true);
   check('  do schránky JSON', JSON.parse(schranka).zaznamy[0].dumW, 2000);
-  check('  stav', /zkopírováno/.test(document.getElementById('topeniStav').textContent), true);
+  check('  stav', /zkopírováno/.test(document.getElementById('analyzaStav').textContent), true);
 
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('ne'); } }, configurable: true });
-  await topeniZkopiruj();
-  const zal = document.getElementById('topeniZaloha');
+  await analyzaZkopiruj();
+  const zal = document.getElementById('analyzaZaloha');
   check('bez schránky text k označení', !zal.hidden && /dumW/.test(zal.value), true);
 
   // Safari: schránka se musí zavolat hned v kliknutí, text dorazí po stažení
@@ -121,16 +134,16 @@ setTimeout(async () => {
   const puvodniFetch = window.fetch;
   window.fetch = async (url, init) => { poradi.push('fetch'); return puvodniFetch(url, init); };
   zal.hidden = true;
-  await topeniZkopiruj();
+  await analyzaZkopiruj();
   check('schránka zavolaná dřív než stažení', poradi.join(' → '), 'schránka → fetch');
   const blob = item && await item.getType('text/plain');
   check('  do schránky celá řada', blob ? JSON.parse(await blob.text()).zaznamy[0].dumW : null, 2000);
-  check('  zkopírováno, nic se neoznačuje', /zkopírováno/.test(document.getElementById('topeniStav').textContent) + ' ' + zal.hidden, 'true true');
+  check('  zkopírováno, nic se neoznačuje', /zkopírováno/.test(document.getElementById('analyzaStav').textContent) + ' ' + zal.hidden, 'true true');
   window.fetch = puvodniFetch;
 
   odpoved = { status: 500, data: {} };
-  await topeniZkopiruj();
-  check('chyba serveru se řekne', document.getElementById('topeniStav').textContent, 'nestáhlo se');
+  await analyzaZkopiruj();
+  check('chyba serveru se řekne', document.getElementById('analyzaStav').textContent, 'nestáhlo se');
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;
