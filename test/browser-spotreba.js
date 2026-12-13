@@ -127,7 +127,14 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   }
   const radkyR = [...document.querySelectorAll('.sp-tabulka tbody tr')];
   check('  pak součty roků', [radkyR[1], radkyR[2]].map(r => r.classList.contains('sp-rok') && r.children[0].textContent + ' ' + r.children[1].firstChild.textContent).join(' / '),
-    'rok 2026 (zatím) 14,70 / rok 2025 (od února) 13,59');
+    'rok 2026 (zatím) 14,70 / zúčtovací období (běží) 2,91');
+  {
+    const cen = spotrebaData.cenik, odM = (cen && cen.obdobiOd) || 9;
+    const od = '2026-' + String(odM).padStart(2, '0');
+    const kwh = spotrebaData.mesice.filter(r => r.m >= od).reduce((a, r) => a + (spDopocti(r, cen).celkova || 0), 0);
+    check('  zúčtovací období = součet měsíců od ' + od, spFormat(kwh, 'mwh'), '2,91');
+    check('  useknutý rok 2025 (od února) už není', [...document.querySelectorAll('.sp-tabulka tr.sp-rok')].some(r => /2025/.test(r.textContent.slice(0, 12))), false);
+  }
   check('  12 měsíců: náklady a úspora', [...radky[0].querySelectorAll('td')].slice(17).map(t => t.textContent).join(' | '), '~41 809 Kč | ~32 826 Kč');
   check('  pak běžící měsíc s označením', radky[3].classList.contains('sp-bezi') && /běží/.test(radky[3].textContent), true);
   const rij = [...tab.querySelector('tr[data-m="2026-10"]').querySelectorAll('td')];

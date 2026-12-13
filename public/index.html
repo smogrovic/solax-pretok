@@ -12002,19 +12002,31 @@ function renderSpotreba() {
   const pary12 = vyber.filter(r => podleM.has(spLoni(r.m)));
   const loni12 = pary12.length === vyber.length && vyber.length ? spSoucet(vyber.map(r => podleM.get(spLoni(r.m)))) : null;
   html += radek({ ...s12, cenaOdhad: vyber.some(r => r.cenaOdhad) }, 'sp-12', s12.pocet >= 12 ? '12 měsíců' : s12.pocet + ' měs.', loni12);
-  // Součty za kalendářní roky, nejnovější nahoře; neúplný rok se tak i jmenuje
+  // Součet řádků + loňské srovnání (jen když má loňský protějšek každý uzavřený měsíc)
+  const souhrn = (radky, nazev) => {
+    const soucet = spSoucet(radky);
+    soucet.cenaOdhad = radky.some(r => r.cenaOdhad);
+    const pary = radky.filter(r => !r.bezi && podleM.has(spLoni(r.m)));
+    const loni = pary.length && pary.length === radky.filter(r => !r.bezi).length ? spSoucet(pary.map(r => podleM.get(spLoni(r.m)))) : null;
+    return radek(soucet, 'sp-rok', nazev, loni);
+  };
+  // Běžící zúčtovací období (od `cenik.obdobiOd`, výchozí 1. 9.) — místo roku, který
+  // v tabulce nezačíná lednem (první rok dat by byl jen useknutý kus)
+  const posl = mesice[mesice.length - 1].m;
+  const odM = (cenik && cenik.obdobiOd) || 9;
+  const odR = +posl.slice(0, 4) - (+posl.slice(5, 7) < odM ? 1 : 0);
+  const obdobiOd = odR + '-' + String(odM).padStart(2, '0');
+  const vObdobi = mesice.filter(r => r.m >= obdobiOd);
+  // Součty za kalendářní roky, nejnovější nahoře; běžící rok má „(zatím)“
   const roky = [...new Set(mesice.map(r => r.m.slice(0, 4)))].sort().reverse();
-  for (const rok of roky) {
+  roky.forEach((rok, i) => {
     const vRoce = mesice.filter(r => r.m.startsWith(rok));
-    const soucet = spSoucet(vRoce);
-    soucet.cenaOdhad = vRoce.some(r => r.cenaOdhad);
-    const prvni = vRoce[0].m.slice(5, 7);
-    const neuplny = vRoce.some(r => r.bezi) || vRoce.length < 12;
-    const nazev = 'rok ' + rok + (neuplny ? (prvni !== '01' ? ' (od ' + SP_MES_GEN[+prvni - 1] + ')' : ' (zatím)') : '');
-    const pary = vRoce.filter(r => !r.bezi && podleM.has(spLoni(r.m)));
-    const loniRok = pary.length && pary.length === vRoce.filter(r => !r.bezi).length ? spSoucet(pary.map(r => podleM.get(spLoni(r.m)))) : null;
-    html += radek(soucet, 'sp-rok', nazev, loniRok);
-  }
+    if (vRoce[0].m.slice(5, 7) === '01') {
+      const neuplny = vRoce.some(r => r.bezi) || vRoce.length < 12;
+      html += souhrn(vRoce, 'rok ' + rok + (neuplny ? ' (zatím)' : ''));
+    }
+    if (i === 0 && vObdobi.length) html += souhrn(vObdobi, 'zúčtovací období (běží)');
+  });
   for (const r of [...mesice].reverse()) {
     html += radek(r, r.bezi ? 'sp-bezi' : '', spMesicKratce(r.m) + (r.bezi ? '<span class="sp-bezi-stitek">běží</span>' : ''),
       r.bezi ? null : podleM.get(spLoni(r.m)));
