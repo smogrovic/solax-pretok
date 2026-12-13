@@ -308,6 +308,9 @@ const state = {
   // spotřebiče „berou" z importu, je auto → bazén → zbytek domu; tři pole se pak dají
   // sečíst na celý odběr ze sítě, viz recordGridSplit.
   wbDays: [],        // { d, grid, pv } — auto
+  // Jednotlivá nabíjení auta (kvůli analýze, kdy nabíjet): od/do (ms), Wh z FVE, ze sítě
+  // v NT a ve VT a totéž po hodinách pražského času (hod: { "18": [pv, nt, vt] }). Viz recordNabijeni.
+  wbNabijeni: [],
   poolDays: [],      // { d, grid, pv } — celý okruh bazénu (čerpadlo i solinátor)
   usageDays: [],     // { d, grid, pv } — zbytek domu: oba bojlery, sauna a barák
   // Sauna: aktuální odběr, kdy začalo topení a dokdy kvůli ní drží bazén a solinátor vypnuté
@@ -847,6 +850,7 @@ function snapshot() {
     runtime: runtimePayload(),
     pvDays: state.pvDays,
     wbDays: state.wbDays.slice(-DEN_MAX),
+    wbNabijeni: nabijeniPayload(),
     poolDays: state.poolDays,
     usageDays: state.usageDays,
     saunaEnabled,
@@ -1337,7 +1341,50 @@ function recordDen(pole, w, zbylyImportW, dtH, nt = null) {
 }
 
 function recordWbDay(wbW, importW, dtH) {
-  recordDen('wbDays', wbW, importW, dtH, typeof hdoNizky === 'function' ? hdoNizky(Date.now()) : null);
+  const nt = typeof hdoNizky === 'function' ? hdoNizky(Date.now()) : null;
+  recordDen('wbDays', wbW, importW, dtH, nt);
+  recordNabijeni(wbW, importW, dtH, nt);
+}
+
+// ---------- Jednotlivá nabíjení auta ----------
+// Nabíjení = souvislý úsek, kdy wallbox bere aspoň NAB_PRAH_W. Přestávka do NAB_MEZERA_MS
+// (GREEN čeká na slunce, auto si dá pauzu) je pořád totéž nabíjení. Ze sítě je, stejně jako
+// u dnů, jen menší z odběru ze sítě a výkonu wallboxu; zbytek je FVE (i z baterky).
+const NAB_PRAH_W = 300;
+const NAB_MEZERA_MS = 20 * 60 * 1000;
+const NAB_MAX = 600;                     // ~2 roky i při denním nabíjení
+function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
+  if (!(wbW >= NAB_PRAH_W) || !(dtH > 0)) return;
+  const zeSite = Math.min(wbW, Math.max(0, importW)) * dtH;
+  const pv = Math.max(0, wbW * dtH - zeSite);
+  if (!Array.isArray(state.wbNabijeni)) state.wbNabijeni = [];
+  let n = state.wbNabijeni[state.wbNabijeni.length - 1];
+  if (!n || now - dtH * 3600000 - n.do > NAB_MEZERA_MS) {    // přestávka = od konce minulého vzorku
+    n = { od: Math.round(now - dtH * 3600000), do: now, pv: 0, nt: 0, vt: 0, maxW: 0, hod: {} };
+    state.wbNabijeni.push(n);
+    if (state.wbNabijeni.length > NAB_MAX) state.wbNabijeni = state.wbNabijeni.slice(-NAB_MAX);
+  }
+  n.do = now;
+  n.maxW = Math.max(n.maxW || 0, Math.round(wbW));
+  // Bez známého tarifu (nemělo by nastat) se síť počítá jako VT — dražší, ať odhad nepodceňuje
+  const kam = nt === true ? 'nt' : 'vt';
+  n.pv += pv; n[kam] += zeSite;
+  const h = String(pragueTime(now).hour);
+  const hh = n.hod[h] || (n.hod[h] = [0, 0, 0]);
+  hh[0] += pv; hh[kam === 'nt' ? 1 : 2] += zeSite;
+}
+// Pro appku a export: Wh zaokrouhlené, cena podle ceníku (FVE zdarma)
+function nabijeniVen(n) {
+  const r = x => Math.round(x);
+  const hod = {};
+  for (const [h, v] of Object.entries(n.hod || {})) hod[h] = v.map(r);
+  const kwh = (n.pv + n.nt + n.vt) / 1000;
+  return { od: n.od, do: n.do, kwh: Math.round(kwh * 100) / 100, pvWh: r(n.pv), ntWh: r(n.nt), vtWh: r(n.vt), maxW: n.maxW || 0,
+    cenaKc: Math.round((n.nt / 1000 * CENIK.nt + n.vt / 1000 * CENIK.vt) * 100) / 100, hod };
+}
+function nabijeniPayload(pocet = 30) {
+  return { cenik: { vt: CENIK.vt, nt: CENIK.nt, nazev: CENIK.nazev, hdoNt: HDO_NT },
+    nabijeni: (state.wbNabijeni || []).slice(-pocet).map(nabijeniVen) };
 }
 function recordPoolDay(poolW, zbylyImportW, dtH) { recordDen('poolDays', poolW, zbylyImportW, dtH); }
 function recordUsageDay(loadW, zbylyImportW, dtH) { recordDen('usageDays', loadW, zbylyImportW, dtH); }
@@ -4254,6 +4301,7 @@ function updateRuntimes() {
   broadcast('timeline', { timeline: state.timeline });
   broadcast('pvDays', { pvDays: state.pvDays });
   broadcast('wbDays', { wbDays: state.wbDays.slice(-DEN_MAX) });
+  broadcast('wbNabijeni', nabijeniPayload());
   broadcast('poolDays', { poolDays: state.poolDays });
   broadcast('usageDays', { usageDays: state.usageDays });
   if (saunaEnabled) broadcast('saunaDays', { saunaDays: state.saunaDays });
@@ -4664,6 +4712,52 @@ function denniRestore(pole, strop) {
 // Víc než 300 kWh za den z jedné nabíječky ani z okruhu bazénu nedává smysl;
 // u celého domu je mez vyšší, 500 kWh je 20 kW nepřetržitě.
 app.post('/api/wbdays/restore', denniRestore('wbDays', 300000));
+
+// Obnova nabíjení ze zálohy (Upstash) — slučuje se podle začátku, bere se delší záznam
+app.post('/api/wb-nabijeni/restore', (req, res) => {
+  const pole = req.body && Array.isArray(req.body.nabijeni) ? req.body.nabijeni : null;
+  if (!pole) return res.status(400).json({ error: 'Chybí nabijeni.' });
+  const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 && v <= 300000 ? v : null);
+  const ted = Date.now();
+  if (!Array.isArray(state.wbNabijeni)) state.wbNabijeni = [];
+  let changed = false;
+  for (const x of pole.slice(-NAB_MAX)) {
+    if (!x) continue;
+    const od = Number(x.od), doo = Number(x.do);
+    if (!(od > 0) || !(doo >= od) || doo > ted + 60000) continue;
+    const pv = num(x.pv), nt = num(x.nt), vt = num(x.vt);
+    if (pv === null || nt === null || vt === null) continue;
+    const hod = {};
+    if (x.hod && typeof x.hod === 'object') {
+      for (const [h, v] of Object.entries(x.hod)) {
+        if (/^\d{1,2}$/.test(h) && +h < 24 && Array.isArray(v) && v.length === 3 && v.every(y => num(y) !== null)) hod[h] = v.slice();
+      }
+    }
+    const rec = { od, do: doo, pv, nt, vt, maxW: num(x.maxW) || 0, hod };
+    const i = state.wbNabijeni.findIndex(n => n.od === od);
+    const suma = n => n.pv + n.nt + n.vt;
+    if (i < 0) { state.wbNabijeni.push(rec); changed = true; }
+    else if (suma(rec) > suma(state.wbNabijeni[i])) { state.wbNabijeni[i] = rec; changed = true; }
+  }
+  if (changed) {
+    state.wbNabijeni.sort((a, b) => a.od - b.od);
+    state.wbNabijeni = state.wbNabijeni.slice(-NAB_MAX);
+    broadcast('wbNabijeni', nabijeniPayload());
+  }
+  res.json({ ok: true, nabijeni: state.wbNabijeni.length });
+});
+
+// Celý záznam nabíjení k analýze „kdy nabíjet" (tlačítko Zkopírovat data na kartě nabíjení)
+app.get('/api/auto/nabijeni-export', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  res.json({
+    navod: 'Jednotlivá nabíjení auta z wallboxu. od/do = ms (UTC), Wh z FVE (pvWh, zdarma), ze sítě v nízkém tarifu (ntWh) '
+      + 'a ve vysokém (vtWh); hod = totéž po hodinách pražského času [pv, nt, vt] Wh. Ze sítě je jen menší z odběru ze sítě '
+      + 'a výkonu wallboxu. cenaKc = NT × cenik.nt + VT × cenik.vt (Kč/kWh vč. distribuce a DPH, bez stálých plateb). '
+      + 'hdoNt = hodiny nízkého tarifu. Cíl: kdy nabíjet nejlevněji.',
+    ...nabijeniPayload(NAB_MAX), dny: (state.wbDays || []).filter(d => d.grid > 0 || d.pv > 0)
+  });
+});
 app.post('/api/pool-days/restore', denniRestore('poolDays', 300000));
 app.post('/api/usage-days/restore', denniRestore('usageDays', 500000));
 
@@ -15434,6 +15528,7 @@ const STORE_POSTS = [
   '/api/timeline/restore',
   '/api/pvdays/restore',
   '/api/wbdays/restore',
+  '/api/wb-nabijeni/restore',
   '/api/pool-days/restore',
   '/api/usage-days/restore',
   '/api/sauna-days/restore',
@@ -15491,6 +15586,7 @@ function storeSnapshot() {
     '/api/timeline/restore': { timeline: state.timeline },
     '/api/pvdays/restore': { pvDays: state.pvDays },
     '/api/wbdays/restore': { wbDays: state.wbDays },
+    '/api/wb-nabijeni/restore': { nabijeni: state.wbNabijeni || [] },
     '/api/pool-days/restore': { poolDays: state.poolDays },
     '/api/usage-days/restore': { usageDays: state.usageDays },
     '/api/sauna-days/restore': { saunaDays: state.saunaDays },

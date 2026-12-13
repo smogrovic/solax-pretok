@@ -9,8 +9,9 @@ const CENIK_SRC = between('const CENIK = {', 'function spotrebaPredMesic(');
 function dny(nt) {
   const state = { wbDays: [], poolDays: [], usageDays: [] };
   let dnes = '2026-11-09';
-  const api = new Function('state', 'pragueDateString', 'pruneHistory', 'hdoNizky',
-    CODE_DNY + '\n; return { recordWbDay, recordGridSplit };')(state, () => dnes, () => {}, () => nt.v);
+  const api = new Function('state', 'pragueDateString', 'pruneHistory', 'hdoNizky', 'pragueTime',
+    CODE_DNY + '\n; return { recordWbDay, recordGridSplit, recordNabijeni };')(state, () => dnes, () => {}, () => nt.v,
+    at => ({ hour: new Date(at).getUTCHours(), minute: new Date(at).getUTCMinutes() }));
   return { api, state, den: d => { dnes = d; } };
 }
 
@@ -31,6 +32,27 @@ nadpis('1) Ze sítě podle tarifu');
   t.state.wbDays.push({ d: '2026-11-09', grid: 3000, pv: 0 });
   t.api.recordWbDay(5000, 5000, 1);
   check('rozběhnutý den bez měření tarifu zůstane odhadem', 'gridNt' in t.state.wbDays[0], false);
+}
+
+nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
+{
+  const h = dny({ v: true });
+  const T = Date.UTC(2026, 11, 10, 18, 0), M = 60000;
+  const st = h.state;
+  st.wbNabijeni = [];
+  h.api.recordNabijeni(7000, 7000, 0.5, false, T);               // 18:00 VT, celé ze sítě 3,5 kWh
+  h.api.recordNabijeni(7000, 3000, 0.5, true, T + 30 * M);       // 18:30 NT: 1,5 kWh síť, 2 kWh FVE
+  h.api.recordNabijeni(100, 100, 0.1, true, T + 36 * M);         // pod prahem → nic
+  h.api.recordNabijeni(7000, 7000, 0.25, true, T + 45 * M);      // 18:45 pořád totéž nabíjení
+  check('jedno nabíjení přes mezeru do 20 min', st.wbNabijeni.length, 1);
+  const n = st.wbNabijeni[0];
+  check('  od/do', [n.od, n.do].join(' '), [T - 30 * M, T + 45 * M].join(' '));
+  check('  Wh FVE / NT / VT', [n.pv, n.nt, n.vt].join(' '), '2000 3250 3500');
+  check('  po hodinách', JSON.stringify(n.hod), '{"18":[2000,3250,3500]}');
+  h.api.recordNabijeni(7000, 0, 0.25, true, T + 90 * M);          // od 19:15, po 30 min ticha nové, z FVE
+  check('po delší pauze nové nabíjení', [st.wbNabijeni.length, st.wbNabijeni[1].pv, st.wbNabijeni[1].nt].join(' '), '2 1750 0');
+  h.api.recordNabijeni(4000, 4000, 0.25, null, T + 105 * M);      // tarif neznámý → počítá se jako VT
+  check('neznámý tarif = VT', st.wbNabijeni[1].vt, 1000);
 }
 
 const HOD = 3600000;

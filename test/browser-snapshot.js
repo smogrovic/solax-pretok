@@ -57,6 +57,8 @@ const SNAP = {
   months: [{ m: '2026-07', sauna: 40000, pool: 12000, wb: 300000 }],
   pvDays: [{ d: '2026-08-30', fcAm: 20, fcPm: 22, actual: 21 }],
   wbDays: [{ d: '2026-08-30', grid: 100, pv: 900 }],
+  wbNabijeni: { cenik: { vt: 4.32625, nt: 3.42394, nazev: 'ČEZ D56d', hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]] },
+    nabijeni: [{ od: T - 5 * 3600000, do: T - 3600000, kwh: 20, pvWh: 6000, ntWh: 12000, vtWh: 2000, maxW: 7400, cenaKc: 49.74, hod: {} }] },
   usageDays: [{ d: new Date().toISOString().slice(0, 10), grid: 4000, pv: 9000 }],
   // Pole ze STARÉHO serveru: panel odběru okruhů je zrušený, appka takový klíč
   // ve snapshotu musí beze slova přejít (viz RENDER_CHYBY níž)
@@ -106,6 +108,9 @@ setTimeout(() => {
   check('dny sauny se načetly', saunaDaysData.length, 1);
   check('odhad výroby se načetl', pvDaysData.length, 1);
   check('odkud auto bralo se načetlo', wbDaysData.length, 1);
+  check('karta nabíjení: ceník VT/NT/FVE', document.getElementById('nabCenik').textContent, '4,33 Kčvysoký tarif (VT)3,42 Kčnízký tarif (NT)0,00 Kčze slunce (FVE)');
+  check('  nabíjení s kWh a cenou', /20,0 kWh · 50 Kč/.test(document.getElementById('nabList').textContent), true);
+  check('  VT časy v poznámce', /8–9, 12–13, 15–16, 19–20 h/.test(document.getElementById('nabPozn').textContent), true);
   check('odkud šla spotřeba se načetla', usageDaysData.length, 1);
   check('doba běhu se načetla', runtimeData && runtimeData.date === SNAP.runtime.date, true);
 
