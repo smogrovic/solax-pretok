@@ -12017,6 +12017,9 @@ function renderSpotreba() {
   const odR = +posl.slice(0, 4) - (+posl.slice(5, 7) < odM ? 1 : 0);
   const obdobiOd = odR + '-' + String(odM).padStart(2, '0');
   const vObdobi = mesice.filter(r => r.m >= obdobiOd);
+  // …a minulé (12 měsíců před ním), aby šlo běžící vždy porovnat s uzavřeným
+  const minuleOd = (odR - 1) + obdobiOd.slice(4);
+  const vMinulem = mesice.filter(r => r.m >= minuleOd && r.m < obdobiOd);
   // Součty za kalendářní roky, nejnovější nahoře; běžící rok má „(zatím)“
   const roky = [...new Set(mesice.map(r => r.m.slice(0, 4)))].sort().reverse();
   roky.forEach((rok, i) => {
@@ -12026,6 +12029,8 @@ function renderSpotreba() {
       html += souhrn(vRoce, 'rok ' + rok + (neuplny ? ' (zatím)' : ''));
     }
     if (i === 0 && vObdobi.length) html += souhrn(vObdobi, 'zúčtovací období (běží)');
+    if (i === 0 && vMinulem.length) html += souhrn(vMinulem, 'zúčtovací období (minulé)'
+      + (vMinulem[0].m > minuleOd ? ' (od ' + SP_MES_GEN[+vMinulem[0].m.slice(5, 7) - 1] + ')' : ''));
   });
   for (const r of [...mesice].reverse()) {
     html += radek(r, r.bezi ? 'sp-bezi' : '', spMesicKratce(r.m) + (r.bezi ? '<span class="sp-bezi-stitek">běží</span>' : ''),

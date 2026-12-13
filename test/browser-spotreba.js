@@ -133,10 +133,15 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
     const od = '2026-' + String(odM).padStart(2, '0');
     const kwh = spotrebaData.mesice.filter(r => r.m >= od).reduce((a, r) => a + (spDopocti(r, cen).celkova || 0), 0);
     check('  zúčtovací období = součet měsíců od ' + od, spFormat(kwh, 'mwh'), '2,91');
+    const odM1 = '2025-' + String(odM).padStart(2, '0');
+    const kwh1 = spotrebaData.mesice.filter(r => r.m >= odM1 && r.m < od).reduce((a, r) => a + (spDopocti(r, cen).celkova || 0), 0);
+    const rMin = radkyR[3];
+    check('  hned pod ním minulé zúčtovací období (' + odM1 + ' až před ' + od + ')', rMin.classList.contains('sp-rok') && rMin.children[0].textContent + ' ' + rMin.children[1].firstChild.textContent,
+      'zúčtovací období (minulé) ' + spFormat(kwh1, 'mwh'));
     check('  useknutý rok 2025 (od února) už není', [...document.querySelectorAll('.sp-tabulka tr.sp-rok')].some(r => /2025/.test(r.textContent.slice(0, 12))), false);
   }
   check('  12 měsíců: náklady a úspora', [...radky[0].querySelectorAll('td')].slice(17).map(t => t.textContent).join(' | '), '~41 809 Kč | ~32 826 Kč');
-  check('  pak běžící měsíc s označením', radky[3].classList.contains('sp-bezi') && /běží/.test(radky[3].textContent), true);
+  check('  pak běžící měsíc s označením', radky[4].classList.contains('sp-bezi') && /běží/.test(radky[4].textContent), true);
   const rij = [...tab.querySelector('tr[data-m="2026-10"]').querySelectorAll('td')];
   check('  říjen 2026 hodnoty jako v tabulce', rij.slice(0, 14).map(t => t.firstChild.textContent).join(' '),
     'říj 26 1,43 0,04 0,09 0,30 0,12 0,06 0,09 0,05 0,20 – 0,69 0,80 0,04');
