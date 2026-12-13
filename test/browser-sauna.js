@@ -745,20 +745,10 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('  i s jak\u00fdm rozli\u0161en\u00edm',
     /\u00b12 min/.test(document.getElementById('nahrevPozn').textContent), 'true');
 
-  let zkopirovano = null;
-  // navigator.clipboard je jen ke čtení, přiřazením by se nepřepsalo
-  Object.defineProperty(navigator, 'clipboard', {
-    configurable: true, value: { writeText: async t => { zkopirovano = t; } } });
-  huumData = { ...huumData, odhad: { venkuC: 10, tStartC: 20, model, cile: [] } };
-  document.getElementById('nahrevKopirBtn').click();
-  await wait(60);
-  check('tla\u010d\u00edtko zkop\u00edruje data', typeof zkopirovano, 'string');
-  const parsed = JSON.parse(zkopirovano);
-  check('  jako JSON se v\u0161\u00edm', parsed.zaznamy.length, 2);
-  // Celá křivka je to, proč to tlačítko existuje — z milestones samotných
-  // se rychlost nahřívání nespočítá
-  check('  v\u010detn\u011b k\u0159ivky', parsed.zaznamy[0].body.length, 2);
-  check('  i s modelem, se kterým se počítalo', parsed.model && parsed.model.tau, 118.7);
+  // Kopírování je od 12/2026 jedno pro všechno: karta Data k analýze na Nastavení
+  check('kopírování sauny je v Datech k analýze', !!document.getElementById('nahrevKopirBtn') + ' '
+    + document.getElementById('analyzaKarta').contains(seznam), 'false true');
+  check('  na stránce sauny už nahřívání není', !!document.querySelector('.slide[data-title="Sauna"] #nahrevList'), false);
   // Nic se nemaže — i nesmyslná měření zůstávají, jen s poznámkou
   saunaNahrevData = { bezici: null, zaznamy: [
     { start: T - 5 * H, konec: T - 4 * H, venkuC: 8, odC: 72, cilC: 80, teplyStart: true,
@@ -769,8 +759,6 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   const oznacene = [...seznam.querySelectorAll('.wbsrc-row')].map(r => r.textContent);
   check('teplý start má poznámku', /začalo už teplé/.test(oznacene[1]), 'true');
   check('bliknutí taky', /jen bliknutí/.test(oznacene[0]), 'true');
-  check('  a \u0159ekne kolik toho bylo',
-    /zkop\u00edrov\u00e1no/.test(document.getElementById('nahrevStav').textContent), 'true');
 
   OUT.push('\\n8g) Souhrn a cena saunování');
   const souhrn = document.getElementById('nahrevSouhrn');
@@ -812,9 +800,6 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('opakované vykreslení nezdvojí vysvětlivku', tabObal.querySelectorAll('.nahrev-tab-pozn').length, 1);
   // Široká tabulka se posouvá ve své kartě, stránka do strany nejede
   check('tabulka nerozšíří stránku', document.documentElement.scrollWidth <= window.innerWidth, true);
-  document.getElementById('nahrevKopirBtn').click();
-  await wait(60);
-  check('kopie dat nese i analýzu', JSON.parse(zkopirovano).analyza.prumer.pocet, 2);
   // Fit by byl lepší → jen výzva poslat data, vzorec v appce se nemění
   saunaAnalyzaData.fit = { lepsi: true, zaznamu: 14, chybaPrahuMin: { fit: 1.6, vychozi: 4.2 } };
   renderSaunaNahrev();

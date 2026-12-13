@@ -34,6 +34,7 @@ nadpis('1) Odhad topení');
   check('sauna se odečte', api.topeniOdhadW(9000, 0, 6000, 10), 2600);
   check('pod nulu nejde', api.topeniOdhadW(300, 0, 0, 10), 0);
   check('bez spotřeby není odhad', api.topeniOdhadW(null, 0, 0, 10), 'null');
+  check('pračka + sušička se odečtou', api.topeniOdhadW(3000, 0, 0, 10, 400, 900), 1700);
 }
 
 nadpis('2) Hodina se sbírá a uzavře');
@@ -48,10 +49,14 @@ nadpis('2) Hodina se sbírá a uzavře');
   state.aircon = { fetchedAt: new Date().toISOString(),
     devices: [{ power: true, mode: 'heat' }, { power: true, mode: 'cool' }, { power: false, mode: 'heat' }],
     aquarea: [{ venku: 3.4, tankTemp: 45, tankTarget: 50, zones: [{ on: true, temp: 34, target: -1, pouzita: true }, { on: false, temp: 20, target: 0, pouzita: false }] }] };
-  state.solax = { fetchedAt: new Date().toISOString(), fveKw: 1.2 };
+  state.solax = { fetchedAt: new Date().toISOString(), fveKw: 1.2, batterySoc: 64 };
+  state.infigy = { fetchedAt: new Date().toISOString(), hwTemp: 52.5 };
+  state.poolTemp = { c: 27.3, at: Date.now() };
+  state.huum = { fetchedAt: new Date().toISOString(), temperature: 18 };
   for (let i = 0; i < 30; i++) {
     state.aircon.aquarea[0].tankTemp = 45 + i * 0.1;   // nádrž se ohřívá
-    api.topeniVzorek({ dumW: i < 15 ? 2000 : 3000, bojleryW: 0, saunaW: null }, T0 + i * 120000);
+    api.topeniVzorek({ dumW: i < 15 ? 2000 : 3000, bojleryW: 0, saunaW: null, prackyW: i < 15 ? 0 : 400, b1W: 0, b2W: 2000, wallboxW: 7000,
+      bazenW: null, importW: 1000, pretokW: 0 }, T0 + i * 120000);
   }
   check('během hodiny se nic nezapíše', state.topeni.zaznamy.length, 0);
   api.topeniVzorek({ dumW: 500, bojleryW: 0, saunaW: 0 }, T0 + HOD + 1000);
@@ -72,8 +77,10 @@ nadpis('2) Hodina se sbírá a uzavře');
   check('  nádrž: nejnižší a nejvyšší teplota v hodině', z.tcNadrzMin + ' ' + z.tcNadrzMax, '45 47.9');
   check('  výroba FVE (oslunění)', z.fveW, 1200);
   check('  sauna bez dat chybí', 'saunaW' in z, false);
+  check('  pračky, bojlery zvlášť, wallbox, síť', [z.prackyW, z.b1W, z.b2W, z.wallboxW, z.importW, z.pretokW, 'bazenW' in z].join(' '), '200 0 2000 7000 1000 0 false');
+  check('  bojler 2, bazén, sauna, baterie', [z.bojler2C, z.bazenC, z.saunaC, z.baterieSoc].join(' '), '52.5 27.3 18 64');
   const hodPraha = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Prague', hour: '2-digit', hour12: false }).format(T0)) % 24;
-  check('  odhad topení podle pražské hodiny', z.topeniW, api.topeniOdhadW(2500, 0, null, hodPraha));
+  check('  odhad topení podle pražské hodiny', z.topeniW, api.topeniOdhadW(2500, 0, null, hodPraha, undefined, 200));
   check('appka dostala souhrn', zpravy.some(m => m.u === 'topeni' && m.d.topeni.hodin === 1), true);
   check('nová hodina běží', state.topeni.bezici.t, T0 + HOD);
 

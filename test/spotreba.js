@@ -182,6 +182,17 @@ nadpis('Venkovní teplota z archivu');
   check('  obnova teplot ze zálohy', JSON.stringify(o.state.spotreba.teploty), '{"2025-03":{"s":120,"n":31}}');
 }
 
+nadpis('Pračka + sušička');
+{
+  const h = build({ state: { months: [{ m: '2026-12', sauna: 0, pool: 0, wb: 0, dum: 0, pracka: 1500, susicka: 500 }] } });
+  const p = h.api.spotrebaPayload(T('2026-12-20'));
+  const rij = p.mesice.find(x => x.m === '2026-10'), rucne = HISTORIE.find(x => x.m === '2026-10');
+  check('říjen z exportu Shelly, odečte se ze zbytku domu', [rij.pracky, rij.prackaKwh, rij.susickaKwh, rucne.zbytek - rij.zbytek].join(' '), '36 16.8 19.1 36');
+  check('  rok 2025 data nemá → bez sloupce, zbytek beze změny', [p.mesice[0].pracky, p.mesice[0].zbytek === HISTORIE[0].zbytek].join(' '), ' true');
+  const pro = p.mesice.find(x => x.m === '2026-12');
+  check('  prosinec = export do 13. 12. + změřeno serverem', [pro.prackaKwh, pro.susickaKwh, pro.pracky].join(' '), '8.3 6.5 15');
+}
+
 nadpis('Obnova');
 {
   const h = build();
