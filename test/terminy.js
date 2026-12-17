@@ -28,16 +28,18 @@ nadpis('1) Výchozí data');
 {
   const h = build();
   const t = h.api.terminyData();
-  check('pět karet: dvě auta, motorka, pes, naše očkování', t.karty.map(k => k.id).join(','), 'bmw4,vw,gs,eso,ockovani');
+  check('šest karet: tři auta, motorka, pes, naše očkování', t.karty.map(k => k.id).join(','), 'bmw4,vw,i5,gs,eso,ockovani');
+  const i5 = t.karty.find(k => k.id === 'i5');
+  check('i5: STK a pojištění, bez oleje a známky', i5.terminy.map(x => x.nazev).join(','), 'STK,Pojištění');
   check('STK BMW 4', t.karty[0].terminy.find(x => x.nazev === 'STK').datum, '2028-08-03');
-  check('Nobivac každý rok', t.karty[3].terminy[1].opakovani, 12);
+  check('Nobivac každý rok', t.karty.find(k => k.id === 'eso').terminy[1].opakovani, 12);
   const vse = JSON.stringify(t);
   // Repo je veřejné: žádné VIN (17 znaků), SPZ ani číslo karty
   check('žádné VIN ve výchozích datech', /\b[A-HJ-NPR-Z0-9]{17}\b/.test(vse), false);
   check('žádná SPZ', /\b\d[A-Z]{1,2}\d?\s?\d{3,4}\b/.test(vse), false);
   check('výchozí data se ověřením nezmění', JSON.stringify(h.api.terminyOver(t.karty).karty), JSON.stringify(t.karty));
   check('kontrola běží hodinově', h.plan[0], 3600000);
-  const ock = t.karty[4];
+  const ock = t.karty.find(k => k.id === 'ockovani');
   check('očkování má pododdíly Lukáš, Zuzka, Miky, Elenka', ock.skupiny.join(','), 'Lukáš,Zuzka,Miky,Elenka');
   check('  tetanus je Lukášův', ock.terminy[0].skupina, 'Lukáš');
   // Karta ze zálohy z doby před pododdíly se doplní
@@ -79,7 +81,7 @@ nadpis('3) Posun a hotovo u opakovaných');
   check('31. 1. + měsíc = konec února', h.api.terminyPosun('2027-01-31', 1), '2027-02-28');
   check('29. 2. + rok = 28. 2.', h.api.terminyPosun('2028-02-29', 12), '2029-02-28');
   const r = h.volej('/api/terminy/:id/hotovo', {}, { id: 'eso-nobivac' });
-  check('hotovo posune Nobivac o rok', r.ok + ' ' + h.state.terminy.karty[3].terminy[1].datum, 'true 2028-05-22');
+  check('hotovo posune Nobivac o rok', r.ok + ' ' + h.state.terminy.karty.find(k => k.id === 'eso').terminy[1].datum, 'true 2028-05-22');
   check('neopakovaný termín → chce nové datum', h.volej('/api/terminy/:id/hotovo', {}, { id: 'bmw4-poj' }).s, 400);
   check('neznámý → 404', h.volej('/api/terminy/:id/hotovo', {}, { id: 'nic' }).s, 404);
 }
@@ -149,7 +151,8 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
   h5.state.terminy = { upozorneno: {}, karty: [
     { id: 'vw', nazev: 'VW', ikona: '', udaje: 'Poslední olej: 20. 5. 2026', terminy: [{ id: 'vw-stk', nazev: 'STK', datum: '2028-01-29', opakovani: 0, pozn: '' }] }] };
   check('obě migrace naráz: STK i olej', h5.api.terminyData().karty[0].terminy.map(x => x.id + ':' + x.datum).join(' '), 'vw-stk:2028-01-29 vw-olej:2027-05-20');
-  check('migrace STK: datum zůstane, auto 2 roky, moto 4', m4.karty.map(k => k.terminy[0].datum + '/' + k.terminy[0].opakovani).join(' '), '2028-08-03/24 2031-05-01/48');
+  check('migrace STK: datum zůstane, auto 2 roky, moto 4', m4.karty.filter(k => k.id !== 'i5').map(k => k.terminy[0].datum + '/' + k.terminy[0].opakovani).join(' '), '2028-08-03/24 2031-05-01/48');
+  check('  stará data dostanou kartu i5', m4.karty.some(k => k.id === 'i5'), true);
 }
 
 nadpis('4) Upozornění');

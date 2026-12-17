@@ -38,7 +38,7 @@ function build() {
   h.api = new Function('state', 'app', 'requireAuth', 'addLog', 'broadcast', 'storeUlozBrzy', 'fetch', 'require', 'setTimeout', 'clearTimeout',
     'storeFetch', 'storeEnabled', 'STORE_KEY', 'storeDecode',
     CODE + '\n; return { bmwPrijmi, bmwShrnuti, bmwPayload, bmwPrihlasitStart, bmwPrihlasitCekej, bmwObnovToken, bmwDotaz, bmwTik, bmwStreamPripoj,'
-      + ' bmwHodnota, BMW_DOTAZ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
+      + ' bmwHodnota, bmwShrnutiEv, evSoc, bmwJeEv, BMW_DOTAZ_MS, BMW_EV_HLEDEJ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
   )(h.state, { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, t => h.log.push(t),
     (typ, d) => h.zpravy.push([typ, d]), () => { h.ulozeni++; }, h.fetch, req,
     (f, ms) => { h.casovace.push([f, ms]); if (ms === 12000) f(); return h.casovace.length; }, () => {},
@@ -205,11 +205,62 @@ nadpis('4) Dotaz: VIN a kontejner jednou, pak telematika');
   check('podruhé jen telematika', h.dotazy.length, 1);
 }
 
+nadpis('4b) Elektrické i5 vedle 420d');
+{
+  const h = build();
+  const now = Date.now();
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3,
+    vin: 'WBA420', model: '420d Gran Coupé', kontejner: 'C1', evHledano: now - h.api.BMW_EV_HLEDEJ_MS - 1 };
+  h.state.bmwHodnoty = {};
+  h.state.bmwHodnotyEv = {};
+  check('bez i5 payload nic nehlásí', h.api.bmwPayload().ev, null);
+  check('elektrické podle pohonu', h.api.bmwJeEv({ driveTrain: 'BEV', modelName: 'X' }), true);
+  check('  i podle modelu', h.api.bmwJeEv({ modelName: 'i5 eDrive40' }), true);
+  check('  420d ani 530e ne', h.api.bmwJeEv({ modelName: '420d Gran Coupé', driveTrain: 'COMBUSTION' }) || h.api.bmwJeEv({ modelName: '530e', driveTrain: 'PHEV' }), false);
+  const ts = new Date(now).toISOString();
+  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }, { vin: 'WBAI5', mappingType: 'SECONDARY' }] },
+    { status: 200, j: { modelName: 'i5 eDrive40', driveTrain: 'BEV' } },
+    { status: 200, j: { telematicData: { 'vehicle.vehicle.travelledDistance': { value: '99000', timestamp: ts } } } },
+    { status: 201, j: { containerId: 'CEV' } },
+    { status: 200, j: { telematicData: { 'vehicle.drivetrain.batteryManagement.header': { value: '46', unit: '%', timestamp: ts },
+      'vehicle.drivetrain.electricEngine.kombiRemainingElectricRange': { value: '231', unit: 'km', timestamp: ts },
+      'vehicle.vehicle.travelledDistance': { value: '1240', unit: 'km', timestamp: ts } } } });
+  await h.api.bmwDotaz(now);
+  check('našlo i5 v účtu', h.state.bmwOauth.vinEv + ' ' + h.state.bmwOauth.modelEv, 'WBAI5 i5 eDrive40');
+  check('  420d zůstala', h.state.bmwOauth.vin + ' ' + h.api.bmwShrnuti().km, 'WBA420 99000');
+  check('  i5 má vlastní kontejner', h.state.bmwOauth.kontejnerEv, 'CEV');
+  const ev = h.api.bmwPayload().ev;
+  check('  baterie, dojezd a km i5', ev && [ev.model, ev.stav.socPct, ev.stav.dojezdKm, ev.stav.km].join(' '), 'i5 eDrive40 46 231 1240');
+  check('  pro wallbox baterie i5', h.api.evSoc().pct, 46);
+  check('  VIN i5 do appky nejde', JSON.stringify(h.api.bmwPayload()).includes('WBAI5'), false);
+  check('  v logu, že je napojené', h.log.some(t => /elektrické auto \(i5 eDrive40\)/.test(t)), true);
+  h.dotazy.length = 0;
+  h.odpovedi.push({ status: 200, j: { telematicData: {} } }, { status: 200, j: { telematicData: {} } });
+  await h.api.bmwDotaz(now + 1000);
+  check('příště už bez seznamu aut', h.dotazy.map(d => d.url.replace(/.*vehicles\//, '').split('/')[0]).join(','), 'WBA420,WBAI5');
+  // Stream: zprávy podle VIN
+  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 52, timestamp: new Date(now + 5000).toISOString() } }, now + 5000, 'WBAI5');
+  h.api.bmwPrijmi({ 'vehicle.drivetrain.fuelSystem.level': { value: 40, timestamp: new Date(now + 5000).toISOString() } }, now + 5000, 'WBA420');
+  check('stream: baterie jde k i5', h.api.evSoc().pct, 52);
+  check('  palivo k 420d', h.api.bmwShrnuti().palivoPct, 40);
+  check('  a palivo se do i5 nepřimíchá', h.api.bmwShrnutiEv().palivoPct, undefined);
+}
+{
+  // i5 se ozve ve streamu dřív, než ho najde seznam aut
+  const h = build();
+  h.state.bmwOauth = { clientId: 'c', refresh: 'RT', vin: 'WBA420' };
+  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
+  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 70, timestamp: new Date().toISOString() } }, Date.now(), 'NOVY');
+  check('neznámý VIN vedle 420d = i5', h.state.bmwOauth.vinEv + ' ' + h.api.evSoc().pct, 'NOVY 70');
+  check('  420d nic nedostala', Object.keys(h.state.bmwHodnoty).length, 0);
+}
+
 nadpis('5) Tik: limit dotazů a stream');
 {
   const h = build();
   const now = Date.now();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'IDT', gcid: 'G7', exp: now + 3600e3, vin: 'V', kontejner: 'K' };
+  // evHledano: seznam aut se dnes už prošel (i5 v účtu není) — ptá se jen telematika
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'IDT', gcid: 'G7', exp: now + 3600e3, vin: 'V', kontejner: 'K', evHledano: now };
   h.state.bmwHodnoty = {};
   h.odpovedi.push({ status: 200, j: { telematicData: {} } });
   await h.api.bmwTik(now);

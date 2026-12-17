@@ -37,3 +37,10 @@
   nástupem, UID `smghome-cesta-…`, `cestyPlan` / `cestySynchronizuj`). Nástup = první služba bloku
   začínající v Praze (`PRG-XXX`: lety i školení CRM/UPRT/SEC/ATT/TRI… `PRG-PRG`); CBT je doma, lety
   odjinud a zpáteční lety cestu nemají. V appce modře šrafovaně. Vypnout `CESTA_DO_PRACE=0`.
+- **BMW i5 a wallbox:** i5 je druhé auto ve stejném BMW CarData (`state.bmwOauth.vinEv`, hodnoty
+  `state.bmwHodnotyEv`, karta `#i5Karta`). Najde se samo (seznam aut jednou denně / první zpráva ze
+  streamu s cizím VIN). **VIN nikdy do repa.** Jakmile je i5 napojené, wallbox řídí sekce „Wallbox
+  s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), 80 % před cestou do
+  práce (NT napřed, co nejpozději), cíl 80 % / Jsme pryč 60 %, zima NT FAST / VT STOP, léto GREEN
+  a pod 50 % NT; tlačítka „Do práce 100 %“ a „100 % hned“. Limit v autě 100 %, STOP dává appka.
+  Bez i5 jede wallbox po staru (VW). Názvy polí baterie (`BMW_EV_SOC`) ověřit, až auto přijede.

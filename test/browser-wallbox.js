@@ -108,6 +108,37 @@ function stav(d) {
   tlacitka.find(b => b.dataset.mode === 'stop').click();
   await wait(120);
   check('a STOP taky', JSON.stringify(poslano.body), '{"mode":"stop"}');
+
+  OUT.push('\\n5) S BMW i5');
+  const box = document.getElementById('wbEvBox');
+  check('bez i5 blok není vidět', box.hidden, true);
+  check('  a starý přepínač ano', document.querySelector('.wb-mode-toggle').hidden, false);
+  const cesta = Date.now() + 8 * 3600000;
+  stav({ ev: { soc: 46, socOdhad: false, cil: 80, pryc: false, cesta, cilCesta: 80, prace100: false, rucne: null,
+    mode: 'fast', proc: 'zima-nt', plan: { kwh: 38.7, od: Date.now() + 3600000, do: Date.now() + 5 * 3600000, stihne: true },
+    nt: true, hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], kapacita: 81 } });
+  check('s i5 blok vidět', box.hidden, false);
+  check('  starý přepínač i Pracovní den schované', document.querySelector('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');
+  check('  baterie a cíl', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvCil').textContent, 'BMW i5 · 46 % | cíl 80 %');
+  check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
+  check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
+  check('  proužek: nabíjení a cesta', !!document.querySelector('#wbEvPruh .nab') + ' ' + !!document.querySelector('#wbEvPruh .cesta'), 'true true');
+  check('  na Přehledu žádný štítek', document.getElementById('wbRucneStitek').hidden, true);
+  poslano = null;
+  document.getElementById('wbEvPrace100').click();
+  await wait(120);
+  check('Do práce 100 % pošle povel', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/cil {"cil":"prace100"}');
+  stav({ ev: { soc: 61, cil: 80, cilCesta: 80, cesta: null, rucne: { mode: 'fast', zdroj: 'wallbox', od: Date.now() }, mode: 'fast', proc: 'rucne', plan: null, hdoNt: [] } });
+  check('ručně z wallboxu: oranžově Ručně', document.getElementById('wbEvRucne').classList.contains('on') + ' ' + document.getElementById('wbEvPlan').classList.contains('rucne'), 'true true');
+  check('  text říká, odkud a dokdy', /na wallboxu/.test(document.getElementById('wbEvPlan').textContent) && /neodpojíš/.test(document.getElementById('wbEvPlan').textContent), true);
+  check('  na Přehledu štítek', document.getElementById('wbRucneStitek').hidden + ' ' + document.getElementById('wbRucneStitek').textContent, 'false Ručně FAST');
+  check('  bez cesty nejde Do práce 100 %', document.getElementById('wbEvPrace100').disabled, true);
+  poslano = null;
+  document.getElementById('wbEvAuto').click();
+  await wait(120);
+  check('Automatika vrátí automatiku', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/auto {"auto":true}');
+  stav({ ev: null });
+  check('ev null → zase po staru', box.hidden + ' ' + document.querySelector('.wb-mode-toggle').hidden, 'true false');
  } catch (e) { OUT.push('CHYBA výjimka: ' + e.message); }
 
   const bad = OUT.filter(l => l.startsWith('CHYBA')).length;

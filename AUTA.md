@@ -152,3 +152,14 @@ Do 15 minut se karta VW na Auta/Wallbox naplní (najeto, zámek, ruční brzda, 
 Připojení: karta BMW → Client ID z webu BMW (BMW CarData → Technický přístup, zapnuté API
 i Streaming) → kód potvrdit na webu BMW. Server drží tokeny sám. Které další údaje auto
 posílá: Log/Nastavení → **BMW — co auto posílá** (jen názvy polí), seznam pošli Claudovi.
+
+## BMW i5 — příprava (12/2026)
+
+- **Napojení:** nic nového. i5 stačí přidat do účtu **My BMW**; SMGhome ho najde přes stejné BMW
+  CarData jako 420d (seznam aut kontroluje jednou denně). V portálu BMW CarData zapni pro i5
+  Streaming stejně jako u 420d. Pak Log/Nastavení → **BMW — co auto posílá** a seznam pošli Claudovi,
+  ať se ověří pole baterie.
+- **Wallbox:** jakmile je i5 napojené, přepne se wallbox na novou logiku (cíl 80 %, cesta do práce,
+  NT/VT, ručně do odpojení). Do té doby nabíjí po staru (VW).
+- **V autě:** limit nabíjení **100 %** (na 80 % zastaví appka), plánované nabíjení v autě vypnout.
+- **VIN** do repozitáře nepatří — případně ho napiš do údajů karty v appce.

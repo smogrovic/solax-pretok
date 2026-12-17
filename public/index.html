@@ -2505,6 +2505,41 @@
     margin-top:6px;
   }
   .wb-manual{margin-top:16px;width:100%;}
+  /* Wallbox s BMW i5: baterie, Automatika | Ručně, plán, proužek noci, tlačítka 100 % */
+  .wb-ev{width:100%;margin-top:14px;display:flex;flex-direction:column;gap:10px;}
+  .wb-ev[hidden]{display:none;}
+  .wb-morning[hidden],.wb-mode-toggle[hidden]{display:none;}
+  .wb-ev-soc{display:flex;justify-content:space-between;font-size:14px;}
+  .wb-ev-soc span{color:var(--grey-text);}
+  .wb-ev-bar{position:relative;height:12px;border-radius:6px;background:rgba(127,127,127,.18);}
+  .wb-ev-bar div{height:100%;border-radius:6px;background:#2e9d57;width:0;}
+  .wb-ev-bar i{position:absolute;top:-3px;width:2px;height:18px;background:currentColor;}
+  .wb-ev-seg{display:flex;padding:3px;border-radius:10px;background:rgba(127,127,127,.16);}
+  .wb-ev-seg button{flex:1;min-height:38px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:15px;color:inherit;opacity:.7;}
+  .wb-ev-seg button.on{background:var(--card-bg,#fff);opacity:1;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15);}
+  .wb-ev-seg button.on.rucne{color:#a85a12;}
+  .wb-ev-plan{font-size:13px;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(47,111,219,.10);}
+  .wb-ev-plan.rucne{background:rgba(217,130,43,.14);border:1px solid rgba(217,130,43,.45);}
+  .wb-ev-plan b{display:block;font-size:14px;margin-bottom:2px;}
+  .wb-ev-pruh{position:relative;height:22px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12);}
+  .wb-ev-pruh span{position:absolute;top:0;bottom:0;}
+  .wb-ev-pruh .vt{background:rgba(127,127,127,.28);}
+  .wb-ev-pruh .nab{top:4px;bottom:4px;border-radius:4px;background:#2e9d57;}
+  .wb-ev-pruh .cesta{border-left:2px solid #2f6fdb;background:repeating-linear-gradient(135deg,rgba(47,111,219,.45) 0 4px,rgba(47,111,219,.12) 4px 8px);}
+  .wb-ev-osa{display:flex;justify-content:space-between;font-size:11px;color:var(--grey-text);margin-top:-6px;}
+  .wb-ev-btns{display:flex;gap:8px;}
+  .wb-ev-btns button{flex:1;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;background:transparent;}
+  #wbEvPrace100{border:1px solid #2f6fdb;color:#2f6fdb;}
+  #wbEvPrace100.on{background:#2f6fdb;color:#fff;}
+  #wbEvHned100{border:1px solid #d9822b;color:#c06a14;}
+  #wbEvHned100.on{background:#d9822b;color:#fff;}
+  .wb-ev-btns button:disabled{opacity:.4;}
+  .wb-rucne-stitek{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#d9822b;border-radius:6px;padding:1px 6px;margin-left:4px;}
+  .wb-rucne-stitek[hidden]{display:none;}
+  .i5-mrizka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;}
+  .i5-mrizka div{background:rgba(127,127,127,.10);border-radius:10px;padding:8px 10px;}
+  .i5-mrizka small{display:block;font-size:12px;color:var(--grey-text);}
+  .i5-mrizka b{font-size:18px;}
   .wb-manual-label{font-size:11px;color:var(--grey-text);text-align:center;margin-bottom:6px;font-weight:600;}
   .wb-manual-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
   .blind-tilt{
@@ -3118,7 +3153,7 @@
           <span></span><b>24 h</b><b>7 dní</b>
           <span>Přetok do sítě</span><span class="stat-val" id="statFeedinToday">–</span><span class="stat-val" id="statFeedinYest">–</span>
           <span>Odběr ze sítě</span><span class="stat-val" id="statImportToday">–</span><span class="stat-val" id="statImportYest">–</span>
-          <span>Wallbox</span><span class="stat-val" id="wbOverview">–</span><span class="stat-val" id="wbYest">–</span>
+          <span>Wallbox<i class="wb-rucne-stitek" id="wbRucneStitek" hidden></i></span><span class="stat-val" id="wbOverview">–</span><span class="stat-val" id="wbYest">–</span>
           <span>Bazén</span><span class="stat-val" id="statPoolToday">–</span><span class="stat-val" id="statPoolYest">–</span>
           <span>Bojler 1</span><span class="stat-val" id="statB1Today">–</span><span class="stat-val" id="statB1Tyden">–</span>
           <span>Bojler 2</span><span class="stat-val" id="statB2Today">–</span><span class="stat-val" id="statB2Tyden">–</span>
@@ -3646,6 +3681,21 @@
           <button class="toggle-switch" id="wbAutoSwitch" aria-label="Přepnout FAST/AUTO"></button>
           <span class="wb-mode-opt" id="wbModeAuto">AUTO</span>
         </div>
+        <div class="wb-ev" id="wbEvBox" hidden>
+          <div class="wb-ev-soc"><b id="wbEvSoc">BMW i5</b><span id="wbEvCil"></span></div>
+          <div class="wb-ev-bar"><div id="wbEvBarFill"></div><i id="wbEvBarCil"></i></div>
+          <div class="wb-ev-seg">
+            <button type="button" id="wbEvAuto">Automatika</button>
+            <button type="button" id="wbEvRucne">Ručně</button>
+          </div>
+          <div class="wb-ev-plan" id="wbEvPlan"></div>
+          <div class="wb-ev-pruh" id="wbEvPruh" aria-hidden="true"></div>
+          <div class="wb-ev-osa" id="wbEvOsa"></div>
+          <div class="wb-ev-btns">
+            <button type="button" id="wbEvPrace100">Do práce 100 %</button>
+            <button type="button" id="wbEvHned100">100 % hned</button>
+          </div>
+        </div>
         <div class="wb-morning" id="wbMorningBox">
           <div class="wb-morning-row">
             <span class="wb-morning-label" id="wbDayTypeLabel">Pracovní den</span>
@@ -3690,6 +3740,15 @@
         <div class="auto-blizko" data-blizko-auta="bmw4"></div>
         <button class="sbal-btn auto-sbal" data-sbal="auto-bmw4" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
         <div class="auto-terminy" id="bmwTerminy" data-karta-auta="bmw4" data-sbal-obsah="auto-bmw4"></div>
+      </div>
+
+      <!-- BMW i5: z BMW CarData (stejné přihlášení jako 420d), nabíjí ho wallbox -->
+      <div class="card bmw-karta" id="i5Karta">
+        <div class="graph-title bmw-titulek">BMW i5 eDrive40</div>
+        <div id="i5Obsah"></div>
+        <div class="auto-blizko" data-blizko-auta="i5"></div>
+        <button class="sbal-btn auto-sbal" data-sbal="auto-i5" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
+        <div class="auto-terminy" id="i5Terminy" data-karta-auta="i5" data-sbal-obsah="auto-i5"></div>
       </div>
 
       <!-- VW Multivan: baterie z cloudu VW (most na NASu) + termíny a údaje -->
@@ -9584,6 +9643,7 @@ const wbMorningHintEl = document.getElementById('wbMorningHint');
 let wallboxData = null;
 let wallboxEnabledFlag = null;
 let wbAutoData = true;
+let wbEvData = null;          // wallbox s i5 (server `ev`), null = po staru
 // Ranní rozhodnutí posílá server rovnou vyhodnocené: need = jestli auto ráno potřebuju,
 // until = do kdy to platí, manual = jestli je to ruční přepnutí (jinak podle dne v týdnu).
 // waiting = noc už skončila, ale čeká se, až FVE dá pvNeeded kW (jinak by ECO bralo ze sítě)
@@ -9654,6 +9714,7 @@ if (wbMorningSwitchEl) {
 function applyWbSwitches(d) {
   if (!d) return;
   if (typeof d.wbAuto === 'boolean') wbAutoData = d.wbAuto;
+  if ('ev' in d) wbEvData = d.ev || null;
   if (typeof d.wbDayType === 'string') {
     wbMorningData = {
       dayType: d.wbDayType,
@@ -9706,7 +9767,133 @@ async function maybeRestoreWbMorning(serverManual) {
   } catch {}
 }
 
+// ---- Wallbox s BMW i5 (server posílá `ev`, jakmile je i5 v BMW CarData) ----
+const wbEvBoxEl = document.getElementById('wbEvBox');
+const WB_EV_PROC = {
+  'zima-nt': 'Zima · nabíjí v NT',
+  'zima-vt': 'Zima · ve VT stojí, pokračuje v NT',
+  'leto-fve': 'Léto · nabíjí jen z přebytku FVE',
+  'leto-min': 'Pod 50 % · dobíjí v NT',
+  'cesta': 'Nabíjí kvůli cestě do práce',
+  'cil': 'Nabito'
+};
+const wbEvCas = ms => new Date(ms).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
+function wbEvKdy(ms) {
+  const d = new Date(ms), dnes = new Date();
+  const zitra = new Date(dnes.getFullYear(), dnes.getMonth(), dnes.getDate() + 1);
+  const den = d.toDateString() === dnes.toDateString() ? 'dnes'
+    : d.toDateString() === zitra.toDateString() ? 'zítra'
+    : d.toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  return `${den} ${wbEvCas(ms)}`;
+}
+// Proužek příštích 12 h: VT šedě, plán nabíjení zeleně, cesta do práce modře šrafovaně
+function wbEvPruh(ev) {
+  const pruh = document.getElementById('wbEvPruh'), osa = document.getElementById('wbEvOsa');
+  if (!pruh || !osa) return;
+  const od = Math.floor(Date.now() / 3600000) * 3600000, delka = 12 * 3600000;
+  const kus = (trida, a, b) => {
+    const x = Math.max(a, od), y = Math.min(b, od + delka);
+    if (y <= x) return null;
+    const el = document.createElement('span');
+    el.className = trida;
+    el.style.left = ((x - od) / delka * 100) + '%';
+    el.style.width = ((y - x) / delka * 100) + '%';
+    return el;
+  };
+  const kusy = [];
+  const nt = Array.isArray(ev.hdoNt) ? ev.hdoNt : [];
+  for (let t = od; t < od + delka; t += 3600000) {
+    const h = new Date(t).getHours();
+    if (nt.length && !nt.some(([a, b]) => h >= a && h < b)) kusy.push(kus('vt', t, t + 3600000));
+  }
+  if (ev.plan) kusy.push(kus('nab', ev.plan.od, ev.plan.do));
+  if (ev.cesta) kusy.push(kus('cesta', ev.cesta, ev.cesta + 90 * 60000));
+  pruh.replaceChildren(...kusy.filter(Boolean));
+  osa.replaceChildren(...[0, 3, 6, 9, 12].map(h => {
+    const s = document.createElement('span');
+    s.textContent = new Date(od + h * 3600000).getHours() + ':00';
+    return s;
+  }));
+}
+function renderWbEv() {
+  if (!wbEvBoxEl) return;
+  const ev = wbEvData;
+  const toggle = document.querySelector('.wb-mode-toggle');
+  wbEvBoxEl.hidden = !ev;
+  if (toggle) toggle.hidden = !!ev;
+  if (wbMorningBoxEl) wbMorningBoxEl.hidden = !!ev;
+  const stitek = document.getElementById('wbRucneStitek');
+  if (stitek) {
+    // Bez ručního režimu prázdný — popisek řádku pak zůstane jen „Wallbox"
+    stitek.hidden = !(ev && ev.rucne);
+    stitek.textContent = !(ev && ev.rucne) ? '' : ev.rucne.zdroj === 'hned' ? '100 % hned' : `Ručně ${WB_MODE_LABELS_UI[ev.rucne.mode] || ''}`;
+  }
+  if (!ev) return;
+  const soc = typeof ev.soc === 'number' ? ev.soc : null;
+  document.getElementById('wbEvSoc').textContent = `BMW i5 · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
+  const cilTed = ev.rucne && ev.rucne.zdroj === 'hned' ? 100 : (ev.cesta && ev.prace100 ? 100 : ev.cil);
+  document.getElementById('wbEvCil').textContent = `cíl ${cilTed} %${ev.pryc ? ' · Jsme pryč' : ''}`;
+  document.getElementById('wbEvBarFill').style.width = (soc === null ? 0 : Math.min(100, soc)) + '%';
+  document.getElementById('wbEvBarCil').style.left = `calc(${cilTed}% - 1px)`;
+  const r = ev.rucne;
+  document.getElementById('wbEvAuto').classList.toggle('on', !r);
+  const bR = document.getElementById('wbEvRucne');
+  bR.classList.toggle('on', !!r);
+  bR.classList.toggle('rucne', !!r);
+  const plan = document.getElementById('wbEvPlan');
+  plan.classList.toggle('rucne', !!r);
+  const nadpis = document.createElement('b');
+  let text = '';
+  if (r) {
+    nadpis.textContent = r.zdroj === 'hned' ? '100 % hned' : `Ručně ${WB_MODE_LABELS_UI[r.mode] || r.mode}`;
+    text = r.zdroj === 'hned' ? 'Nabíjí naplno, dokud se auto nedobije nebo neodpojíš. NT, VT ani FVE neřeší.'
+      : `Přepnuto ${r.zdroj === 'wallbox' ? 'na wallboxu' : 'v appce'}${r.od ? ' v ' + wbEvCas(r.od) : ''}. Drží, dokud auto neodpojíš nebo nevrátíš automatiku.`;
+  } else {
+    nadpis.textContent = ev.proc === 'cil' ? `Nabito na ${ev.cil} %` : (WB_EV_PROC[ev.proc] || '');
+    const casti = [];
+    if (ev.proc !== 'cil' && ev.proc !== 'cesta') casti.push(`Cíl ${ev.cil} %${ev.pryc ? ' (Jsme pryč)' : ''}.`);
+    if (ev.cesta) {
+      casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}: ${ev.cilCesta} %`
+        + (ev.plan ? `, nabíjení ${wbEvCas(ev.plan.od)}–${wbEvCas(ev.plan.do)} (${String(ev.plan.kwh).replace('.', ',')} kWh)` : '')
+        + (ev.plan && !ev.plan.stihne ? ' — nestihne se celé' : '') + '.');
+    } else casti.push('V kalendáři teď není cesta do práce.');
+    text = casti.join(' ');
+  }
+  plan.replaceChildren(nadpis, document.createTextNode(text));
+  wbEvPruh(ev);
+  const p100 = document.getElementById('wbEvPrace100');
+  p100.classList.toggle('on', !!ev.prace100);
+  p100.disabled = !ev.cesta;
+  p100.textContent = ev.prace100 ? 'Do práce 100 % ✓' : 'Do práce 100 %';
+  const h100 = document.getElementById('wbEvHned100');
+  h100.classList.toggle('on', !!(r && r.zdroj === 'hned'));
+}
+async function wbEvVolej(cesta, telo, btn) {
+  if (btn) btn.disabled = true;
+  try {
+    const res = await fetch(cesta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(telo) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+    if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+    applyWbSwitches(j);
+    renderWbAuto();
+    errorEl.classList.remove('show');
+  } catch (err) {
+    errorEl.textContent = 'Wallbox: ' + err.message;
+    errorEl.classList.add('show');
+  }
+  if (btn) btn.disabled = false;
+  renderWbEv();
+}
+if (wbEvBoxEl) {
+  document.getElementById('wbEvAuto').addEventListener('click', e => wbEvVolej('/api/wallbox/auto', { auto: true }, e.currentTarget));
+  document.getElementById('wbEvRucne').addEventListener('click', e => wbEvVolej('/api/wallbox/auto', { auto: false }, e.currentTarget));
+  document.getElementById('wbEvPrace100').addEventListener('click', e => wbEvVolej('/api/wallbox/cil', { cil: 'prace100' }, e.currentTarget));
+  document.getElementById('wbEvHned100').addEventListener('click', e => wbEvVolej('/api/wallbox/cil', { cil: 'hned100' }, e.currentTarget));
+}
+
 function renderWbAuto() {
+  renderWbEv();
   if (wbAutoSwitchEl) wbAutoSwitchEl.classList.toggle('on', !!wbAutoData);
   if (wbModeAutoEl) wbModeAutoEl.classList.toggle('active', !!wbAutoData);
   if (wbModeFastEl) wbModeFastEl.classList.toggle('active', !wbAutoData);
@@ -15236,10 +15423,39 @@ function renderBmw(d) {
   const stare = document.getElementById('bmwClientId');
   const mel = stare && document.activeElement === stare;
   obal.replaceChildren(bmwBlokEl());
+  bezpecne(renderI5);
   bezpecne(autaBlizko);
   const inp = document.getElementById('bmwClientId');
   if (stare && inp) { inp.value = stare.value; if (mel) inp.focus(); }
   renderKalAuta();
+}
+
+// Karta BMW i5: baterie, dojezd, nabíjení, km. Přihlášení sdílí s 420d.
+function renderI5() {
+  const obal = document.getElementById('i5Obsah');
+  if (!obal) return;
+  const d = bmwData;
+  const meta = t => termEl('div', 'bmw-meta', t);
+  if (!d || !d.pripojeno) { obal.replaceChildren(meta('Napojí se přes BMW CarData — nejdřív připoj BMW v kartě 420d.')); return; }
+  if (!d.ev) { obal.replaceChildren(meta('Čeká, až bude i5 v účtu My BMW. Pak se napojí samo (BMW se ptá jednou denně) a wallbox ho začne řídit.')); return; }
+  const s = d.ev.stav;
+  if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.')); return; }
+  const mriz = termEl('div', 'i5-mrizka');
+  const pole = (nazev, hodnota) => {
+    const x = document.createElement('div');
+    x.appendChild(termEl('small', '', nazev));
+    x.appendChild(termEl('b', '', hodnota));
+    mriz.appendChild(x);
+  };
+  pole('Baterie', typeof s.socPct === 'number' ? Math.round(s.socPct) + ' %' : '–');
+  pole('Dojezd', typeof s.dojezdKm === 'number' ? bmwCislo(s.dojezdKm) + ' km' : '–');
+  pole('Nabíjení', s.nabijeni ? String(s.nabijeni).toLowerCase().replace(/_/g, ' ') : '–');
+  pole('Najeto', typeof s.km === 'number' ? bmwCislo(s.km) + ' km' : '–');
+  const casti = [mriz];
+  if (s.zamek) casti.push(meta(`Zámek: ${s.zamek}${s.otevreno && s.otevreno.length ? ' · otevřené: ' + s.otevreno.join(', ') : ''}`));
+  if (s.pneu) casti.push(meta(`Pneu: ${['lp', 'pp', 'lz', 'pz'].map(k => s.pneu[k] === null ? '–' : String(s.pneu[k]).replace('.', ',')).join(' / ')} bar`));
+  if (s.kdy) casti.push(meta(`Údaje z ${new Date(s.kdy).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' })}`));
+  obal.replaceChildren(...casti);
 }
 
 // Kalendář na iPadu: pod počasím karty BMW a VW vedle sebe — fotka, název a živá
@@ -15340,7 +15556,7 @@ document.getElementById('bmwPoleKopirovat').addEventListener('click', async () =
   catch { hint.textContent = 'Schránka nejde — označ seznam ručně.'; }
 });
 
-const TERM_AUTA_NAZEV = { bmw4: /bmw\s*4|gran\s*coup/i, vw: /\bvw\b|multivan|volkswagen/i, gs: /\bgs\b|r\s*1300/i };
+const TERM_AUTA_NAZEV = { i5: /\bi5\b/i, bmw4: /bmw\s*4|gran\s*coup/i, vw: /\bvw\b|multivan|volkswagen/i, gs: /\bgs\b|r\s*1300/i };
 // id karty → kontejner v kartě vozidla
 function termAutaMapa(karty) {
   const mapa = new Map();
