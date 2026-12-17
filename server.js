@@ -12344,13 +12344,13 @@ function absUrl(base, href) {
   return m ? m[1] + (h.startsWith('/') ? h : '/' + h) : null;
 }
 
-async function caldav(url, { method, depth = 0, body = null }) {
+async function caldav(url, { method, depth = 0, body = null, typ = 'application/xml; charset=utf-8' }) {
   const auth = Buffer.from(`${ICLOUD_ID}:${ICLOUD_PASS}`).toString('base64');
   const r = await fetch(url, {
     method,
     headers: {
       Authorization: 'Basic ' + auth,
-      'Content-Type': 'application/xml; charset=utf-8',
+      'Content-Type': typ,
       Depth: String(depth),
       'User-Agent': 'solax-pretok'
     },
@@ -12629,6 +12629,8 @@ function kalUdalosti(texty, od, doKdy, kal = {}) {
         uid, od: ms, do: ms + trvani,
         celodenni: zac.celodenni,
         nazev: icsOdescapuj(ev.SUMMARY ? ev.SUMMARY.hodnota : '') || '(bez názvu)',
+        // Cestu do práce zapisuje appka sama — kreslí se modře šrafovaně
+        cesta: uid.startsWith(CESTA_UID),
         kalendar: kal.nazev || null,
         barva: kal.barva || null,
         // Odkud událost je: 'slouceno' = ze slitého kalendáře (Flying u Lukáše)
@@ -12685,6 +12687,85 @@ function kalSerad(kalendare) {
     poradi(a.nazev) - poradi(b.nazev) || String(a.nazev).localeCompare(String(b.nazev), 'cs'));
 }
 
+// ---- Cesta do práce ----
+// Do pracovního kalendáře (Flying) appka sama zapisuje „Cesta do práce" — 1:30
+// před nástupem. Nástup = služba, která začíná v Praze: let „1234 PRG-HRG",
+// školení „CRM PRG-PRG", „ATT PRG-PRG" ap. Cesta jde jen před PRVNÍ službu bloku:
+// „1235 HRG-PRG" po „1234 PRG-HRG" je zpáteční let, ne nový nástup, a lety
+// odjinud (pobyt v Egyptě, „… HRG-SSH") z Prahy nezačínají vůbec. CBT se dělá
+// doma na počítači — na to se nejezdí, ani když má v názvu PRG.
+// Události se poznají podle UID (CESTA_UID), takže je appka umí posunout, když se
+// služba přesune, a smazat, když zmizí. Zbytek kalendáře se nikdy nemění.
+// Vypnout jde přes CESTA_DO_PRACE=0, kalendář jinak nastavit přes KAL_PRACE.
+const CESTA_ZAPNUTA = process.env.CESTA_DO_PRACE !== '0';
+const CESTA_KALENDAR = process.env.KAL_PRACE || 'Flying';
+const CESTA_UID = 'smghome-cesta-';
+const CESTA_NAZEV = 'Cesta do práce';
+const CESTA_PRED_MS = 90 * 60000;
+// Služba, která skončila před méně než tolika hodinami, patří ke stejnému bloku
+const CESTA_MEZERA_MS = 8 * 3600000;
+const jeCesta = u => String((u && u.uid) || '').startsWith(CESTA_UID);
+const jeDomaPrace = nazev => /\bCBT\b/i.test(nazev);
+const zacinaVPraze = nazev => /\bPRG\s*[-–]\s*[A-Z]{3}\b/.test(nazev);
+
+// Z událostí pracovního kalendáře spočítá, kde mají být cesty: [{uid, od, do, pred}]
+function cestyPlan(udalosti) {
+  const sluzby = udalosti
+    .filter(u => !u.celodenni && !jeCesta(u) && !jeDomaPrace(u.nazev))
+    .sort((a, b) => a.od - b.od);
+  const out = [];
+  const naDen = {};
+  for (const s of sluzby) {
+    if (!zacinaVPraze(s.nazev)) continue;
+    const predtim = sluzby.some(x => x !== s && x.od < s.od && x.do > s.od - CESTA_MEZERA_MS);
+    if (predtim) continue;
+    const den = pragueDateString(s.od);
+    naDen[den] = (naDen[den] || 0) + 1;
+    out.push({ uid: `${CESTA_UID}${den}-${naDen[den]}`, od: s.od - CESTA_PRED_MS, do: s.od, pred: s.nazev });
+  }
+  return out;
+}
+
+const icsText = v => String(v).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+function cestaIcs(c, ted = Date.now()) {
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SMGhome//Cesta do prace//CS', 'BEGIN:VEVENT',
+    `UID:${c.uid}`, `DTSTAMP:${kalCasUTC(ted)}`, `DTSTART:${kalCasUTC(c.od)}`, `DTEND:${kalCasUTC(c.do)}`,
+    `SUMMARY:${icsText(CESTA_NAZEV)}`, `DESCRIPTION:${icsText('Před: ' + c.pred + ' (přidává SMGhome)')}`,
+    'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+}
+
+// Porovná plán s tím, co v kalendáři je, a dorovná to. Minulost se nechává být.
+// Vrací seznam cest, jak teď v kalendáři jsou (pro okamžité zobrazení v appce).
+async function cestySynchronizuj(kal, udalosti, ted = Date.now()) {
+  const plan = cestyPlan(udalosti);
+  const stavajici = new Map(udalosti.filter(jeCesta).map(u => [u.uid, u]));
+  const vysledek = [];
+  const adresa = uid => kal.url.replace(/\/?$/, '/') + encodeURIComponent(uid) + '.ics';
+  let zmen = 0;
+  for (const c of plan) {
+    const je = stavajici.get(c.uid);
+    stavajici.delete(c.uid);
+    if (je && je.od === c.od && je.do === c.do) { vysledek.push(je); continue; }
+    if (c.od <= ted) { if (je) vysledek.push(je); continue; }
+    if (zmen >= 20) continue;                       // pojistka proti zaplavení kalendáře
+    zmen++;
+    await caldav(adresa(c.uid), { method: 'PUT', body: cestaIcs(c, ted), typ: 'text/calendar; charset=utf-8' });
+    vysledek.push({ uid: c.uid, od: c.od, do: c.do, celodenni: false, nazev: CESTA_NAZEV });
+    addLog(`Kalendář: ${je ? 'posunuta' : 'přidána'} cesta do práce ${pragueDateString(c.od)} před „${c.pred}"`);
+  }
+  for (const [uid, u] of stavajici) {
+    if (u.od <= ted) { vysledek.push(u); continue; }
+    try {
+      await caldav(adresa(uid), { method: 'DELETE' });
+    } catch (err) {
+      if (!/HTTP 404/.test(err.message)) throw err;  // už je pryč — to je v pořádku
+    }
+    addLog(`Kalendář: smazána cesta do práce ${pragueDateString(u.od)} (služba zmizela)`);
+  }
+  return vysledek;
+}
+
+let cestaChybaZalogovana = false;
 let kalPollRunning = false;
 async function pollKalendar() {
   if (!calendarEnabled || kalPollRunning) return;
@@ -12703,8 +12784,21 @@ async function pollKalendar() {
       const doSloupce = KAL_SLOUCIT.get(kalKlic(kal.nazev));
       if (doSloupce) {
         const cilKal = kalendare.find(k => k.nazev === doSloupce) || { nazev: doSloupce, barva: null };
-        vse.push(...kalUdalosti(texty, od, doKdy,
-          { nazev: cilKal.nazev, barva: kal.barva, zdroj: 'slouceno', puvod: kal.nazev }));
+        let udal = kalUdalosti(texty, od, doKdy,
+          { nazev: cilKal.nazev, barva: kal.barva, zdroj: 'slouceno', puvod: kal.nazev });
+        if (CESTA_ZAPNUTA && kalKlic(kal.nazev) === kalKlic(CESTA_KALENDAR)) {
+          // Chyba zápisu nesmí shodit čtení kalendáře — jen se zaloguje
+          try {
+            const cesty = await cestySynchronizuj(kal, udal);
+            cestaChybaZalogovana = false;
+            udal = udal.filter(u => !u.cesta).concat(cesty.map(c => ({ ...c,
+              cesta: true, kalendar: cilKal.nazev, barva: kal.barva, zdroj: 'slouceno', puvod: kal.nazev })));
+          } catch (err) {
+            if (!cestaChybaZalogovana) addLog(`Kalendář: cestu do práce se nepodařilo zapsat (${err.message})`, 'error');
+            cestaChybaZalogovana = true;
+          }
+        }
+        vse.push(...udal);
         if (!kalendare.some(k => k.nazev === cilKal.nazev)) kalendare.push(cilKal);
       } else {
         vse.push(...kalUdalosti(texty, od, doKdy, kal));

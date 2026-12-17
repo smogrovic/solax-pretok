@@ -28,7 +28,7 @@ function build({ odpovedi = [], duty = '', icloud = false } = {}) {
     CODE + '\n; return { xmlTagy, xmlTag, xmlText, maVevent, absUrl, icsRozbal, icsRadek,'
          + ' icsUdalosti, icsCas, zonaNaMs, kalRozvin, kalUdalosti, kalDoDnu, kalZacatek,'
          + ' calendarPayload, kalStahni, kalDotazTelo, jeKalendarUdalosti, kalObjev,'
-         + ' kalSerad, pollKalendar, KAL_PORADI, KAL_DNU, KAL_POLL_MS };'
+         + ' kalSerad, pollKalendar, KAL_PORADI, KAL_DNU, KAL_POLL_MS, cestyPlan, cestySynchronizuj, cestaIcs };'
   )(
     state,
     { get: (cesta, fn) => { routy['GET ' + cesta] = fn; },
@@ -39,7 +39,7 @@ function build({ odpovedi = [], duty = '', icloud = false } = {}) {
     () => {},
     at => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(at === undefined ? new Date() : new Date(at)),
     async (url, opts) => {
-      dotazy.push({ url: String(url), body: (opts && opts.body) || '' });
+      dotazy.push({ url: String(url), body: (opts && opts.body) || '', method: opts && opts.method });
       const o = odpovedi.shift();
       if (!o) throw new Error('došly podstrčené odpovědi');
       return { ok: o.ok !== false, status: o.status || 200, text: async () => o.body || '' };
@@ -444,7 +444,7 @@ function dalsiE() {
     odpovedi: [{ body: PRINCIPAL }, { body: HOME }, { body: SEZNAM },
       // Stahuje se v pořadí sloupců: Lukáš, Zuzka, pak ostatní podle abecedy
       { body: udalost('l1', 'Zubař') }, { body: udalost('z1', 'Kadeřník') },
-      { body: udalost('f1', 'OK123 PRG-FCO') }, { body: udalost('o1', 'LPC/OPC simulátor') },
+      { body: udalost('f1', 'OK123 PRG-FCO') }, { status: 201 }, { body: udalost('o1', 'LPC/OPC simulátor') },
       { body: udalost('s1', 'Třídní schůzka') }] });
   return h.api.pollKalendar().then(() => {
     const p = h.api.calendarPayload();
@@ -465,6 +465,11 @@ function dalsiE() {
     // DutyLog je odpojený — i s nastaveným DUTY_ICS_URL se nic nestahuje
     check('DutyLog se nestahuje, i když je odkaz nastavený', h.dotazy.some(d => /dutylog/.test(d.url || d)), false);
     check('  a payload o rozpisu nic neříká', 'duty' in p, false);
+    const cesta = vse.find(u => u.cesta);
+    check('před letem z Prahy se zapsala cesta do práce', cesta && cesta.nazev + ' ' + cesta.kalendar, 'Cesta do práce Lukáš');
+    check('  1:30 před odletem', cesta && (let_.od - cesta.od) / 60000, 90);
+    const put = h.dotazy.find(d => d.method === 'PUT');
+    check('  zápisem PUT do kalendáře Flying', put && /\/flying\/smghome-cesta-.+\.ics$/.test(put.url), true);
   }).catch(err => {
     check('oddíl doběhl bez výjimky', err.message, '(nic)');
   }).then(dalsiF);
@@ -479,7 +484,61 @@ nadpis('7) Bez přihlašovacích údajů');
   check('  bez dat', h.api.calendarPayload().days.length, 0);
 }
 
-konec();
+nadpis('8) Cesta do práce – kam patří');
+{
+  const h = build();
+  const T = (d, hh, mm = 0) => h.api.zonaNaMs(2026, 12, d, hh, mm, 'Europe/Prague');
+  const s = (uid, nazev, d, hh, delka = 3) => ({ uid, nazev, od: T(d, hh), do: T(d, hh) + delka * H, celodenni: false });
+  const plan = h.api.cestyPlan([
+    s('a', '1234 PRG-HRG', 21, 6, 4.5), s('b', '1235 HRG-PRG', 21, 11, 4.5),   // tam a zpět
+    s('c', 'CRM PRG-PRG', 18, 8, 8), s('d', 'CBT', 19, 9, 3),                  // školení, CBT doma
+    s('e', '1240 PRG-HRG', 24, 7, 4.5),                                        // odlet na pobyt
+    s('f', '1300 HRG-SSH', 27, 9, 2), s('g', '1301 SSH-HRG', 27, 12, 2),       // lety z Egypta
+    s('h', 'ATT PRG-PRG', 29, 8, 4), s('i', 'TRI PRG-PRG', 29, 13, 4),         // dvě školení za sebou
+    s('j', 'CBT PRG-PRG', 30, 9, 3),
+    { ...s('k', 'Dovolená', 31, 0), celodenni: true },
+    { uid: 'smghome-cesta-2026-12-31-1', nazev: 'Cesta do práce', od: T(31, 5), do: T(31, 6, 30) }
+  ]);
+  const popis = plan.map(c => c.pred).join(' | ');
+  check('cesty jen před nástupy v Praze', popis, 'CRM PRG-PRG | 1234 PRG-HRG | 1240 PRG-HRG | ATT PRG-PRG');
+  check('  1:30 předem', plan.every(c => c.do - c.od === 90 * MIN), true);
+  check('  a končí v okamžiku nástupu', plan[1].do, T(21, 6));
+  check('  UID podle dne', plan[1].uid, 'smghome-cesta-2026-12-21-1');
+  const ics = h.api.cestaIcs(plan[1], T(15, 12));
+  check('ICS má název, začátek a konec v UTC', /SUMMARY:Cesta do práce/.test(ics) && /DTSTART:20261221T033000Z/.test(ics) && /DTEND:20261221T050000Z/.test(ics), true);
+  check('  a v popisu je, před čím', ics.includes('DESCRIPTION:Před: 1234 PRG-HRG (přidává SMGhome)'), true);
+}
+
+dalsiG();
+function dalsiG() {
+  nadpis('9) Cesta do práce – dorovnání kalendáře');
+  const h = build({ icloud: true, odpovedi: [{ status: 201 }, { status: 204 }, { status: 404 }] });
+  const ted = Date.now();
+  const kal = { url: 'https://p1-caldav.icloud.com/1/calendars/flying/', nazev: 'Flying' };
+  const let_ = (uid, od) => ({ uid, nazev: 'OK1 PRG-FCO', od, do: od + 3 * H, celodenni: false });
+  const cesta = (uid, od) => ({ uid, nazev: 'Cesta do práce', od, do: od + 90 * MIN, cesta: true });
+  const zitra = ted + 30 * H, pozitri = ted + 60 * H;
+  const den = ms => h.api.cestyPlan([let_('x', ms)])[0].uid;
+  const udalosti = [
+    let_('a', zitra),
+    cesta(den(zitra), zitra - 90 * MIN),                // sedí — nic
+    let_('b', pozitri),
+    cesta(den(pozitri), pozitri - 2 * H),               // posunutá služba — přepsat
+    cesta('smghome-cesta-2099-01-01-1', ted + 100 * H), // služba zmizela — smazat
+    cesta('smghome-cesta-2099-01-02-1', ted + 120 * H), // taky, ale už je pryč (404)
+    cesta('smghome-cesta-2000-01-01-1', ted - 5 * H)    // minulost — nechat být
+  ];
+  return h.api.cestySynchronizuj(kal, udalosti, ted).then(v => {
+    check('jeden zápis, dvě mazání', h.dotazy.map(d => d.method).join(','), 'PUT,DELETE,DELETE');
+    check('  zápis jde na posunutou cestu', h.dotazy[0].url, kal.url + den(pozitri) + '.ics');
+    check('  s novým časem', /DTSTART:/.test(h.dotazy[0].body), true);
+    check('výsledek: dvě budoucí cesty a ta minulá', v.length, 3);
+    check('  posunutá má nový začátek', v.find(c => c.uid === den(pozitri)).od, pozitri - 90 * MIN);
+  }).catch(err => check('oddíl doběhl bez výjimky', err.message, '(nic)'))
+    .then(() => {
+      konec();
+    });
+}
 }
 }
 }

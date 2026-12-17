@@ -285,6 +285,20 @@ setTimeout(async () => {
   const cZuzka = rgb(getComputedStyle(blok(2, 'Kadeřník')).color);
   check('  ale text si barvu nechá', cZuzka[0] > cZuzka[2] + 20, true);
 
+  R.push('\\n3e) Cesta do práce modře šrafovaně');
+  const dce = dny(7);
+  dce[0].udalosti = [
+    ud('Lukáš', 13, 14, 'Cesta do práce', { zdroj: 'slouceno', puvod: 'Flying', cesta: true }),
+    ud('Lukáš', 15, 18, 'OK123 PRG-FCO', { zdroj: 'slouceno', puvod: 'Flying' })
+  ];
+  renderKalendar({ enabled: true, dnu: 7, days: dce, kalendare: KAL,
+                   fetchedAt: new Date().toISOString(), error: null });
+  const blokC = [...document.querySelectorAll('#kalMrizka .kal-blok')].find(b => b.textContent.includes('Cesta'));
+  check('cesta má modrý proužek', blokC && blokC.style.borderLeftColor, 'rgb(47, 111, 219)');
+  check('  a šrafovanou výplň', blokC && /repeating-linear-gradient/.test(blokC.style.background), true);
+  const blokL = [...document.querySelectorAll('#kalMrizka .kal-blok')].find(b => b.textContent.includes('OK123'));
+  check('  let šrafu nemá', /gradient/.test(blokL.style.background), false);
+
   R.push('\\n4) Když to ještě není nastavené');
   renderKalendar({ enabled: false, dnu: 7, days: [], fetchedAt: null, error: null });
   check('řekne, že chybí přihlášení',

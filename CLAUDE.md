@@ -33,3 +33,7 @@
   žádná pauza ani „Klepni"; po chybě to zkusí sám znovu za 30 s. Doma bere most snímky přímo
   z kamer Hikvision (`kamera` v konfiguraci na NASu; CPU NASu ~7 %, snímek 0,2–0,9 s); bez toho
   by šly ze Surveillance Station (jen klíčové snímky ~15 s, CPU 40–60 %). Změř `kamery-most.js --mereni`.
+- **Cesta do práce:** server sám zapisuje do iCloud kalendáře Flying událost „Cesta do práce“ (1:30 před
+  nástupem, UID `smghome-cesta-…`, `cestyPlan` / `cestySynchronizuj`). Nástup = první služba bloku
+  začínající v Praze (`PRG-XXX`: lety i školení CRM/UPRT/SEC/ATT/TRI… `PRG-PRG`); CBT je doma, lety
+  odjinud a zpáteční lety cestu nemají. V appce modře šrafovaně. Vypnout `CESTA_DO_PRACE=0`.

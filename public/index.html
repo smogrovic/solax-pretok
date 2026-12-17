@@ -17193,7 +17193,13 @@ function kalBarva(kal, i) {
 }
 // Barva jedné události. Většinou je to barva sloupce; události ze slitých
 // kalendářů (Flying u Lukáše, Škola u Zuzky) mají barvu svého původního kalendáře.
+// Cestu do práce zapisuje do Flying appka sama: modře a šrafovaně, ať se od služeb liší
+const KAL_CESTA = '#2f6fdb';
+function kalSrafa(barva, a1, a2) {
+  return `repeating-linear-gradient(135deg, ${kalSvetle(barva, a1)} 0 5px, ${kalSvetle(barva, a2)} 5px 10px)`;
+}
 function kalBarvaU(u, kal, i) {
+  if (u && u.cesta) return KAL_CESTA;
   if (u && u.puvod) return kalBarva({ nazev: u.puvod, barva: u.barva }, i || 0);
   return kalBarva(kal || { nazev: u && u.kalendar, barva: u && u.barva }, i || 0);
 }
@@ -17737,7 +17743,7 @@ function renderKalDen() {
         const vzor = KAL_TEXT[String(barva).toLowerCase()];
         b.style.color = vzor ? vzor.nazev : kalCitelna(barva, 0.14);
         b.style.borderLeftColor = barva;
-        b.style.background = kalSvetle(barva, vzor ? vzor.alfa : 0.14);
+        b.style.background = u.cesta ? kalSrafa(barva, 0.30, 0.08) : kalSvetle(barva, vzor ? vzor.alfa : 0.14);
         b.addEventListener('click', e => { e.stopPropagation(); kalDetailOtevri(u); });
         const jm = document.createElement('b');
         jm.textContent = u.nazev;
@@ -17864,7 +17870,8 @@ function renderKalPrehled() {
       r.addEventListener('click', e => { e.stopPropagation(); kalDetailOtevri(u); });
       const tecka = document.createElement('span');
       tecka.className = 'kal-p-tecka';
-      tecka.style.background = kalBarvaU(u);
+      tecka.style.background = u.cesta ? `repeating-linear-gradient(135deg, ${KAL_CESTA} 0 1.5px, transparent 1.5px 3px)` : kalBarvaU(u);
+      if (u.cesta) tecka.style.boxShadow = `inset 0 0 0 1px ${KAL_CESTA}`;
       r.appendChild(tecka);
       if (!u.celodenni) {
         const cas = document.createElement('span');
