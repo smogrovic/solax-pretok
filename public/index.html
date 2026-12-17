@@ -2899,6 +2899,8 @@
   body[data-rezim="miky"] .jen-full,
   body[data-rezim="elenka"] .jen-full{display:none !important;}
   body[data-rezim="full"] .jen-deti{display:none !important;}
+  /* Zuzka: plná appka, ale v Log/Nastavení jen to podstatné */
+  body[data-profil="zuzka"] .ne-zuzka{display:none !important;}
   .rezim-karta{width:100%;display:flex;flex-direction:column;gap:8px;}
   .rezim-btns{display:flex;gap:8px;width:100%;}
   .rezim-btn{
@@ -4129,20 +4131,20 @@
   <!-- Stránka: Log/Nastavení (dřív Logika automatiky; log je nahoře pod rozbalením) -->
   <div class="slide" data-title="Log/Nastavení">
     <div class="page">
-      <button class="sbal-btn jen-full" data-sbal="log" type="button" aria-expanded="false">Log<i>▾</i></button>
-      <div class="card log-card jen-full" data-sbal-obsah="log">
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="log" type="button" aria-expanded="false">Log<i>▾</i></button>
+      <div class="ne-zuzka card log-card jen-full" data-sbal-obsah="log">
         <div class="log-list" id="logList">
           <div class="log-empty">Zatím žádné záznamy</div>
         </div>
       </div>
 
       <!-- Výpis asistenta patří k ostatním výpisům, ne mezi ovládání -->
-      <div class="card lockable asst-log-card jen-full" data-sbal-obsah="log" id="asstLogCard" style="display:none;">
+      <div class="ne-zuzka card lockable asst-log-card jen-full" data-sbal-obsah="log" id="asstLogCard" style="display:none;">
         <div class="asst-log-title">Co asistent udělal</div>
         <div class="asst-log" id="asstLog"></div>
       </div>
 
-      <div class="card log-card jen-full" data-sbal-obsah="log">
+      <div class="ne-zuzka card log-card jen-full" data-sbal-obsah="log">
         <div class="graph-title">Výpadky</div>
         <div class="log-list" id="outageList">
           <div class="log-empty">Zatím žádné výpadky</div>
@@ -4150,10 +4152,10 @@
       </div>
 
       <!-- Všechno, co je potřeba k hledání chyby, na jedno klepnutí -->
-      <button class="sbal-btn jen-full" data-sbal-obsah="log" id="diagBtn" type="button">Zkopírovat diagnostiku<i id="diagStav">▾</i></button>
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal-obsah="log" id="diagBtn" type="button">Zkopírovat diagnostiku<i id="diagStav">▾</i></button>
       <textarea class="diag-zaloha jen-full" id="diagZaloha" readonly hidden></textarea>
 
-      <div class="store-note jen-full" data-sbal-obsah="log" id="storeNote"></div>
+      <div class="ne-zuzka store-note jen-full" data-sbal-obsah="log" id="storeNote"></div>
 
       <!-- Přepínač je vidět ve všech režimech — jinak by z dětského nebyla cesta zpět -->
       <div class="card">
@@ -4165,8 +4167,8 @@
       </div>
 
       <!-- Záloha do souboru: data i aplikace (bez hesel a přihlášení) -->
-      <button class="sbal-btn jen-full" data-sbal="zaloha" type="button" aria-expanded="false">Záloha<i>▾</i></button>
-      <div class="card jen-full" id="zalohaKarta" data-sbal-obsah="zaloha">
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="zaloha" type="button" aria-expanded="false">Záloha<i>▾</i></button>
+      <div class="ne-zuzka card jen-full" id="zalohaKarta" data-sbal-obsah="zaloha">
         <div class="zaloha-btns">
           <button class="sek-btn" id="zalohaStahnout" type="button">⬇️ Stáhnout zálohu (data + aplikace)</button>
           <button class="sek-btn" id="zalohaObnovit" type="button">⬆️ Obnovit data ze zálohy</button>
@@ -4177,8 +4179,8 @@
 
       <!-- Data k analýze: jeden balíček se vším, co server sbírá (topení, sauna, pokoje,
            bojlery, wallbox, bazén, síť, pračka + sušička). Hlavní je topení a sauna. -->
-      <button class="sbal-btn jen-full" data-sbal="analyza" type="button" aria-expanded="false">Data k analýze<i>▾</i></button>
-      <div class="card stats-card jen-full" id="analyzaKarta" data-sbal-obsah="analyza">
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="analyza" type="button" aria-expanded="false">Data k analýze<i>▾</i></button>
+      <div class="ne-zuzka card stats-card jen-full" id="analyzaKarta" data-sbal-obsah="analyza">
         <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až dva roky zpátky). Tlačítkem se zkopíruje všechno najednou i s návodem pro AI — pošli to Claudovi.</div>
         <button class="sbal-btn" id="analyzaKopirBtn" type="button">Zkopírovat data k analýze<i id="analyzaStav">▾</i></button>
         <textarea class="diag-zaloha" id="analyzaZaloha" readonly hidden></textarea>
@@ -4214,16 +4216,16 @@
       </div>
 
       <!-- Velikost aplikace a limity služeb — jen pro správce (server ostatním vrací 403) -->
-      <button class="sbal-btn nedostupna" data-sbal="velikost" id="velikostBtn" type="button" aria-expanded="false">Velikost aplikace<i>▾</i></button>
-      <div class="card nedostupna" id="velikostKarta" data-sbal-obsah="velikost">
+      <button class="ne-zuzka sbal-btn nedostupna" data-sbal="velikost" id="velikostBtn" type="button" aria-expanded="false">Velikost aplikace<i>▾</i></button>
+      <div class="ne-zuzka card nedostupna" id="velikostKarta" data-sbal-obsah="velikost">
         <div id="velikostObsah"></div>
         <div class="rezim-hint" id="velikostPozn"></div>
       </div>
 
       <!-- Kamery: jde toto zařízení na NAS po domácí síti, nebo přes internet (Render)?
            Jen pro ty, kdo kamery smí vidět (server ostatním vrací 403) -->
-      <button class="sbal-btn nedostupna" data-sbal="kameryinfo" id="kameryInfoBtn" type="button" aria-expanded="false">Kamery — odkud jdou<i>▾</i></button>
-      <div class="card nedostupna" id="kameryInfoKarta" data-sbal-obsah="kameryinfo">
+      <button class="ne-zuzka sbal-btn nedostupna" data-sbal="kameryinfo" id="kameryInfoBtn" type="button" aria-expanded="false">Kamery — odkud jdou<i>▾</i></button>
+      <div class="ne-zuzka card nedostupna" id="kameryInfoKarta" data-sbal-obsah="kameryinfo">
         <div id="kameryInfoObsah"></div>
         <div class="rezim-hint" id="kameryInfoPozn"></div>
       </div>
@@ -4248,8 +4250,8 @@
       </div>
 
       <!-- BMW: která pole auto posílá (jen názvy, bez hodnot) — podklad pro výběr do karty -->
-      <button class="sbal-btn jen-full" data-sbal="bmwpole" type="button" aria-expanded="false">BMW — co auto posílá<i>▾</i></button>
-      <div class="card jen-full" id="bmwPoleKarta" data-sbal-obsah="bmwpole">
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="bmwpole" type="button" aria-expanded="false">BMW — co auto posílá<i>▾</i></button>
+      <div class="ne-zuzka card jen-full" id="bmwPoleKarta" data-sbal-obsah="bmwpole">
         <div class="rezim-hint">Jen názvy polí, typ a kolikrát přišly — žádné hodnoty ani poloha. Za pár dní ježdění to zkopíruj a pošli Claudovi.</div>
         <div class="bmw-form">
           <button class="bmw-tl" id="bmwPoleNacist" type="button">Načíst</button>
@@ -4259,7 +4261,7 @@
         <div class="bmw-pole-seznam" id="bmwPoleSeznam"></div>
       </div>
 
-      <div class="card logic-card">
+      <div class="card logic-card ne-zuzka">
         <div class="logic-sec" data-rezim="full">
           <div class="logic-h">Obecné</div>
           <ul class="logic-list">
@@ -4429,8 +4431,8 @@
       </div>
 
       <!-- Pokyny ze zkratek iPhonu: zkratka jen oznámí událost, co se stane, je tady -->
-      <button class="sbal-btn" data-rezim="full" data-sbal="zkratky" type="button" aria-expanded="false">Pokyny ze zkratek iPhonu<i>▾</i></button>
-      <div class="card" data-rezim="full" id="zkratkyKarta" data-sbal-obsah="zkratky">
+      <button class="ne-zuzka sbal-btn" data-rezim="full" data-sbal="zkratky" type="button" aria-expanded="false">Pokyny ze zkratek iPhonu<i>▾</i></button>
+      <div class="ne-zuzka card" data-rezim="full" id="zkratkyKarta" data-sbal-obsah="zkratky">
         <div id="zkratkyObsah"></div>
         <div class="rezim-hint" id="zkratkyHint"></div>
       </div>
@@ -4811,6 +4813,10 @@ function sbalPripoj() {
 // Proti dětem, co appku jen používají, to stačí; na víc se tím nespoléhá.
 const REZIMY = {
   full:   { jmeno: 'Full' },
+  // Lukáš a Zuzka jsou plná appka (vše jako Full) s malými rozdíly:
+  // Lukáš otevře appku vždy na Auta/Wallbox, Zuzka má v Log/Nastavení jen to podstatné
+  lukas:  { jmeno: 'Lukáš', zaklad: 'full', popis: 'profil Lukáš' },
+  zuzka:  { jmeno: 'Zuzka', zaklad: 'full', popis: 'profil Zuzka' },
   miky:   { jmeno: 'Miky',   pokoj: 'miky',   popis: 'Mikyho pokoj' },
   elenka: { jmeno: 'Elenka', pokoj: 'elenka', popis: 'Elenčin pokoj' }
 };
@@ -4822,7 +4828,11 @@ function rezimNacti() {
   } catch { return 'full'; }
 }
 
+// rezimApky = co appka ukazuje (full / miky / elenka), rezimProfil = kdo ji drží
+// (full / lukas / zuzka — u dětí full). Zbytek appky zná jen rezimApky.
+let rezimProfil = 'full';
 let rezimApky = rezimNacti();
+if (REZIMY[rezimApky].zaklad) { rezimProfil = rezimApky; rezimApky = REZIMY[rezimApky].zaklad; }
 const rezimPokoj = () => REZIMY[rezimApky].pokoj || null;
 
 // Teplotní automatika je nahoře na stránce Klima. Klima je jen pro full, dítě ale
@@ -4840,10 +4850,12 @@ function rezimPresunTempAuto() {
 
 function pouzijRezim(novy) {
   if (novy && REZIMY[novy]) {
-    rezimApky = novy;
+    rezimProfil = REZIMY[novy].zaklad ? novy : 'full';
+    rezimApky = REZIMY[novy].zaklad || novy;
     try { localStorage.setItem('rezimApky', novy); } catch {}
   }
   document.body.dataset.rezim = rezimApky;
+  document.body.dataset.profil = rezimProfil;
   for (const slide of sliderWrap.querySelectorAll('.slide')) {
     const povolene = (slide.dataset.rezim || '').trim();
     slide.hidden = !!povolene && !povolene.split(/\s+/).includes(rezimApky);
@@ -4876,7 +4888,8 @@ function rezimRenderPrepinac() {
   for (const [klic, def] of Object.entries(REZIMY)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'rezim-btn' + (klic === rezimApky ? ' aktivni' : '');
+    const aktivni = rezimApky === 'full' ? klic === rezimProfil : klic === rezimApky;
+    b.className = 'rezim-btn' + (aktivni ? ' aktivni' : '');
     b.dataset.rezim = klic;
     b.textContent = def.jmeno;
     b.addEventListener('click', () => rezimZeptej(klic));
@@ -4884,7 +4897,8 @@ function rezimRenderPrepinac() {
   }
   if (rezimHintEl) {
     rezimHintEl.textContent = rezimApky === 'full'
-      ? 'Full ukazuje celou appku. Miky a Elenka nechají jen ten jeden pokoj — pro mobil do dětské ruky.'
+      ? 'Full ukazuje celou appku. Lukáš je totéž, jen se appka otevře na Auta/Wallbox; Zuzka má v Log/Nastavení jen to podstatné.'
+        + ' Miky a Elenka nechají jen ten jeden pokoj — pro mobil do dětské ruky.'
       : `Zapnutý je ${REZIMY[rezimApky].popis}. Zpátky na Full se dostaneš tímhle přepínačem.`;
   }
 }
@@ -4911,12 +4925,12 @@ async function rezimOverKod(klic, kod) {
 }
 
 function rezimZeptej(klic) {
-  if (klic === rezimApky) return;
+  if (klic === (rezimApky === 'full' ? rezimProfil : rezimApky)) return;
   const def = REZIMY[klic];
   potvrzZeptej(
     klic === 'full' ? 'Přepnout na plnou appku?' : `Přepnout na ${def.popis}?`,
-    klic === 'full'
-      ? 'Vrátí se všechny stránky a celé ovládání domu. Zadej kód.'
+    klic === 'full' || def.zaklad
+      ? 'Celá appka a celé ovládání domu. Zadej kód.'
       : `Zůstane jen ${def.popis}: žaluzie, teplotní automatika, teplota bazénu a světlo. Zbytek appky zmizí. Zadej kód.`,
     kod => rezimOverKod(klic, kod),
     // Na dvacet vteřin se kód v klidu napsat nedá
@@ -18391,6 +18405,24 @@ window.addEventListener('resize', updateDots);
 sbalPripoj();
 // Režim se nasadí hned při startu — jinak by dítěti na okamžik probliklo všechno
 pouzijRezim();
+
+// Lukáš: po otevření appky vždy stránka Auta/Wallbox — při startu i po návratu
+// do appky, když byla aspoň 5 minut na pozadí (iPhone appku jen uspí, nezavře).
+// Jen na telefonu: iPad na zdi má svůj výchozí kalendář.
+function lukasNaWallbox() {
+  if (rezimProfil !== 'lukas' || viditelnychStranek() > 1) return;
+  const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
+  const i = slides.findIndex(x => x.dataset.title === 'Auta/Wallbox');
+  if (i < 0) return;
+  sliderWrap.scrollTo({ left: stranaNaStred(i) });
+  slides[i].scrollTo({ top: 0 });
+}
+requestAnimationFrame(() => bezpecne(lukasNaWallbox));
+let lukasSkrytoOd = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { lukasSkrytoOd = Date.now(); return; }
+  if (lukasSkrytoOd && Date.now() - lukasSkrytoOd >= 5 * 60000) bezpecne(lukasNaWallbox);
+});
 
 // ---------- iPad na zdi: doma je kalendář ----------
 // Na zdi se appka skoro pořád jen kouká — kalendář je to, co má být vidět, když

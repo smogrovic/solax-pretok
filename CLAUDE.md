@@ -46,3 +46,10 @@
   Do příjezdu i5 jede stejná logika s VW (`evAuto`: baterie z mostu, 10,4 kWh, 3,6 kW, cíl 100 %);
   po staru jen s `WB_STARA_LOGIKA=1`. VIN i5 jen v Render env `I5_VIN` → údaje karty v Termínech.
   Názvy polí baterie (`BMW_EV_SOC`) ověřit, až auto přijede. Fotku i5 pošle uživatel.
+- **Režim aplikace:** Full, **Lukáš**, **Zuzka**, Miky, Elenka (na zařízení, `localStorage.rezimApky`).
+  Lukáš a Zuzka jsou plná appka (`rezimApky = 'full'`, profil v `rezimProfil` / `body[data-profil]`):
+  Lukáš na telefonu otevře appku vždy na Auta/Wallbox (i po 5 min na pozadí), Zuzka nevidí v
+  Log/Nastavení třídu `.ne-zuzka` (log, záloha, analýza, velikost, kamery, BMW pole, logika, zkratky).
+- **Nabíjení k analýze** (`state.wbNabijeni`, od 17. 12. 2026 i podrobnosti jen v `/api/analyza`):
+  auto (vw/i5), proc, nabijeloMin, prumW, venkuC, baterieC, rezimyMin, kwhDoBaterie, ucinnost, krivka.
+  Zatím VW; až uživatel napíše, že připojuje i5, zkontrolovat, že se data sbírají pro i5.

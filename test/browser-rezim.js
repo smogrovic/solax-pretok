@@ -279,7 +279,7 @@ setTimeout(async () => {
 
   R.push('\\n6) Cesta zpátky');
   check('přepínač je vidět i v dětském režimu',
-    document.querySelectorAll('#rezimBtns .rezim-btn').length, 3);
+    document.querySelectorAll('#rezimBtns .rezim-btn').length, 5);
   check('  a ví se, který režim běží',
     document.querySelector('#rezimBtns .rezim-btn.aktivni').dataset.rezim, 'miky');
   // Přepnutí chce kód. Ověřuje ho server, takže v téhle stránce nikde není —
@@ -335,6 +335,21 @@ setTimeout(async () => {
   check('  a načte se zpátky', rezimNacti(), 'elenka');
   localStorage.setItem('rezimApky', 'nesmysl');
   check('nesmysl se nebere', rezimNacti(), 'full');
+  pouzijRezim('full');
+
+  R.push('\\n8) Profily Lukáš a Zuzka');
+  check('pět tlačítek', [...document.querySelectorAll('#rezimBtns .rezim-btn')].map(b => b.textContent).join(','), 'Full,Lukáš,Zuzka,Miky,Elenka');
+  pouzijRezim('zuzka');
+  check('Zuzka = plná appka', rezimApky + ' ' + document.body.dataset.rezim + ' ' + document.body.dataset.profil, 'full full zuzka');
+  check('  svítí tlačítko Zuzka', document.querySelector('#rezimBtns .rezim-btn.aktivni').textContent, 'Zuzka');
+  check('  Log/Nastavení bez logu, zálohy a analýzy', ['analyzaKarta', 'zalohaKarta', 'bmwPoleKarta'].map(id => getComputedStyle(document.getElementById(id)).display).join(','), 'none,none,none');
+  check('  Režim aplikace a notifikace zůstanou', getComputedStyle(document.getElementById('rezimBtns').closest('.card')).display !== 'none', true);
+  check('  uloží se a načte', localStorage.getItem('rezimApky') + ' ' + rezimNacti(), 'zuzka zuzka');
+  pouzijRezim('lukas');
+  check('Lukáš = plná appka', rezimApky + ' ' + document.body.dataset.profil, 'full lukas');
+  check('  Lukáš vidí analýzu', getComputedStyle(document.getElementById('analyzaKarta')).display !== 'none' || document.getElementById('analyzaKarta').hasAttribute('hidden'), true);
+  pouzijRezim('miky');
+  check('dítě: profil zpět na full', rezimApky + ' ' + document.body.dataset.profil, 'miky full');
   pouzijRezim('full');
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 

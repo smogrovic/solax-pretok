@@ -1447,10 +1447,29 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   n.do = now;
   n.maxW = Math.max(n.maxW || 0, Math.round(wbW));
   // BMW i5: baterie na začátku a na konci nabíjení (kWh do auta vs. z wallboxu = ztráty)
-  const soc = typeof evAktivni === 'function' && evAktivni() ? evSocOdhad(now) : null;
+  const ev = typeof evAktivni === 'function' && evAktivni();
+  const soc = ev ? evSocOdhad(now) : null;
   if (soc) {
     if (typeof n.socOd !== 'number') n.socOd = Math.round(soc.pct);
     n.socDo = Math.round(soc.pct);
+  }
+  // Podrobnosti k analýze (od 12/2026): které auto, proč se nabíjelo, jak dlouho,
+  // při jaké teplotě, v jakém režimu wallboxu a křivka výkonu a baterie
+  if (ev && !n.auto) { n.auto = evAuto().id; n.proc = evTarget(now).proc; }
+  n.min = (n.min || 0) + dtH * 60;
+  const pocasi = state.weather;
+  if (pocasi && typeof pocasi.tempC === 'number' && typeof cerstve === 'function' && cerstve(pocasi.fetchedAt, 2 * 3600000)) {
+    n.tSum = (n.tSum || 0) + pocasi.tempC * dtH; n.tH = (n.tH || 0) + dtH;
+  }
+  const tBat = ev ? evTeplotaBaterie() : null;
+  if (tBat !== null) { n.bSum = (n.bSum || 0) + tBat * dtH; n.bH = (n.bH || 0) + dtH; }
+  const rezim = state.wallbox && state.wallbox.mode;
+  if (rezim) { if (!n.rez) n.rez = {}; n.rez[rezim] = (n.rez[rezim] || 0) + dtH * 60; }
+  if (!n.krivka) n.krivka = [];
+  const odZac = Math.round((now - n.od) / 60000);
+  const posl = n.krivka[n.krivka.length - 1];
+  if ((!posl || odZac - posl[0] >= 5) && n.krivka.length < 300) {
+    n.krivka.push([odZac, Math.round(wbW), soc ? Math.round(soc.pct) : null]);
   }
   // Bez známého tarifu (nemělo by nastat) se síť počítá jako VT — dražší, ať odhad nepodceňuje
   const kam = nt === true ? 'nt' : 'vt';
@@ -1460,18 +1479,33 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   hh[0] += pv; hh[kam === 'nt' ? 1 : 2] += zeSite;
 }
 // Pro appku a export: Wh zaokrouhlené, cena podle ceníku (FVE zdarma)
-function nabijeniVen(n) {
+function nabijeniVen(n, podrobne = false) {
   const r = x => Math.round(x);
   const hod = {};
   for (const [h, v] of Object.entries(n.hod || {})) hod[h] = v.map(r);
   const kwh = (n.pv + n.nt + n.vt) / 1000;
-  return { od: n.od, do: n.do, kwh: Math.round(kwh * 100) / 100, pvWh: r(n.pv), ntWh: r(n.nt), vtWh: r(n.vt), maxW: n.maxW || 0,
+  const out = { od: n.od, do: n.do, kwh: Math.round(kwh * 100) / 100, pvWh: r(n.pv), ntWh: r(n.nt), vtWh: r(n.vt), maxW: n.maxW || 0,
     cenaKc: Math.round((n.nt / 1000 * CENIK.nt + n.vt / 1000 * CENIK.vt) * 100) / 100, hod,
     ...(typeof n.socOd === 'number' ? { socOd: n.socOd, socDo: n.socDo } : {}) };
+  if (!podrobne) return out;
+  // Jen do analýzy (křivka je dlouhá): auto, proč, minuty nabíjení, průměrný výkon,
+  // teploty, režimy wallboxu a kolik kWh skončilo v baterii (účinnost)
+  if (n.auto) { out.auto = n.auto; out.proc = n.proc || null; }
+  if (n.min) { out.nabijeloMin = r(n.min); out.prumW = r(kwh * 1000 / (n.min / 60)); }
+  if (n.tH) out.venkuC = Math.round(n.tSum / n.tH * 10) / 10;
+  if (n.bH) out.baterieC = Math.round(n.bSum / n.bH * 10) / 10;
+  if (n.rez) out.rezimyMin = Object.fromEntries(Object.entries(n.rez).map(([k, v]) => [k, r(v)]));
+  if (typeof n.socOd === 'number' && n.auto) {
+    const kap = n.auto === 'i5' ? EV_KAPACITA_KWH : (Number(process.env.VW_KAPACITA_KWH) || 10.4);
+    out.kwhDoBaterie = Math.round((n.socDo - n.socOd) / 100 * kap * 100) / 100;
+    if (kwh > 0.5 && out.kwhDoBaterie > 0) out.ucinnost = Math.round(out.kwhDoBaterie / kwh * 100) / 100;
+  }
+  if (n.krivka && n.krivka.length) out.krivka = n.krivka;
+  return out;
 }
-function nabijeniPayload(pocet = 30) {
+function nabijeniPayload(pocet = 30, podrobne = false) {
   return { cenik: { vt: CENIK.vt, nt: CENIK.nt, nazev: CENIK.nazev, hdoNt: HDO_NT },
-    nabijeni: (state.wbNabijeni || []).slice(-pocet).map(nabijeniVen) };
+    nabijeni: (state.wbNabijeni || []).slice(-pocet).map(n => nabijeniVen(n, podrobne)) };
 }
 function recordPoolDay(poolW, zbylyImportW, dtH) { recordDen('poolDays', poolW, zbylyImportW, dtH); }
 function recordUsageDay(loadW, zbylyImportW, dtH) { recordDen('usageDays', loadW, zbylyImportW, dtH); }
@@ -5003,7 +5037,7 @@ function analyzaNavod() {
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
-    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT).'
+    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.'
   ];
 }
 function analyzaPayload(now = Date.now()) {
@@ -5019,7 +5053,7 @@ function analyzaPayload(now = Date.now()) {
     spotreba: { mesice: sp.mesice, cenik: sp.cenik },
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
       dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
-    nabijeni: nabijeniPayload(NAB_MAX),
+    nabijeni: nabijeniPayload(NAB_MAX, true),
     zaznamy: topeniExportZaznamy()
   };
 }
@@ -10850,6 +10884,15 @@ function evSocZdroj() {
   const a = typeof autoStav !== 'undefined' ? autoStav : null;
   if (a && typeof a.soc === 'number') {
     return { pct: a.soc, t: Date.parse(a.zmerenoV) || (typeof autoKdy === 'number' && autoKdy) || Date.now() };
+  }
+  return null;
+}
+// Teplota trakční baterie (jen i5, jen když ji auto posílá; 12V baterie ne)
+function evTeplotaBaterie(at = Date.now()) {
+  if (!evJeI5()) return null;
+  for (const [k, x] of Object.entries(state.bmwHodnotyEv || {})) {
+    if (/electricalSystem/.test(k) || !/batter/i.test(k) || !/temp/i.test(k)) continue;
+    if (x && typeof x.v === 'number' && x.v > -40 && x.v < 80 && at - x.t <= 3600000) return x.v;
   }
   return null;
 }

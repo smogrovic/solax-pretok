@@ -53,6 +53,14 @@ nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
   check('po delší pauze nové nabíjení', [st.wbNabijeni.length, st.wbNabijeni[1].pv, st.wbNabijeni[1].nt].join(' '), '2 1750 0');
   h.api.recordNabijeni(4000, 4000, 0.25, null, T + 105 * M);      // tarif neznámý → počítá se jako VT
   check('neznámý tarif = VT', st.wbNabijeni[1].vt, 1000);
+  // Podrobnosti k analýze: minuty, režim wallboxu, teplota, křivka
+  st.wallbox = { mode: 'fast' };
+  st.weather = null;
+  const n1 = st.wbNabijeni[0];
+  check('minuty nabíjení (bez pauz)', Math.round(n1.min), 75);
+  check('  křivka po 5 min', n1.krivka.length >= 2 && n1.krivka[0][1], 7000);
+  h.api.recordNabijeni(4000, 4000, 0.25, true, T + 120 * M);
+  check('  režim wallboxu v minutách', Math.round(st.wbNabijeni[1].rez.fast), 15);
 }
 
 const HOD = 3600000;
