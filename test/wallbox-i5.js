@@ -154,6 +154,16 @@ nadpis('4) Tlačítka 100 %');
   check('  auto dobito → zpět v automatice', h.state.wbRucne, null);
 }
 
+nadpis('4b) Do příjezdu i5 nabíjí VW');
+{
+  const h = build({ now: zitra('22:00'), zima: true, soc: null });
+  h.state.bmwOauth = null;
+  const p = h.api.evPayload();
+  check('auto u wallboxu je VW', p.auto, 'VW Multivan');
+  check('  plug-in hybrid se nabíjí do 100 %', p.cil, 100);
+  check('  zima v NT FAST i bez baterie', h.api.evTarget().mode, 'fast');
+}
+
 nadpis('5) Baterie dopočítaná z wallboxu');
 {
   const t0 = zitra('22:00');

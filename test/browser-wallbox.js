@@ -115,7 +115,7 @@ function stav(d) {
   check('  a starý přepínač ano', document.querySelector('.wb-mode-toggle').hidden, false);
   const cesta = Date.now() + 8 * 3600000;
   stav({ ev: { soc: 46, socOdhad: false, cil: 80, pryc: false, cesta, cilCesta: 80, prace100: false, rucne: null,
-    mode: 'fast', proc: 'zima-nt', plan: { kwh: 38.7, od: Date.now() + 3600000, do: Date.now() + 5 * 3600000, stihne: true },
+    mode: 'fast', proc: 'zima-nt', auto: 'BMW i5', plan: { kwh: 38.7, od: Date.now() + 3600000, do: Date.now() + 5 * 3600000, stihne: true },
     nt: true, hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], kapacita: 81 } });
   check('s i5 blok vidět', box.hidden, false);
   check('  starý přepínač i Pracovní den schované', document.querySelector('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');

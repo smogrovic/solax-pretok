@@ -37,6 +37,12 @@ nadpis('1) Výchozí data');
   // Repo je veřejné: žádné VIN (17 znaků), SPZ ani číslo karty
   check('žádné VIN ve výchozích datech', /\b[A-HJ-NPR-Z0-9]{17}\b/.test(vse), false);
   check('žádná SPZ', /\b\d[A-Z]{1,2}\d?\s?\d{3,4}\b/.test(vse), false);
+  {
+    process.env.I5_VIN = 'WBA00000000000000';
+    const hv = build();
+    check('VIN i5 z Renderu do údajů (jde kopírovat)', /^VIN: WBA00000000000000$/m.test(hv.api.terminyData().karty.find(k => k.id === 'i5').udaje), true);
+    delete process.env.I5_VIN;
+  }
   check('výchozí data se ověřením nezmění', JSON.stringify(h.api.terminyOver(t.karty).karty), JSON.stringify(t.karty));
   check('kontrola běží hodinově', h.plan[0], 3600000);
   const ock = t.karty.find(k => k.id === 'ockovani');

@@ -3682,7 +3682,7 @@
           <span class="wb-mode-opt" id="wbModeAuto">AUTO</span>
         </div>
         <div class="wb-ev" id="wbEvBox" hidden>
-          <div class="wb-ev-soc"><b id="wbEvSoc">BMW i5</b><span id="wbEvCil"></span></div>
+          <div class="wb-ev-soc"><b id="wbEvSoc">Auto</b><span id="wbEvCil"></span></div>
           <div class="wb-ev-bar"><div id="wbEvBarFill"></div><i id="wbEvBarCil"></i></div>
           <div class="wb-ev-seg">
             <button type="button" id="wbEvAuto">Automatika</button>
@@ -9830,7 +9830,7 @@ function renderWbEv() {
   }
   if (!ev) return;
   const soc = typeof ev.soc === 'number' ? ev.soc : null;
-  document.getElementById('wbEvSoc').textContent = `BMW i5 · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
+  document.getElementById('wbEvSoc').textContent = `${ev.auto || 'Auto'} · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
   const cilTed = ev.rucne && ev.rucne.zdroj === 'hned' ? 100 : (ev.cesta && ev.prace100 ? 100 : ev.cil);
   document.getElementById('wbEvCil').textContent = `cíl ${cilTed} %${ev.pryc ? ' · Jsme pryč' : ''}`;
   document.getElementById('wbEvBarFill').style.width = (soc === null ? 0 : Math.min(100, soc)) + '%';

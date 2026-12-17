@@ -1592,7 +1592,7 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
   const sol = state.solax;
   if (sol && cerstve(sol.fetchedAt)) pridej('baterieSoc', sol.batterySoc);
   // BMW i5: baterie (z posledních 6 h), najeto a dojezd — spotřeba podle teploty
-  if (typeof evAktivni === 'function' && evAktivni()) {
+  if (state.bmwOauth && state.bmwOauth.vinEv) {
     const ev = bmwShrnutiEv();
     if (ev.socKdy && now - ev.socKdy <= 6 * 3600000) pridej('i5Soc', ev.socPct);
     pridej('i5Km', ev.km);
@@ -3413,6 +3413,11 @@ function terminyData() {
     try { uprav(t); } catch {}
     t.migrace.push(nazev);
   }
+  // VIN i5 z Render → Environment (I5_VIN) do údajů karty, ať jde kopírovat jako
+  // u ostatních aut. Do repozitáře VIN nepatří (je veřejný). Jen když tam ještě není.
+  const vinI5 = (process.env.I5_VIN || '').trim().toUpperCase();
+  const i5 = /^[A-HJ-NPR-Z0-9]{17}$/.test(vinI5) && t.karty.find(k => k.id === 'i5');
+  if (i5 && !/^\s*VIN\s*:/im.test(i5.udaje || '')) i5.udaje = terminyUdajNastav(i5.udaje, 'VIN', vinI5);
   const ock = t.karty.find(k => k.id === 'ockovani');
   if (ock && !Array.isArray(ock.skupiny)) {
     ock.skupiny = TERMINY_OSOBY.slice();
@@ -10828,21 +10833,41 @@ const EV_SOC_CERSTVE_MS = 30 * 60000;
 const EV_CIZI_GRACE_MS = 5 * 60000;            // po vlastním přepnutí se wallboxu chvíli věří
 let evCizi = 0;
 
-function evAktivni() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
+// Nová logika jede hned i s VW (do příjezdu i5); po staru jen s WB_STARA_LOGIKA=1
+const EV_STARA_LOGIKA = process.env.WB_STARA_LOGIKA === '1';
+function evJeI5() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
+function evAktivni() { return evJeI5() || !EV_STARA_LOGIKA; }
+// Které auto u wallboxu stojí: i5, jakmile je napojené, do té doby VW Multivan
+// (plug-in hybrid: malá baterie, nabíječka v autě ~3,6 kW, nabíjí se do 100 %)
+function evAuto() {
+  if (evJeI5()) return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW, cil: EV_CIL_PCT };
+  return { id: 'vw', nazev: 'VW Multivan', kapacita: Number(process.env.VW_KAPACITA_KWH) || 10.4,
+    kw: Number(process.env.VW_NABIJENI_KW) || 3.6, cil: 100 };
+}
+// Baterie auta u wallboxu: i5 z BMW CarData, VW z mostu na NASu
+function evSocZdroj() {
+  if (evJeI5()) return typeof evSoc === 'function' ? evSoc() : null;
+  const a = typeof autoStav !== 'undefined' ? autoStav : null;
+  if (a && typeof a.soc === 'number') {
+    return { pct: a.soc, t: Date.parse(a.zmerenoV) || (typeof autoKdy === 'number' && autoKdy) || Date.now() };
+  }
+  return null;
+}
 function evNt(t) { return typeof hdoNizky === 'function' ? !!hdoNizky(t) : true; }
 
 // Baterie auta. Z CarData; když se při nabíjení dlouho neozve, dopočítá se
 // z kWh, které od posledního údaje prošly wallboxem.
 function evSocOdhad(at = Date.now()) {
-  const s = typeof evSoc === 'function' ? evSoc() : null;
+  const s = evSocZdroj();
   const wb = state.wallbox || {};
+  const kap = evAuto().kapacita;
   if (s && at - s.t <= EV_SOC_CERSTVE_MS) {
     state.evSocRef = { pct: s.pct, t: s.t, kwh: typeof wb.energy === 'number' ? wb.energy : null };
     return { pct: s.pct, odhad: false };
   }
   const r = state.evSocRef;
   if (r && typeof r.kwh === 'number' && typeof wb.energy === 'number' && wb.energy >= r.kwh && at - r.t < 24 * 3600000) {
-    return { pct: Math.min(100, r.pct + (wb.energy - r.kwh) * EV_UCINNOST / EV_KAPACITA_KWH * 100), odhad: true };
+    return { pct: Math.min(100, r.pct + (wb.energy - r.kwh) * EV_UCINNOST / kap * 100), odhad: true };
   }
   return s ? { pct: s.pct, odhad: true } : null;
 }
@@ -10860,15 +10885,17 @@ function evCile(at = Date.now()) {
   const pryc = typeof awayActive === 'function' && awayActive(at);
   const cesta = evPristiCesta(at);
   const prace100 = !!(cesta && state.evPrace100 && state.evPrace100.cesta === cesta);
-  return { zaklad: pryc ? EV_CIL_PRYC_PCT : EV_CIL_PCT, pryc, cesta, prace100, cilCesta: prace100 ? 100 : EV_CIL_PCT };
+  const cil = evAuto().cil;
+  return { zaklad: pryc ? Math.min(cil, EV_CIL_PRYC_PCT) : cil, pryc, cesta, prace100, cilCesta: prace100 ? 100 : cil };
 }
 
 // Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed
 function evPlan(at, soc, cil, deadline) {
   if (soc === null || soc === undefined || !deadline || deadline <= at) return null;
-  const kwh = Math.max(0, cil - soc) / 100 * EV_KAPACITA_KWH / EV_UCINNOST;
+  const auto = evAuto();
+  const kwh = Math.max(0, cil - soc) / 100 * auto.kapacita / EV_UCINNOST;
   if (kwh <= 0) return { kwh: 0, sloty: [], nabijTed: false, stihne: true };
-  const n = Math.ceil((kwh / EV_WB_KW * 60 + EV_REZERVA_MIN) / 15);
+  const n = Math.ceil((kwh / auto.kw * 60 + EV_REZERVA_MIN) / 15);
   const start = Math.floor(at / EV_SLOT_MS) * EV_SLOT_MS;
   const vse = [];
   for (let t = start; t < deadline && vse.length < 7 * 96; t += EV_SLOT_MS) vse.push(t);
@@ -10905,7 +10932,8 @@ function evPayload(at = Date.now()) {
     mode: t.mode, proc: t.proc,
     plan: t.plan && t.plan.sloty.length ? { kwh: Math.round(t.plan.kwh * 10) / 10, od: t.plan.sloty[0],
       do: t.plan.sloty[t.plan.sloty.length - 1] + EV_SLOT_MS, stihne: t.plan.stihne } : null,
-    nt: evNt(at), hdoNt: typeof HDO_NT !== 'undefined' ? HDO_NT : null, kapacita: EV_KAPACITA_KWH
+    nt: evNt(at), hdoNt: typeof HDO_NT !== 'undefined' ? HDO_NT : null,
+    auto: evAuto().nazev, kapacita: evAuto().kapacita
   };
 }
 
@@ -10956,7 +10984,7 @@ async function evRizeni(at = Date.now()) {
 app.post('/api/wallbox/cil', async (req, res) => {
   if (!requireAuth(req, res)) return;
   if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
-  if (!evAktivni()) return res.status(400).json({ error: 'Funguje až s připojeným BMW i5.' });
+  if (!evAktivni()) return res.status(400).json({ error: 'Wallbox jede po staru (WB_STARA_LOGIKA=1).' });
   const cil = req.body && req.body.cil;
   const now = Date.now();
   if (cil === 'prace100') {
