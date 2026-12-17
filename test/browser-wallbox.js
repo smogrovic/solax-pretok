@@ -112,13 +112,13 @@ function stav(d) {
   OUT.push('\\n5) S BMW i5');
   const box = document.getElementById('wbEvBox');
   check('bez i5 blok není vidět', box.hidden, true);
-  check('  a starý přepínač ano', document.querySelector('.wb-mode-toggle').hidden, false);
+  check('  a starý přepínač ano', document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle').hidden, false);
   const cesta = Date.now() + 8 * 3600000;
   stav({ ev: { soc: 46, socOdhad: false, cil: 80, pryc: false, cesta, cilCesta: 80, prace100: false, rucne: null,
     mode: 'fast', proc: 'zima-nt', auto: 'BMW i5', plan: { kwh: 38.7, od: Date.now() + 3600000, do: Date.now() + 5 * 3600000, stihne: true },
     nt: true, hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], kapacita: 81 } });
   check('s i5 blok vidět', box.hidden, false);
-  check('  starý přepínač i Pracovní den schované', document.querySelector('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');
+  check('  starý přepínač i Pracovní den schované', document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');
   check('  baterie a cíl', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvCil').textContent, 'BMW i5 · 46 % | cíl 80 %');
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
@@ -137,8 +137,15 @@ function stav(d) {
   document.getElementById('wbEvAuto').click();
   await wait(120);
   check('Automatika vrátí automatiku', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/auto {"auto":true}');
-  stav({ ev: null });
-  check('ev null → zase po staru', box.hidden + ' ' + document.querySelector('.wb-mode-toggle').hidden, 'true false');
+  stav({ ev: null, wbAutoU: 'vw' });
+  const stary = document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle');
+  check('ev null → zase po staru', box.hidden + ' ' + stary.hidden, 'true false');
+  check('přepínač auta: VW', document.getElementById('wbAutoUSwitch').classList.contains('on') + ' ' + document.getElementById('wbAutoUVw').classList.contains('active'), 'false true');
+  poslano = null;
+  document.getElementById('wbAutoUSwitch').click();
+  await wait(120);
+  check('  klik přepne na BMW i5', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/auto-u {"auto":"i5"}');
+  check('  přepínač auta zůstává vidět', !!document.getElementById('wbAutoUSwitch').closest('.wb-mode-toggle').hidden, false);
  } catch (e) { OUT.push('CHYBA výjimka: ' + e.message); }
 
   const bad = OUT.filter(l => l.startsWith('CHYBA')).length;

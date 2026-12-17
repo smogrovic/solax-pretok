@@ -1455,7 +1455,7 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   }
   // Podrobnosti k analýze (od 12/2026): které auto, proč se nabíjelo, jak dlouho,
   // při jaké teplotě, v jakém režimu wallboxu a křivka výkonu a baterie
-  if (ev && !n.auto) { n.auto = evAuto().id; n.proc = evTarget(now).proc; }
+  if (!n.auto) { n.auto = state.wbAutoU === 'i5' ? 'i5' : 'vw'; n.proc = ev ? evTarget(now).proc : null; }
   n.min = (n.min || 0) + dtH * 60;
   const pocasi = state.weather;
   if (pocasi && typeof pocasi.tempC === 'number' && typeof cerstve === 'function' && cerstve(pocasi.fetchedAt, 2 * 3600000)) {
@@ -1495,9 +1495,8 @@ function nabijeniVen(n, podrobne = false) {
   if (n.tH) out.venkuC = Math.round(n.tSum / n.tH * 10) / 10;
   if (n.bH) out.baterieC = Math.round(n.bSum / n.bH * 10) / 10;
   if (n.rez) out.rezimyMin = Object.fromEntries(Object.entries(n.rez).map(([k, v]) => [k, r(v)]));
-  if (typeof n.socOd === 'number' && n.auto) {
-    const kap = n.auto === 'i5' ? EV_KAPACITA_KWH : (Number(process.env.VW_KAPACITA_KWH) || 10.4);
-    out.kwhDoBaterie = Math.round((n.socDo - n.socOd) / 100 * kap * 100) / 100;
+  if (typeof n.socOd === 'number' && n.auto === 'i5') {
+    out.kwhDoBaterie = Math.round((n.socDo - n.socOd) / 100 * EV_KAPACITA_KWH * 100) / 100;
     if (kwh > 0.5 && out.kwhDoBaterie > 0) out.ucinnost = Math.round(out.kwhDoBaterie / kwh * 100) / 100;
   }
   if (n.krivka && n.krivka.length) out.krivka = n.krivka;
@@ -10766,7 +10765,9 @@ function wbSwitchPayload() {
     // Kam automatika míří teď — appka tím rozsvítí tlačítko režimu, dokud
     // nabíječka nenahlásí, co doopravdy jede
     wbTarget: typeof evAktivni === 'function' && evAktivni() ? evTarget().mode : ecWallboxTarget(),
-    // S i5: baterie, cíl, plán a ruční režim (null = po staru, VW)
+    // Které auto nabíjí (přepínač VW | BMW i5)
+    wbAutoU: state.wbAutoU === 'i5' ? 'i5' : 'vw',
+    // S i5: baterie, cíl, plán a ruční režim (null = VW po staru)
     ev: typeof evAktivni === 'function' && evAktivni() ? evPayload() : null
   };
 }
@@ -10867,26 +10868,15 @@ const EV_SOC_CERSTVE_MS = 30 * 60000;
 const EV_CIZI_GRACE_MS = 5 * 60000;            // po vlastním přepnutí se wallboxu chvíli věří
 let evCizi = 0;
 
-// Nová logika jede hned i s VW (do příjezdu i5); po staru jen s WB_STARA_LOGIKA=1
-const EV_STARA_LOGIKA = process.env.WB_STARA_LOGIKA === '1';
+// Které auto u wallboxu stojí, přepíná se v appce (přepínač VW | BMW i5):
+//  - 'vw'  — VW Multivan: wallbox po staru (okna podle dne, zima pořád FAST), baterii
+//            VW to neřeší (most ji posílá nespolehlivě),
+//  - 'i5'  — BMW i5: tahle sekce.
 function evJeI5() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
-function evAktivni() { return evJeI5() || !EV_STARA_LOGIKA; }
-// Které auto u wallboxu stojí: i5, jakmile je napojené, do té doby VW Multivan
-// (plug-in hybrid: malá baterie, nabíječka v autě ~3,6 kW, nabíjí se do 100 %)
-function evAuto() {
-  if (evJeI5()) return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW, cil: EV_CIL_PCT };
-  return { id: 'vw', nazev: 'VW Multivan', kapacita: Number(process.env.VW_KAPACITA_KWH) || 10.4,
-    kw: Number(process.env.VW_NABIJENI_KW) || 3.6, cil: 100 };
-}
-// Baterie auta u wallboxu: i5 z BMW CarData, VW z mostu na NASu
-function evSocZdroj() {
-  if (evJeI5()) return typeof evSoc === 'function' ? evSoc() : null;
-  const a = typeof autoStav !== 'undefined' ? autoStav : null;
-  if (a && typeof a.soc === 'number') {
-    return { pct: a.soc, t: Date.parse(a.zmerenoV) || (typeof autoKdy === 'number' && autoKdy) || Date.now() };
-  }
-  return null;
-}
+function evAktivni() { return state.wbAutoU === 'i5'; }
+function evAuto() { return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW, cil: EV_CIL_PCT }; }
+// Baterie i5 z BMW CarData (dokud není napojené, null)
+function evSocZdroj() { return typeof evSoc === 'function' ? evSoc() : null; }
 // Teplota trakční baterie (jen i5, jen když ji auto posílá; 12V baterie ne)
 function evTeplotaBaterie(at = Date.now()) {
   if (!evJeI5()) return null;
@@ -11023,11 +11013,31 @@ async function evRizeni(at = Date.now()) {
   }
 }
 
+// Přepínač VW | BMW i5. Přepnutí ruší ruční režimy obou logik a hned přenastaví wallbox.
+app.post('/api/wallbox/auto-u', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
+  const auto = req.body && req.body.auto;
+  if (auto !== 'vw' && auto !== 'i5') return res.status(400).json({ error: 'auto musí být vw/i5.' });
+  if (state.wbAutoU !== auto) {
+    state.wbAutoU = auto;
+    state.wbRucne = null;
+    state.wbManualUntil = 0;
+    state.wbLastTarget = null;
+    evPrevKlic = null;
+    addLog(`Wallbox: nabíjí ${auto === 'i5' ? 'BMW i5' : 'VW Multivan'}`);
+    if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  }
+  broadcast('wbAuto', wbSwitchPayload());
+  res.json(wbSwitchPayload());
+  runEnergyControl();
+});
+
 // Tlačítka „Do práce 100 %" a „100 % hned"
 app.post('/api/wallbox/cil', async (req, res) => {
   if (!requireAuth(req, res)) return;
   if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
-  if (!evAktivni()) return res.status(400).json({ error: 'Wallbox jede po staru (WB_STARA_LOGIKA=1).' });
+  if (!evAktivni()) return res.status(400).json({ error: 'Funguje jen s BMW i5 (přepínač nahoře).' });
   const cil = req.body && req.body.cil;
   const now = Date.now();
   if (cil === 'prace100') {
@@ -16327,6 +16337,7 @@ function storeSnapshot() {
     bmwHodnotyEv: state.bmwHodnotyEv || {},
     // Wallbox s i5: ruční režim drží do odpojení auta, „Do práce 100 %" do té cesty
     wbRucne: state.wbRucne || null,
+    wbAutoU: state.wbAutoU || 'vw',
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -16419,6 +16430,7 @@ function storeApplyPrimo(p) {
   if (p.bmwOauth && typeof p.bmwOauth === 'object' && !state.bmwOauth) state.bmwOauth = p.bmwOauth;
   if (p.bmwHodnoty && typeof p.bmwHodnoty === 'object' && !Object.keys(state.bmwHodnoty || {}).length) state.bmwHodnoty = p.bmwHodnoty;
   if (p.bmwHodnotyEv && typeof p.bmwHodnotyEv === 'object' && !Object.keys(state.bmwHodnotyEv || {}).length) state.bmwHodnotyEv = p.bmwHodnotyEv;
+  if ((p.wbAutoU === 'vw' || p.wbAutoU === 'i5') && !state.wbAutoU) state.wbAutoU = p.wbAutoU;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.evPrace100 && typeof p.evPrace100 === 'object' && !state.evPrace100) state.evPrace100 = p.evPrace100;
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;

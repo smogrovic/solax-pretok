@@ -29,6 +29,7 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
   let ted = now;
   h.state = {
     bmwOauth: { vinEv: 'X' },
+    wbAutoU: 'i5',
     wallbox: { status, mode, energy },
     calendar: { days: cesta ? [{ udalosti: [{ cesta: true, od: cesta, do: cesta + 90 * MIN }] }] : [] }
   };
@@ -41,7 +42,7 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
   h.api = new Function('state', 'hdoNizky', 'HDO_NT', 'evSoc', 'awayActive', 'isWinter', 'addLog', 'WB_MODE_LABELS',
     'broadcast', 'wbSwitchPayload', 'wbSetMode', 'recordWbMode', 'app', 'requireAuth', 'wallboxEnabled',
     'fmtPragueTime', 'storeUlozBrzy', 'runEnergyControl', 'Date',
-    CODE + '\n; return { evTarget, evPlan, evPayload, evRizeni, evHlidejRucne, evSocOdhad, evPristiCesta };'
+    CODE + '\n; return { evTarget, evPlan, evPayload, evRizeni, evHlidejRucne, evSocOdhad, evPristiCesta, evAktivni };'
   )(h.state, hdoNizky, HDO_NT, () => (h.soc === null ? null : { pct: h.soc, t: socT === null ? ted : socT }), () => pryc, () => zima,
     t => h.log.push(t), { fast: 'FAST', eco: 'ECO', green: 'GREEN', stop: 'STOP' },
     (typ, d) => h.zpravy.push(typ), () => ({}), async m => { h.prikazy.push(m); }, () => {},
@@ -154,14 +155,14 @@ nadpis('4) Tlačítka 100 %');
   check('  auto dobito → zpět v automatice', h.state.wbRucne, null);
 }
 
-nadpis('4b) Do příjezdu i5 nabíjí VW');
+nadpis('4b) Přepínač VW | BMW i5');
 {
-  const h = build({ now: zitra('22:00'), zima: true, soc: null });
-  h.state.bmwOauth = null;
-  const p = h.api.evPayload();
-  check('auto u wallboxu je VW', p.auto, 'VW Multivan');
-  check('  plug-in hybrid se nabíjí do 100 %', p.cil, 100);
-  check('  zima v NT FAST i bez baterie', h.api.evTarget().mode, 'fast');
+  const h = build({ now: zitra('22:00') });
+  h.state.wbAutoU = 'vw';
+  check('VW: nová logika vypnutá (jede po staru)', h.api.evAktivni(), false);
+  check('  tlačítka 100 % nejdou', (await h.volej({ cil: 'hned100' })).s, 400);
+  h.state.wbAutoU = 'i5';
+  check('BMW i5: zapnutá', h.api.evAktivni(), true);
 }
 
 nadpis('5) Baterie dopočítaná z wallboxu');

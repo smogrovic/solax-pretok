@@ -3668,6 +3668,12 @@
         <div class="lock-error"></div>
       </div>
       <div class="card lockable" data-emoji="⚡">
+        <!-- Které auto nabíjí: VW po staru, BMW i5 nová logika (server wbAutoU) -->
+        <div class="wb-mode-toggle wb-auto-u">
+          <span class="wb-mode-opt" id="wbAutoUVw">VW</span>
+          <button class="toggle-switch" id="wbAutoUSwitch" type="button" aria-label="Nabíjí VW / BMW i5"></button>
+          <span class="wb-mode-opt" id="wbAutoUI5">BMW i5</span>
+        </div>
         <div class="wb-stats">
           <div class="wb-stat">
             <div class="wb-stat-label">Výkon</div>
@@ -9663,6 +9669,7 @@ let wallboxData = null;
 let wallboxEnabledFlag = null;
 let wbAutoData = true;
 let wbEvData = null;          // wallbox s i5 (server `ev`), null = po staru
+let wbAutoUData = 'vw';       // které auto nabíjí: 'vw' (po staru) / 'i5'
 // Ranní rozhodnutí posílá server rovnou vyhodnocené: need = jestli auto ráno potřebuju,
 // until = do kdy to platí, manual = jestli je to ruční přepnutí (jinak podle dne v týdnu).
 // waiting = noc už skončila, ale čeká se, až FVE dá pvNeeded kW (jinak by ECO bralo ze sítě)
@@ -9734,6 +9741,7 @@ function applyWbSwitches(d) {
   if (!d) return;
   if (typeof d.wbAuto === 'boolean') wbAutoData = d.wbAuto;
   if ('ev' in d) wbEvData = d.ev || null;
+  if (d.wbAutoU === 'vw' || d.wbAutoU === 'i5') wbAutoUData = d.wbAutoU;
   if (typeof d.wbDayType === 'string') {
     wbMorningData = {
       dayType: d.wbDayType,
@@ -9834,10 +9842,19 @@ function wbEvPruh(ev) {
     return s;
   }));
 }
+function renderWbAutoU() {
+  const sw = document.getElementById('wbAutoUSwitch');
+  if (!sw) return;
+  const i5 = wbAutoUData === 'i5';
+  sw.classList.toggle('on', i5);
+  document.getElementById('wbAutoUVw').classList.toggle('active', !i5);
+  document.getElementById('wbAutoUI5').classList.toggle('active', i5);
+}
 function renderWbEv() {
+  renderWbAutoU();
   if (!wbEvBoxEl) return;
   const ev = wbEvData;
-  const toggle = document.querySelector('.wb-mode-toggle');
+  const toggle = wbAutoSwitchEl && wbAutoSwitchEl.closest('.wb-mode-toggle');
   wbEvBoxEl.hidden = !ev;
   if (toggle) toggle.hidden = !!ev;
   if (wbMorningBoxEl) wbMorningBoxEl.hidden = !!ev;
@@ -9903,6 +9920,10 @@ async function wbEvVolej(cesta, telo, btn) {
   }
   if (btn) btn.disabled = false;
   renderWbEv();
+}
+if (document.getElementById('wbAutoUSwitch')) {
+  document.getElementById('wbAutoUSwitch').addEventListener('click', e =>
+    wbEvVolej('/api/wallbox/auto-u', { auto: wbAutoUData === 'i5' ? 'vw' : 'i5' }, e.currentTarget));
 }
 if (wbEvBoxEl) {
   document.getElementById('wbEvAuto').addEventListener('click', e => wbEvVolej('/api/wallbox/auto', { auto: true }, e.currentTarget));
