@@ -4812,8 +4812,9 @@ function sbalPripoj() {
 // v telefonu zůstává, takže dítě s odemčeným mobilem ovládne to, co vidí.
 // Proti dětem, co appku jen používají, to stačí; na víc se tím nespoléhá.
 const REZIMY = {
-  full:   { jmeno: 'Full' },
-  // Lukáš a Zuzka jsou plná appka (vše jako Full) s malými rozdíly:
+  // „full" je jen vnitřní základ plné appky — vlastní tlačítko nemá, plná appka je Lukáš
+  full:   { jmeno: 'Full', skryty: true },
+  // Lukáš a Zuzka jsou plná appka s malými rozdíly:
   // Lukáš otevře appku vždy na Auta/Wallbox, Zuzka má v Log/Nastavení jen to podstatné
   lukas:  { jmeno: 'Lukáš', zaklad: 'full', popis: 'profil Lukáš' },
   zuzka:  { jmeno: 'Zuzka', zaklad: 'full', popis: 'profil Zuzka' },
@@ -4824,8 +4825,9 @@ const REZIMY = {
 function rezimNacti() {
   try {
     const v = localStorage.getItem('rezimApky');
-    return REZIMY[v] ? v : 'full';
-  } catch { return 'full'; }
+    // Dřívější „Full" (a cokoli neznámého) je teď Lukáš
+    return REZIMY[v] && v !== 'full' ? v : 'lukas';
+  } catch { return 'lukas'; }
 }
 
 // rezimApky = co appka ukazuje (full / miky / elenka), rezimProfil = kdo ji drží
@@ -4849,6 +4851,7 @@ function rezimPresunTempAuto() {
 }
 
 function pouzijRezim(novy) {
+  if (novy === 'full') novy = 'lukas';
   if (novy && REZIMY[novy]) {
     rezimProfil = REZIMY[novy].zaklad ? novy : 'full';
     rezimApky = REZIMY[novy].zaklad || novy;
@@ -4886,6 +4889,7 @@ function rezimRenderPrepinac() {
   if (!rezimBtnsEl) return;
   rezimBtnsEl.textContent = '';
   for (const [klic, def] of Object.entries(REZIMY)) {
+    if (def.skryty) continue;
     const b = document.createElement('button');
     b.type = 'button';
     const aktivni = rezimApky === 'full' ? klic === rezimProfil : klic === rezimApky;
@@ -4897,9 +4901,9 @@ function rezimRenderPrepinac() {
   }
   if (rezimHintEl) {
     rezimHintEl.textContent = rezimApky === 'full'
-      ? 'Full ukazuje celou appku. Lukáš je totéž, jen se appka otevře na Auta/Wallbox; Zuzka má v Log/Nastavení jen to podstatné.'
+      ? 'Lukáš a Zuzka ukazují celou appku. Lukáš se na telefonu otevře na Auta/Wallbox, Zuzka má v Log/Nastavení jen to podstatné.'
         + ' Miky a Elenka nechají jen ten jeden pokoj — pro mobil do dětské ruky.'
-      : `Zapnutý je ${REZIMY[rezimApky].popis}. Zpátky na Full se dostaneš tímhle přepínačem.`;
+      : `Zapnutý je ${REZIMY[rezimApky].popis}. Zpátky na plnou appku (Lukáš / Zuzka) se dostaneš tímhle přepínačem.`;
   }
 }
 

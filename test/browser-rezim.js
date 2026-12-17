@@ -279,13 +279,13 @@ setTimeout(async () => {
 
   R.push('\\n6) Cesta zpátky');
   check('přepínač je vidět i v dětském režimu',
-    document.querySelectorAll('#rezimBtns .rezim-btn').length, 5);
+    document.querySelectorAll('#rezimBtns .rezim-btn').length, 4);
   check('  a ví se, který režim běží',
     document.querySelector('#rezimBtns .rezim-btn.aktivni').dataset.rezim, 'miky');
   // Přepnutí chce kód. Ověřuje ho server, takže v téhle stránce nikde není —
   // dítě si ho z view-source nepřečte.
   const pinEl = document.getElementById('potvrzPin');
-  const naFull = () => document.querySelector('#rezimBtns .rezim-btn[data-rezim="full"]').click();
+  const naFull = () => document.querySelector('#rezimBtns .rezim-btn[data-rezim="lukas"]').click();
   naFull();
   check('klik se nejdřív zeptá', document.getElementById('potvrzOkno').hidden, false);
   check('  a chce kód', vidim(pinEl), true);
@@ -334,11 +334,15 @@ setTimeout(async () => {
   check('uloží se do telefonu', localStorage.getItem('rezimApky'), 'elenka');
   check('  a načte se zpátky', rezimNacti(), 'elenka');
   localStorage.setItem('rezimApky', 'nesmysl');
-  check('nesmysl se nebere', rezimNacti(), 'full');
+  check('nesmysl se nebere (= Lukáš)', rezimNacti(), 'lukas');
+  localStorage.setItem('rezimApky', 'full');
+  check('dřívější Full je teď Lukáš', rezimNacti(), 'lukas');
   pouzijRezim('full');
 
   R.push('\\n8) Profily Lukáš a Zuzka');
-  check('pět tlačítek', [...document.querySelectorAll('#rezimBtns .rezim-btn')].map(b => b.textContent).join(','), 'Full,Lukáš,Zuzka,Miky,Elenka');
+  check('čtyři tlačítka, Full není', [...document.querySelectorAll('#rezimBtns .rezim-btn')].map(b => b.textContent).join(','), 'Lukáš,Zuzka,Miky,Elenka');
+  pouzijRezim('full');
+  check('full = Lukáš', rezimProfil, 'lukas');
   pouzijRezim('zuzka');
   check('Zuzka = plná appka', rezimApky + ' ' + document.body.dataset.rezim + ' ' + document.body.dataset.profil, 'full full zuzka');
   check('  svítí tlačítko Zuzka', document.querySelector('#rezimBtns .rezim-btn.aktivni').textContent, 'Zuzka');
