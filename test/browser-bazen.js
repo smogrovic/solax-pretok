@@ -206,6 +206,12 @@ setTimeout(() => {
   bazenData = { zapisy: [], solPct: 60 };
   renderBazenZapisy();
   const sel = document.getElementById('bazenSol');
+  document.getElementById('bazenVodaKarta').closest('.slide').hidden = false;
+  const rPh = document.getElementById('bazenPh').getBoundingClientRect(), rSol = document.getElementById('bazenSol').getBoundingClientRect();
+  check('výběr Solinátoru stejně vysoký a v rovině s pH', Math.round(rPh.height) + ' ' + Math.round(rSol.height) + ' ' + (Math.abs(rPh.top - rSol.top) < 1), '44 44 true');
+  const bO = getComputedStyle(document.querySelector('[data-kryt="otevreno"]')).backgroundColor;
+  const bZ = getComputedStyle(document.querySelector('[data-kryt="zavreno"]')).backgroundColor;
+  check('Teď je otevřeno zeleně, zavřeno červeně', bO + ' | ' + bZ, 'rgb(38, 121, 58) | rgb(192, 57, 43)');
   check('Solinátor: výběr po 10 %', [...sel.options].map(o => o.value).join(','), ',0,10,20,30,40,50,60,70,80,90,100');
   check('  předvolená poslední hodnota', sel.value, '60');
   // fetch se volá hned při kliku (před prvním await)
