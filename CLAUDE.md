@@ -56,3 +56,8 @@
 - **Nabíjení k analýze** (`state.wbNabijeni`, od 17. 12. 2026 i podrobnosti jen v `/api/analyza`):
   auto (vw/i5), proc, nabijeloMin, prumW, venkuC, baterieC, rezimyMin, kwhDoBaterie, ucinnost, krivka.
   Zatím VW; až uživatel napíše, že připojuje i5, zkontrolovat, že se data sbírají pro i5.
+- **Bazén k analýze** (od 18. 12. 2026, `/api/analyza` → `bazen`): denní řada `state.bazenDny`
+  (zapisuje se o půlnoci v `updateRuntimes`: solinatorMin, filtraceMin, solinatorCilMin,
+  solinatorPct, voda/venku min–max) a ruční zápisy `state.bazenZapisy` (pH, Cl, Solinátor %) z karty
+  „Voda v bazénu — zápis" na stránce Bazén. Cíl: nastavení Solinátoru podle teploty a používání.
+  Otevření zastřešení z kamery zatím není (čeká se, která kamera ho vidí).

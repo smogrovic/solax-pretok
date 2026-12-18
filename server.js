@@ -865,6 +865,7 @@ function snapshot() {
     wbDays: state.wbDays.slice(-DEN_MAX),
     wbNabijeni: nabijeniPayload(),
     poolDays: state.poolDays,
+    bazen: typeof bazenPayload === 'function' ? bazenPayload() : null,
     usageDays: state.usageDays,
     saunaEnabled,
     sauna: saunaPayload(),
@@ -1620,6 +1621,7 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
   if (inf && cerstve(inf.fetchedAt)) pridej('bojler2C', inf.hwTemp);
   const pt = state.poolTemp;
   if (pt && typeof pt.at === 'number' && now - pt.at <= 2 * 3600000) pridej('bazenC', pt.c);
+  if (typeof bazenVzorek === 'function') bazenVzorek(now);
   const hu = state.huum;
   if (hu && cerstve(hu.fetchedAt)) pridej('saunaC', hu.temperature);
   const sol = state.solax;
@@ -4341,6 +4343,7 @@ function updateRuntimes() {
     if (state.runtime.date) {
       state.runtime.yesterday = { ms: state.runtime.ms, wh: state.runtime.wh };
       zapisSiteDen(state.runtime.date, state.runtime.wh);
+      if (typeof zapisBazenDen === 'function') zapisBazenDen(state.runtime.date, state.runtime.ms);
     }
     // Po půlnoci začíná den od nuly doopravdy — na dopočet z telefonu se nečeká
     if (state.runtime.date) runtimeCatchupDone = true;
@@ -5036,6 +5039,7 @@ function analyzaNavod() {
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
+    'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku; poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l).',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.'
   ];
 }
@@ -5053,6 +5057,9 @@ function analyzaPayload(now = Date.now()) {
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
       dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
     nabijeni: nabijeniPayload(NAB_MAX, true),
+    bazen: { dny: [...(state.bazenDny || []),
+      ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
+      zapisy: kopie(state.bazenZapisy) },
     zaznamy: topeniExportZaznamy()
   };
 }
@@ -10845,6 +10852,102 @@ if (wallboxEnabled) {
   scheduleEvery(runEnergyControl, POLL_INTERVAL_MS, 50000); // offset 50 s
 }
 
+// ---------- Bazén: denní řada a zápisy vody ----------
+// K analýze nastavení Solinátoru podle teploty a používání bazénu: každý den kolik
+// minut běžel Solinátor a filtrace (relé Bazén), cíl Solinátoru, teplota vody a venku.
+// Ručně zapsané hodnoty (pH, volný chlor, nastavení Solinátoru v %) jsou zvlášť
+// v state.bazenZapisy; den si bere poslední nastavení Solinátoru platné ten den.
+const BAZEN_DNY_MAX = 800;
+const BAZEN_ZAPISU_MAX = 1000;
+if (!Array.isArray(state.bazenDny)) state.bazenDny = [];
+if (!Array.isArray(state.bazenZapisy)) state.bazenZapisy = [];
+
+// Teplota vody a venku přes den — volá se s každým vzorkem (topeniVzorek)
+function bazenVzorek(now = Date.now()) {
+  const d = pragueDateString(now);
+  if (!state.bazenDnes || state.bazenDnes.d !== d) {
+    state.bazenDnes = { d, vN: 0, vSum: 0, vMin: null, vMax: null, tMin: null, tMax: null };
+  }
+  const x = state.bazenDnes;
+  const pt = state.poolTemp;
+  if (pt && typeof pt.c === 'number' && typeof pt.at === 'number' && now - pt.at <= 2 * 3600000) {
+    x.vN++; x.vSum += pt.c;
+    x.vMin = x.vMin === null ? pt.c : Math.min(x.vMin, pt.c);
+    x.vMax = x.vMax === null ? pt.c : Math.max(x.vMax, pt.c);
+  }
+  const w = state.weather;
+  if (w && typeof w.tempC === 'number' && typeof cerstve === 'function' && cerstve(w.fetchedAt, 2 * 3600000)) {
+    x.tMin = x.tMin === null ? w.tempC : Math.min(x.tMin, w.tempC);
+    x.tMax = x.tMax === null ? w.tempC : Math.max(x.tMax, w.tempC);
+  }
+}
+
+// Poslední ručně zapsané nastavení Solinátoru (%) platné do `doKdy`
+function bazenSolinatorPct(doKdy = Date.now()) {
+  for (let i = state.bazenZapisy.length - 1; i >= 0; i--) {
+    const z = state.bazenZapisy[i];
+    if (z.t <= doKdy && typeof z.solPct === 'number') return z.solPct;
+  }
+  return null;
+}
+
+// Jeden den bazénu (pro řadu i pro „dnes" v exportu)
+function bazenDen(datum, ms, kdy = Date.now()) {
+  const x = state.bazenDnes && state.bazenDnes.d === datum ? state.bazenDnes : null;
+  const r = v => (v === null || v === undefined ? null : Math.round(v * 10) / 10);
+  const min = v => (typeof v === 'number' ? Math.round(v / 60000) : null);
+  return {
+    d: datum,
+    solinatorMin: min(ms && ms.solinator),
+    filtraceMin: min(ms && ms.pool),
+    solinatorCilMin: typeof solinatorTargetMs === 'function' ? Math.round(solinatorTargetMs() / 60000) : null,
+    solinatorPct: bazenSolinatorPct(kdy),
+    vodaC: x && x.vN ? r(x.vSum / x.vN) : null, vodaMinC: r(x && x.vMin), vodaMaxC: r(x && x.vMax),
+    venkuMinC: r(x && x.tMin), venkuMaxC: r(x && x.tMax)
+  };
+}
+
+// O pražské půlnoci (updateRuntimes) se den zapíše do řady
+function zapisBazenDen(datum, ms) {
+  const den = bazenDen(datum, ms);
+  state.bazenDny = state.bazenDny.filter(x => x.d !== datum);
+  state.bazenDny.push(den);
+  if (state.bazenDny.length > BAZEN_DNY_MAX) state.bazenDny = state.bazenDny.slice(-BAZEN_DNY_MAX);
+}
+
+function bazenPayload() {
+  return { zapisy: state.bazenZapisy.slice(-10) };
+}
+
+// Ruční zápis: pH, volný chlor (mg/l) a nastavení Solinátoru (%). Stačí vyplnit cokoli.
+app.post('/api/bazen/zapis', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const b = req.body || {};
+  const cislo = (v, min, max) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) && n >= min && n <= max ? Math.round(n * 100) / 100 : undefined;
+  };
+  const z = { t: Date.now(), ph: cislo(b.ph, 0, 14), cl: cislo(b.cl, 0, 20), solPct: cislo(b.solPct, 0, 100) };
+  if (z.ph === undefined || z.cl === undefined || z.solPct === undefined) {
+    return res.status(400).json({ error: 'pH 0–14, chlor 0–20 mg/l, Solinátor 0–100 %.' });
+  }
+  if (z.ph === null && z.cl === null && z.solPct === null) return res.status(400).json({ error: 'Vyplň aspoň jednu hodnotu.' });
+  for (const k of ['ph', 'cl', 'solPct']) if (z[k] === null) delete z[k];
+  state.bazenZapisy.push(z);
+  if (state.bazenZapisy.length > BAZEN_ZAPISU_MAX) state.bazenZapisy = state.bazenZapisy.slice(-BAZEN_ZAPISU_MAX);
+  const txt = [z.ph !== undefined && `pH ${z.ph}`, z.cl !== undefined && `Cl ${z.cl} mg/l`,
+    z.solPct !== undefined && `Solinátor ${z.solPct} %`].filter(Boolean).join(', ');
+  addLog(`Bazén: zapsáno ${txt}`);
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  broadcast('bazen', bazenPayload());
+  res.json(bazenPayload());
+});
+app.get('/api/bazen', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  res.json(bazenPayload());
+});
+
 // ---------- Wallbox s BMW i5 ----------
 // Zapne se samo, jakmile BMW CarData ukáže v účtu elektrické auto (state.bmwOauth.vinEv).
 // Do té doby jede wallbox po staru (VW): okna podle dne a hystereze výš.
@@ -16338,6 +16441,10 @@ function storeSnapshot() {
     // Wallbox s i5: ruční režim drží do odpojení auta, „Do práce 100 %" do té cesty
     wbRucne: state.wbRucne || null,
     wbAutoU: state.wbAutoU || 'vw',
+    // Bazén: denní řada, ruční zápisy vody (pH, Cl, Solinátor %) a rozběhnutý dnešek
+    bazenDny: state.bazenDny || [],
+    bazenZapisy: state.bazenZapisy || [],
+    bazenDnes: state.bazenDnes || null,
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -16431,6 +16538,19 @@ function storeApplyPrimo(p) {
   if (p.bmwHodnoty && typeof p.bmwHodnoty === 'object' && !Object.keys(state.bmwHodnoty || {}).length) state.bmwHodnoty = p.bmwHodnoty;
   if (p.bmwHodnotyEv && typeof p.bmwHodnotyEv === 'object' && !Object.keys(state.bmwHodnotyEv || {}).length) state.bmwHodnotyEv = p.bmwHodnotyEv;
   if ((p.wbAutoU === 'vw' || p.wbAutoU === 'i5') && !state.wbAutoU) state.wbAutoU = p.wbAutoU;
+  // Bazén: sloučit podle dne / času (server mohl mezitím něco zapsat)
+  if (Array.isArray(p.bazenDny)) {
+    const ma = new Set((state.bazenDny || []).map(x => x.d));
+    state.bazenDny = [...p.bazenDny.filter(x => x && typeof x.d === 'string' && !ma.has(x.d)), ...(state.bazenDny || [])]
+      .sort((a, b) => a.d.localeCompare(b.d)).slice(-800);
+  }
+  if (Array.isArray(p.bazenZapisy)) {
+    const ma = new Set((state.bazenZapisy || []).map(x => x.t));
+    state.bazenZapisy = [...p.bazenZapisy.filter(x => x && Number.isFinite(x.t) && !ma.has(x.t)), ...(state.bazenZapisy || [])]
+      .sort((a, b) => a.t - b.t).slice(-1000);
+  }
+  if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
+      || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.evPrace100 && typeof p.evPrace100 === 'object' && !state.evPrace100) state.evPrace100 = p.evPrace100;
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;

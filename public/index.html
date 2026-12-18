@@ -2734,6 +2734,10 @@
   .zavlaha-bar{background:var(--green);}
   .zavlaha-meta{width:100%;font-size:12px;color:var(--grey-text);display:flex;flex-direction:column;gap:3px;}
   .sek-tlacitka{width:100%;display:flex;gap:8px;}
+  .bazen-zapis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:8px 0;}
+  .bazen-zapis label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--grey-text);}
+  .bazen-zapis input{min-height:40px;border-radius:10px;border:1px solid rgba(127,127,127,.35);padding:0 10px;font:inherit;font-size:16px;background:transparent;color:inherit;}
+  #bazenVodaKarta .sek-btn{width:100%;}
   .sek-btn{
     flex:1;border:none;border-radius:16px;padding:11px 8px;
     font-size:13px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
@@ -3870,6 +3874,18 @@
           </div>
         </div>
       </div>
+      <!-- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru (k analýze, server bazenZapisy) -->
+      <div class="card jen-full" id="bazenVodaKarta">
+        <div class="graph-title">Voda v bazénu — zápis</div>
+        <div class="bazen-zapis">
+          <label>pH<input id="bazenPh" type="text" inputmode="decimal" autocomplete="off" placeholder="7,2"></label>
+          <label>Cl mg/l<input id="bazenCl" type="text" inputmode="decimal" autocomplete="off" placeholder="1,0"></label>
+          <label>Solinátor %<input id="bazenSol" type="text" inputmode="numeric" autocomplete="off" placeholder="60"></label>
+        </div>
+        <button class="sek-btn" id="bazenZapsat" type="button">Zapsat</button>
+        <div class="rezim-hint" id="bazenZapisy"></div>
+      </div>
+
       <button class="sbal-btn jen-full" data-sbal="bazen" type="button" aria-expanded="false">Přehled spotřeby<i>▾</i></button>
       <div class="card stats-card jen-full" data-sbal-obsah="bazen">
         <div class="graph-title">Odkud bazén bral (7 dní)</div>
@@ -10127,6 +10143,43 @@ const dnyLoad = klic => {
 };
 function saveWbDaysLocal() { dnySave('wbDays', wbDaysData); }
 function loadWbDaysLocal() { return dnyLoad('wbDays'); }
+// ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----
+let bazenData = null;
+function renderBazenZapisy() {
+  const el = document.getElementById('bazenZapisy');
+  if (!el) return;
+  const z = (bazenData && bazenData.zapisy) || [];
+  const c = v => String(v).replace('.', ',');
+  const radky = z.slice(-3).reverse().map(x => {
+    const kdy = new Date(x.t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+    return kdy + ': ' + [x.ph !== undefined && 'pH ' + c(x.ph), x.cl !== undefined && 'Cl ' + c(x.cl) + ' mg/l',
+      x.solPct !== undefined && 'Solinátor ' + c(x.solPct) + ' %'].filter(Boolean).join(', ');
+  });
+  el.textContent = radky.length ? 'Naposledy: ' + radky.join(' · ') : 'Zatím nic nezapsáno. Stačí vyplnit, co zrovna víš.';
+}
+async function bazenZapis(btn) {
+  const pole = { ph: 'bazenPh', cl: 'bazenCl', solPct: 'bazenSol' };
+  const telo = {};
+  for (const [k, id] of Object.entries(pole)) telo[k] = document.getElementById(id).value.trim();
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/bazen/zapis', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(telo) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+    if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+    bazenData = j;
+    for (const id of Object.values(pole)) document.getElementById(id).value = '';
+    renderBazenZapisy();
+    errorEl.classList.remove('show');
+  } catch (err) {
+    errorEl.textContent = 'Bazén: ' + err.message;
+    errorEl.classList.add('show');
+  }
+  btn.disabled = false;
+}
+if (document.getElementById('bazenZapsat')) {
+  document.getElementById('bazenZapsat').addEventListener('click', e => bazenZapis(e.currentTarget));
+}
 function savePoolDaysLocal() { dnySave('poolDays', poolDaysData); }
 function loadPoolDaysLocal() { return dnyLoad('poolDays'); }
 
@@ -14039,6 +14092,7 @@ function applySnapshot(snap) {
   wbDaysData = mergeWbDays(serverWbDays, localWbDays);
   bezpecne(renderWbSrc);
   if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
+  if (snap.bazen) { bazenData = snap.bazen; bezpecne(renderBazenZapisy); }
   saveWbDaysLocal();
   maybeRestoreDny('/api/wbdays/restore', 'wbDays', serverWbDays, localWbDays);
   // Odkud bral okruh bazénu — stejné slučování jako u wallboxu
@@ -14354,6 +14408,7 @@ function connectStream() {
     renderFveChart();
     saveBoilerHistoryLocal();
   });
+  es.addEventListener('bazen', e => { bazenData = JSON.parse(e.data); bezpecne(renderBazenZapisy); });
   es.addEventListener('poolDays', e => {
     poolDaysData = mergeWbDays(JSON.parse(e.data).poolDays || [], poolDaysData);
     renderPoolSrc();

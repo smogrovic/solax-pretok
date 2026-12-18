@@ -183,6 +183,20 @@ setTimeout(() => {
   ukaz(zaklad({ tempC: 18.2, poolTemp: { c: 26.4, at: T - 90 * MIN, zive: false, duvod: null } }));
   check('syrové čidlo velké číslo nepřebije', hpTemp.textContent, '26,4 °C');
 
+  R.push('\\nZápis vody (pH, Cl, Solinátor)');
+  check('karta zápisu je na stránce', !!document.getElementById('bazenVodaKarta'), true);
+  renderBazenZapisy();
+  check('  bez zápisů nápověda', /Zatím nic/.test(document.getElementById('bazenZapisy').textContent), true);
+  bazenData = { zapisy: [{ t: Date.now(), ph: 7.2, cl: 1 }, { t: Date.now(), solPct: 60 }] };
+  renderBazenZapisy();
+  check('  poslední zápisy s čárkou', /Solinátor 60 %.*pH 7,2, Cl 1 mg\\/l/.test(document.getElementById('bazenZapisy').textContent), true);
+  let poslano = null;
+  window.fetch = async (url, opts) => { poslano = { url, body: JSON.parse(opts.body) }; return { ok: true, status: 200, json: async () => ({ zapisy: [] }) }; };
+  document.getElementById('bazenPh').value = '7,1';
+  document.getElementById('bazenZapsat').click();
+  // fetch se volá hned při kliku (před prvním await)
+  check('  Zapsat pošle hodnoty', poslano && poslano.url + ' ' + poslano.body.ph, '/api/bazen/zapis 7,1');
+
  } catch (e) { R.push('CHYBA výjimka: ' + e.message); }
 
   const bad = R.filter(l => l.startsWith('CHYBA')).length;
