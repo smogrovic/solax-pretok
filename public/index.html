@@ -2749,6 +2749,7 @@
   .kryt-tecka.zavreno{background:#6b7177;}
   .kryt-btns{display:flex;gap:8px;width:100%;margin-top:8px;}
   .kryt-btns .sek-btn{flex:1;}
+  .kryt-zpet{margin-top:6px;min-height:36px;border:0;background:transparent;color:var(--grey-text);font:inherit;font-size:13px;text-decoration:underline;}
   .sek-btn{
     flex:1;border:none;border-radius:16px;padding:11px 8px;
     font-size:13px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
@@ -3903,6 +3904,7 @@
           <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
           <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
         </div>
+        <button class="kryt-zpet" type="button" id="bazenKrytZpet">Omyl — smazat poslední vzorek</button>
       </div>
 
       <!-- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru (k analýze, server bazenZapisy) -->
@@ -10224,6 +10226,35 @@ async function bazenKrytUc(stav, btn) {
   btn.disabled = false;
 }
 for (const b of document.querySelectorAll('[data-kryt]')) b.addEventListener('click', () => bazenKrytUc(b.dataset.kryt, b));
+// Omyl: zruší čekající focení, nebo smaže poslední naučený vzorek
+async function bazenKrytZpet(btn) {
+  if (!window.confirm('Smazat poslední vzorek zastřešení (nebo zrušit focení, které ještě čeká)?')) return;
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/bazen/kryt/uc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify({ stav: 'zpet' }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+    if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+    bazenData = j;
+    renderBazenZapisy();
+    // Tlačítka s odpočtem vrátit
+    for (const b of document.querySelectorAll('[data-kryt]')) {
+      b.disabled = false;
+      b.textContent = b.dataset.kryt === 'otevreno' ? 'Teď je otevřeno' : 'Teď je zavřeno';
+    }
+    errorEl.textContent = j.zruseno === 'ceka' ? 'Zastřešení: focení zrušené.'
+      : `Zastřešení: smazán poslední vzorek „${j.zruseno === 'otevreno' ? 'otevřeno' : 'zavřeno'}".`;
+    errorEl.classList.add('show');
+    setTimeout(() => errorEl.classList.remove('show'), 4000);
+  } catch (err) {
+    errorEl.textContent = 'Zastřešení: ' + err.message;
+    errorEl.classList.add('show');
+  }
+  btn.disabled = false;
+}
+if (document.getElementById('bazenKrytZpet')) {
+  document.getElementById('bazenKrytZpet').addEventListener('click', e => bazenKrytZpet(e.currentTarget));
+}
 function renderBazenZapisy() {
   bezpecne(renderBazenKryt);
   // Solinátor: předvolená poslední zapsaná hodnota (zaokrouhlená na desítky)

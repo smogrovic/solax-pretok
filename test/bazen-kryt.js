@@ -99,6 +99,27 @@ nadpis('2b) Rychlý most a učení z čerstvého snímku');
   check('  vzorek je „otevřeno"', h.state.bazenKrytVzorky.map(v => v.stav).join(), 'otevreno');
 }
 
+nadpis('2c) Omyl — smazat poslední vzorek');
+{
+  const h = build();
+  const volej = body => {
+    let out = null;
+    const res = { status(x) { this.s = x; return this; }, json(j) { out = { s: this.s || 200, ...j }; return this; } };
+    h.routy['/api/bazen/kryt/uc']({ body }, res);
+    return out;
+  };
+  h.foto(false, 1, 'zavreno');
+  h.foto(false, 1, 'otevreno');          // omyl: zavřené označené jako otevřeno
+  check('dva vzorky, poslední omylem otevřeno', JSON.stringify(h.api.krytPayload().vzorky), '{"otevreno":1,"zavreno":1}');
+  const r = volej({ stav: 'zpet' });
+  check('omyl smaže poslední vzorek', r.zruseno + ' ' + JSON.stringify(h.api.krytPayload().vzorky), 'otevreno {"otevreno":0,"zavreno":1}');
+  check('  a stav se zapomene', h.state.bazenKryt.stav, null);
+  h.api.krytVyfot('otevreno', h.ted());
+  check('během čekání omyl zruší focení', volej({ stav: 'zpet' }).zruseno, 'ceka');
+  check('  a pozdní snímek už vzorek neudělá', h.api.krytSnimek('4', snimek(true, 1), h.ted() + 500), false);
+  check('  vzorků pořád jen jeden', h.state.bazenKrytVzorky.length, 1);
+}
+
 nadpis('3) Minuty otevřeno za den');
 {
   const h = build();

@@ -13778,6 +13778,27 @@ app.post('/api/bazen/kryt/uc', (req, res) => {
     broadcast('bazen', bazenPayload());
     return res.json(bazenPayload());
   }
+  if (stav === 'zpet') {
+    // Omyl: čekající učení se zruší; když už se vyfotilo, smaže se poslední vzorek
+    // a stav se zapomene (příští snímek ho rozpozná znovu, bez toho omylu)
+    if (krytUceni || (krytCeka && krytCeka.stitek)) {
+      krytUceni = null;
+      krytCeka = null;
+      addLog('Bazén: učení zastřešení zrušené');
+      return res.json({ ...bazenPayload(), zruseno: 'ceka' });
+    }
+    const v = state.bazenKrytVzorky;
+    if (!v.length) return res.status(400).json({ error: 'Žádný vzorek není.' });
+    let i = 0;
+    for (let j = 1; j < v.length; j++) if (v[j].t > v[i].t) i = j;
+    const [pryc] = v.splice(i, 1);
+    state.bazenKryt = { ...state.bazenKryt, stav: null, od: 0 };
+    addLog(`Bazén: smazán poslední vzorek „${pryc.stav === 'otevreno' ? 'otevřeno' : 'zavřeno'}"`);
+    if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+    broadcast('bazen', bazenPayload());
+    setTimeout(() => krytVyfot(), 2000);     // hned rozpoznat znovu, bez toho vzorku
+    return res.json({ ...bazenPayload(), zruseno: pryc.stav });
+  }
   if (stav !== 'otevreno' && stav !== 'zavreno') return res.status(400).json({ error: 'stav musí být otevreno/zavreno.' });
   if (!krytKameraId() || !kameryZive()) return res.status(503).json({ error: 'Kamera Zahrada teď není dostupná (most na NASu?).' });
   // Vyfotí se až za 30 s (zastřešení dojede, žádný starší snímek); další zmáčknutí přeplánuje
