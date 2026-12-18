@@ -13592,7 +13592,6 @@ const KRYT_CEKA_MS = 60000;
 // Učení: snímek se vyfotí až 30 s po zmáčknutí — zastřešení se mezitím dojede
 // a snímek, který už byl na cestě (někdo se díval na kamery), se nepoužije
 const KRYT_UCENI_ODKLAD_MS = 30000;
-const KRYT_CERSTVY_MS = 1500;            // snímek dřív než tohle po žádosti je ten starší
 let krytUceni = null;                    // { stav, kdy } — naplánované učení
 if (!state.bazenKryt || typeof state.bazenKryt !== 'object') state.bazenKryt = { stav: null, od: 0, kdy: 0 };
 if (!Array.isArray(state.bazenKrytVzorky)) state.bazenKrytVzorky = [];
@@ -13700,10 +13699,16 @@ function krytZapis(vysledek, now = Date.now()) {
 // Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
 function krytSnimek(id, jpeg, now = Date.now()) {
   if (!krytCeka || krytCeka.id !== id || now - krytCeka.od > KRYT_CEKA_MS) return false;
-  if (now - krytCeka.od < KRYT_CERSTVY_MS) {
-    // Tenhle snímek už byl na cestě před žádostí → počkat na další
-    kameryZajem.set(id, { t: now + 20000, n: ++kameryPoradi });
-    kameryProbud(now);
+  if (krytCeka.stitek && !krytCeka.druhy) {
+    // Učení: první snímek mohl být na cestě už před žádostí (někdo se díval) →
+    // vyžádat ještě jeden. Až PO uložení tohohle snímku (setImmediate), jinak by
+    // ho obsluha mostu hned přebila jako doručený a most by další neposlal.
+    krytCeka.druhy = true;
+    krytCeka.od = now;
+    setImmediate(() => {
+      kameryZajem.set(id, { t: Date.now() + 20000, n: ++kameryPoradi });
+      kameryProbud();
+    });
     return false;
   }
   const stitek = krytCeka.stitek;

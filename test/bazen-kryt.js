@@ -38,10 +38,13 @@ function build() {
   h.ted = () => ted;
   h.posun = ms => { ted += ms; };
   // Vyfotit + doručit snímek od mostu
+  // Most pošle snímek do půl vteřiny (přímo z kamery). Při učení se bere až druhý.
   h.foto = (otevreno, svetlo, stitek = null) => {
     h.api.krytVyfot(stitek, ted);
-    ted += 3000;                                   // most pošle snímek za pár sekund
-    return h.api.krytSnimek('4', snimek(otevreno, svetlo), ted);
+    ted += 400;
+    let ok = h.api.krytSnimek('4', snimek(otevreno, svetlo), ted);
+    if (stitek) { ted += 400; ok = h.api.krytSnimek('4', snimek(otevreno, svetlo), ted); }
+    return ok;
   };
   return h;
 }
@@ -81,14 +84,18 @@ nadpis('2) Učení a rozpoznání při jiném světle');
   check('rozsvícená lampa mimo výřez nic nezmění', h.state.bazenKryt.stav + ' ' + (h.state.bazenKryt.jistota === pred), 'zavreno true');
 }
 
-nadpis('2b) Učení jen z čerstvého snímku');
+nadpis('2b) Rychlý most a učení z čerstvého snímku');
 {
   const h = build();
-  h.api.krytVyfot('otevreno', h.ted());
-  check('snímek, který už byl na cestě, se nebere', h.api.krytSnimek('4', snimek(false, 1), h.ted() + 500), false);
+  // Past z 19. 12.: most poslal snímek do 0,5 s a server ho zahodil → nic se nerozpoznávalo
+  h.api.krytVyfot(null, h.ted());
+  check('pravidelný snímek za 0,3 s se zpracuje', h.api.krytSnimek('4', snimek(true, 1), h.ted() + 300), true);
+  check('  a „naposledy z kamery" se posune', h.state.bazenKryt.kdy, h.ted() + 300);
+  h.api.krytVyfot('otevreno', h.ted() + 1000);
+  check('učení: první snímek (mohl být na cestě) se nebere', h.api.krytSnimek('4', snimek(false, 1), h.ted() + 1300), false);
   check('  a vzorek z něj nevznikne', (h.state.bazenKrytVzorky || []).length, 0);
-  check('pravidelný snímek učení nepřebije', h.api.krytVyfot(null, h.ted() + 1000), true);
-  check('  další snímek už ano', h.api.krytSnimek('4', snimek(true, 1), h.ted() + 4000), true);
+  check('pravidelný snímek učení nepřebije', h.api.krytVyfot(null, h.ted() + 1500), true);
+  check('  druhý snímek už ano', h.api.krytSnimek('4', snimek(true, 1), h.ted() + 1700), true);
   check('  vzorek je „otevřeno"', h.state.bazenKrytVzorky.map(v => v.stav).join(), 'otevreno');
 }
 
