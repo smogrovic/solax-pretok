@@ -10936,7 +10936,7 @@ function zapisBazenDen(datum, ms) {
 }
 
 function bazenPayload() {
-  return { zapisy: state.bazenZapisy.slice(-10), kryt: typeof krytPayload === 'function' ? krytPayload() : null };
+  return { zapisy: state.bazenZapisy.slice(-10), solPct: bazenSolinatorPct(), kryt:typeof krytPayload === 'function' ? krytPayload() : null };
 }
 
 // Ruční zápis: pH, volný chlor (mg/l) a nastavení Solinátoru (%). Stačí vyplnit cokoli.

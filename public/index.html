@@ -2736,6 +2736,7 @@
   .sek-tlacitka{width:100%;display:flex;gap:8px;}
   .bazen-zapis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:100%;margin:8px 0;}
   .bazen-zapis label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--grey-text);}
+  .bazen-zapis select{min-height:40px;border-radius:10px;border:1px solid rgba(127,127,127,.35);padding:0 8px;font:inherit;font-size:16px;background:transparent;color:inherit;}
   .bazen-zapis input{min-height:40px;border-radius:10px;border:1px solid rgba(127,127,127,.35);padding:0 10px;font:inherit;font-size:16px;background:transparent;color:inherit;}
   #bazenVodaKarta .sek-btn{width:100%;}
   .kryt-radek{display:flex;align-items:center;gap:10px;width:100%;font-size:16px;}
@@ -3899,7 +3900,7 @@
         <div class="bazen-zapis">
           <label>pH<input id="bazenPh" type="text" inputmode="decimal" autocomplete="off" placeholder="7,2"></label>
           <label>Cl mg/l<input id="bazenCl" type="text" inputmode="decimal" autocomplete="off" placeholder="1,0"></label>
-          <label>Solinátor %<input id="bazenSol" type="text" inputmode="numeric" autocomplete="off" placeholder="60"></label>
+          <label>Solinátor %<select id="bazenSol"><option value="">–</option><option value="0">0 %</option><option value="10">10 %</option><option value="20">20 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option><option value="60">60 %</option><option value="70">70 %</option><option value="80">80 %</option><option value="90">90 %</option><option value="100">100 %</option></select></label>
         </div>
         <button class="sek-btn" id="bazenZapsat" type="button">Zapsat</button>
         <div class="rezim-hint" id="bazenZapisy"></div>
@@ -10207,6 +10208,10 @@ async function bazenKrytUc(stav, btn) {
 for (const b of document.querySelectorAll('[data-kryt]')) b.addEventListener('click', () => bazenKrytUc(b.dataset.kryt, b));
 function renderBazenZapisy() {
   bezpecne(renderBazenKryt);
+  // Solinátor: předvolená poslední zapsaná hodnota (zaokrouhlená na desítky)
+  const sel = document.getElementById('bazenSol');
+  const posledni = bazenData && typeof bazenData.solPct === 'number' ? String(Math.round(bazenData.solPct / 10) * 10) : '';
+  if (sel && document.activeElement !== sel) { sel.value = posledni; sel.dataset.posledni = posledni; }
   const el = document.getElementById('bazenZapisy');
   if (!el) return;
   const z = (bazenData && bazenData.zapisy) || [];
@@ -10222,6 +10227,9 @@ async function bazenZapis(btn) {
   const pole = { ph: 'bazenPh', cl: 'bazenCl', solPct: 'bazenSol' };
   const telo = {};
   for (const [k, id] of Object.entries(pole)) telo[k] = document.getElementById(id).value.trim();
+  // Solinátor se pošle jen při změně — zápis pH/Cl ho jinak nemá opakovat
+  const sel = document.getElementById('bazenSol');
+  if (telo.solPct === (sel.dataset.posledni || '')) telo.solPct = '';
   btn.disabled = true;
   try {
     const res = await fetch('/api/bazen/zapis', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(telo) });
@@ -10229,7 +10237,7 @@ async function bazenZapis(btn) {
     if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
     if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
     bazenData = j;
-    for (const id of Object.values(pole)) document.getElementById(id).value = '';
+    for (const id of ['bazenPh', 'bazenCl']) document.getElementById(id).value = '';
     renderBazenZapisy();
     errorEl.classList.remove('show');
   } catch (err) {

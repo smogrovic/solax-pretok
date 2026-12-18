@@ -202,8 +202,18 @@ setTimeout(() => {
   renderBazenZapisy();
   check('  bez vzorků radí, jak ho naučit', /Nauč ho/.test(document.getElementById('bazenKrytInfo').textContent), true);
   bazenData = { zapisy: [] };
+  bazenData = { zapisy: [], solPct: 60 };
+  renderBazenZapisy();
+  const sel = document.getElementById('bazenSol');
+  check('Solinátor: výběr po 10 %', [...sel.options].map(o => o.value).join(','), ',0,10,20,30,40,50,60,70,80,90,100');
+  check('  předvolená poslední hodnota', sel.value, '60');
   // fetch se volá hned při kliku (před prvním await)
   check('  Zapsat pošle hodnoty', poslano && poslano.url + ' ' + poslano.body.ph, '/api/bazen/zapis 7,1');
+  check('  nezměněný Solinátor se neposílá', poslano.body.solPct, '');
+  document.getElementById('bazenZapsat').disabled = false;
+  sel.value = '70';
+  document.getElementById('bazenZapsat').click();
+  check('  změněný ano', poslano.body.solPct, '70');
 
  } catch (e) { R.push('CHYBA výjimka: ' + e.message); }
 
