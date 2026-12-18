@@ -40,6 +40,14 @@ globalThis.fetch = async (url, opts) => {
   const id = (body.match(/(?:^|&)id=([^&]+)/) || [])[1];
   const json = o => new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
 
+  // API v2 (od 18. 12. 2026): JSON {id, channel, on}
+  if (u.includes('/v2/devices/api/set/switch')) {
+    const b = JSON.parse(body || '{}');
+    povely.push({ id: b.id, turn: b.on ? 'on' : 'off', t: Date.now() });
+    if (!cloudOnline && (b.id === 'pool1' || b.id === 'boiler1')) return new Response(JSON.stringify({ error: 'offline' }), { status: 400 });
+    if (b.id in rele) rele[b.id] = !!b.on;
+    return new Response('', { status: 200 });
+  }
   if (u.includes('/device/relay/control')) {
     const turn = (body.match(/turn=(\w+)/) || [])[1];
     povely.push({ id, turn, t: Date.now() });

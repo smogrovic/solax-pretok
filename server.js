@@ -4541,6 +4541,11 @@ async function setShellyState(serverUri, deviceId, turn) {
     throw Object.assign(new Error('Server není nakonfigurován pro toto zařízení.'), { status: 500 });
   }
 
+  // Od 18. 12. 2026 Shelly cloud na starý povel /device/relay/control odpovídá 401
+  // (po jejich bezpečnostním incidentu), nové API v2 se stejným klíčem funguje.
+  // Napřed v2 (JSON, auth_key v query), starý povel jen jako záloha.
+  const urlV2 = `https://${serverUri}/v2/devices/api/set/switch?auth_key=${encodeURIComponent(SHELLY_AUTH_KEY)}`;
+  const bodyV2 = JSON.stringify({ id: deviceId, channel: 0, on: turn === 'on' });
   const url = `https://${serverUri}/device/relay/control`;
   const body = new URLSearchParams({
     id: deviceId,
@@ -4548,6 +4553,18 @@ async function setShellyState(serverUri, deviceId, turn) {
     channel: '0',
     turn
   });
+  const zkusV2 = async () => {
+    try {
+      const r = await shellyQueued(() => fetch(urlV2, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: bodyV2, signal: AbortSignal.timeout(10000)
+      }));
+      if (!r.ok) return false;
+      // Tělo bývá prázdné; když je JSON s chybou, je to neúspěch
+      const text = await r.text().catch(() => '');
+      if (!text) return true;
+      try { const j = JSON.parse(text); return !(j && (j.isok === false || j.error)); } catch { return true; }
+    } catch { return false; }
+  };
 
   // Shelly Cloud občas příkaz přechodně odmítne (401 při throttlu, 429, 5xx).
   // Manuální i asistentův příkaz jdou stejnou cestou — pár pokusů s odstupem
@@ -4556,6 +4573,10 @@ async function setShellyState(serverUri, deviceId, turn) {
   let lastErr;
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await delay(1200 * attempt);
+    if (await zkusV2()) {
+      shellyCache.delete(deviceId);
+      return;
+    }
     let response;
     try {
       response = await shellyQueued(() => fetch(url, {
