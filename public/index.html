@@ -1021,6 +1021,10 @@
      v Shelly (ten shazuje relé do vteřiny) a dokud drží blokace bazénu */
   .sauna-meta{font-size:11px;color:var(--grey-text);text-align:center;line-height:1.5;margin-top:6px;}
   /* Tepelné čerpadlo bazénu: velká teplota vody, pod ní drobně cíl, režim a příkon */
+  .hp-radek{display:flex;align-items:center;justify-content:center;gap:22px;}
+  .hp-kryt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px;}
+  .hp-kryt-nadpis{font-size:12px;color:var(--grey-text);}
+  .hp-kryt-stav{display:flex;align-items:center;gap:8px;font-size:15px;}
   .hp-temp{font-size:34px;font-weight:800;color:var(--navy);text-align:center;margin:10px 0 2px;}
   .hp-meta{font-size:11px;color:var(--grey-text);text-align:center;line-height:1.5;margin-top:6px;}
   .hp-meta b{font-weight:700;color:var(--navy);}
@@ -3819,7 +3823,14 @@
             <div class="traffic-light" id="hpLight"></div>
             <div class="shelly-label">Tepelné čerpadlo <span class="state" id="hpState">–</span></div>
           </div>
-          <div class="hp-temp" id="hpTemp">– °C</div>
+          <!-- Teplota vody a vedle ní zastřešení (z kamery Zahrada, server bazenKryt) -->
+          <div class="hp-radek">
+            <div class="hp-temp" id="hpTemp">– °C</div>
+            <div class="hp-kryt">
+              <div class="hp-kryt-nadpis">Zastřešení</div>
+              <div class="hp-kryt-stav"><span class="traffic-light" id="hpKrytLight"></span><b id="hpKrytText">–</b></div>
+            </div>
+          </div>
           <div class="hp-meta" id="hpMeta"></div>
         </div>
       </div>
@@ -10167,6 +10178,13 @@ function loadWbDaysLocal() { return dnyLoad('wbDays'); }
 let bazenData = null;
 function renderBazenKryt() {
   const k = bazenData && bazenData.kryt;
+  // Semafor v první kartě bazénu vedle teploty: zelená = otevřeno, červená = zavřeno
+  const svetlo = document.getElementById('hpKrytLight');
+  if (svetlo) {
+    svetlo.className = 'traffic-light' + (k && k.stav === 'otevreno' ? ' on' : k && k.stav === 'zavreno' ? ' off' : '');
+    document.getElementById('hpKrytText').textContent = k && k.stav === 'otevreno' ? 'otevřeno'
+      : k && k.stav === 'zavreno' ? 'zavřeno' : 'nevím';
+  }
   const stav = document.getElementById('bazenKrytStav');
   if (!stav) return;
   const tecka = document.getElementById('bazenKrytTecka');
@@ -11322,7 +11340,7 @@ function renderHeatpump() {
     // „Nechodí data" znamenalo čtyři různé věci naráz a při ladění se pak jen hádalo.
     // Každá z nich chce jinou reakci, tak ať je poznat, o kterou jde.
     hpMetaEl.textContent = d.error ? d.error
-      : !d.fetchedAt ? 'Čeká se na první dotaz na Tuyu — po nasazení to trvá pár minut.'
+      : !d.fetchedAt ? ''
       : d.online === false ? `Poslední data v ${fmtSolTime(new Date(d.fetchedAt).getTime())}.`
       : `Data zestárla, poslední v ${fmtSolTime(new Date(d.fetchedAt).getTime())}.`;
     hpDiagnostika(d);

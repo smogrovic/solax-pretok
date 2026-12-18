@@ -79,7 +79,7 @@ setTimeout(() => {
 
   // Hned po nasazení ještě žádný dotaz neproběhl — to není porucha
   ukaz({ enabled: true, dp: [] });
-  check('před prvním dotazem se to řekne', /Čeká se na první dotaz/.test(hpMeta.textContent), 'true');
+  check('před prvním dotazem žádná hláška o Tuye', /Tuyu/.test(hpMeta.textContent), 'false');
   check('  a nehlásí se to jako výpadek', /offline|zestárla/.test(hpMeta.textContent), 'false');
 
   ukaz(zaklad({ online: false, error: 'Tuya: sign invalid (1004)' }));
@@ -196,6 +196,7 @@ setTimeout(() => {
   document.getElementById('bazenZapsat').click();
   bazenData = { zapisy: [], kryt: { stav: 'otevreno', od: Date.now(), kdy: Date.now(), dnesMin: 75, kamera: true, vzorky: { otevreno: 2, zavreno: 3 } } };
   renderBazenZapisy();
+  check('semafor vedle teploty: otevřeno zeleně', document.getElementById('hpKrytLight').className + ' ' + document.getElementById('hpKrytText').textContent, 'traffic-light on otevřeno');
   check('zastřešení: otevřené, modrá tečka', document.getElementById('bazenKrytStav').textContent.startsWith('Zastřešení otevřené') + ' ' + document.getElementById('bazenKrytTecka').classList.contains('otevreno'), 'true true');
   check('  dnes 1 h 15 min', /Dnes otevřeno 1 h 15 min/.test(document.getElementById('bazenKrytInfo').textContent), true);
   bazenData = { zapisy: [], kryt: { stav: null, kamera: true, vzorky: { otevreno: 0, zavreno: 0 } } };
