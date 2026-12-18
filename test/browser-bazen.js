@@ -194,6 +194,14 @@ setTimeout(() => {
   window.fetch = async (url, opts) => { poslano = { url, body: JSON.parse(opts.body) }; return { ok: true, status: 200, json: async () => ({ zapisy: [] }) }; };
   document.getElementById('bazenPh').value = '7,1';
   document.getElementById('bazenZapsat').click();
+  bazenData = { zapisy: [], kryt: { stav: 'otevreno', od: Date.now(), kdy: Date.now(), dnesMin: 75, kamera: true, vzorky: { otevreno: 2, zavreno: 3 } } };
+  renderBazenZapisy();
+  check('zastřešení: otevřené, modrá tečka', document.getElementById('bazenKrytStav').textContent.startsWith('Zastřešení otevřené') + ' ' + document.getElementById('bazenKrytTecka').classList.contains('otevreno'), 'true true');
+  check('  dnes 1 h 15 min', /Dnes otevřeno 1 h 15 min/.test(document.getElementById('bazenKrytInfo').textContent), true);
+  bazenData = { zapisy: [], kryt: { stav: null, kamera: true, vzorky: { otevreno: 0, zavreno: 0 } } };
+  renderBazenZapisy();
+  check('  bez vzorků radí, jak ho naučit', /Nauč ho/.test(document.getElementById('bazenKrytInfo').textContent), true);
+  bazenData = { zapisy: [] };
   // fetch se volá hned při kliku (před prvním await)
   check('  Zapsat pošle hodnoty', poslano && poslano.url + ' ' + poslano.body.ph, '/api/bazen/zapis 7,1');
 

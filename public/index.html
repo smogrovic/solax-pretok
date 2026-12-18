@@ -2738,6 +2738,12 @@
   .bazen-zapis label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--grey-text);}
   .bazen-zapis input{min-height:40px;border-radius:10px;border:1px solid rgba(127,127,127,.35);padding:0 10px;font:inherit;font-size:16px;background:transparent;color:inherit;}
   #bazenVodaKarta .sek-btn{width:100%;}
+  .kryt-radek{display:flex;align-items:center;gap:10px;width:100%;font-size:16px;}
+  .kryt-tecka{width:14px;height:14px;border-radius:50%;background:#9aa0a6;flex:0 0 14px;}
+  .kryt-tecka.otevreno{background:#2f9bd6;box-shadow:0 0 0 4px rgba(47,155,214,.2);}
+  .kryt-tecka.zavreno{background:#6b7177;}
+  .kryt-btns{display:flex;gap:8px;width:100%;margin-top:8px;}
+  .kryt-btns .sek-btn{flex:1;}
   .sek-btn{
     flex:1;border:none;border-radius:16px;padding:11px 8px;
     font-size:13px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
@@ -3874,6 +3880,19 @@
           </div>
         </div>
       </div>
+      <!-- Zastřešení bazénu: rozpoznává server z kamery Zahrada (krytRozpoznej), tady stav a učení -->
+      <div class="card jen-full" id="bazenKrytKarta">
+        <div class="kryt-radek">
+          <span class="kryt-tecka" id="bazenKrytTecka"></span>
+          <b id="bazenKrytStav">Zastřešení: –</b>
+        </div>
+        <div class="rezim-hint" id="bazenKrytInfo"></div>
+        <div class="kryt-btns">
+          <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
+          <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
+        </div>
+      </div>
+
       <!-- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru (k analýze, server bazenZapisy) -->
       <div class="card jen-full" id="bazenVodaKarta">
         <div class="graph-title">Voda v bazénu — zápis</div>
@@ -10145,7 +10164,47 @@ function saveWbDaysLocal() { dnySave('wbDays', wbDaysData); }
 function loadWbDaysLocal() { return dnyLoad('wbDays'); }
 // ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----
 let bazenData = null;
+function renderBazenKryt() {
+  const k = bazenData && bazenData.kryt;
+  const stav = document.getElementById('bazenKrytStav');
+  if (!stav) return;
+  const tecka = document.getElementById('bazenKrytTecka');
+  const info = document.getElementById('bazenKrytInfo');
+  tecka.className = 'kryt-tecka' + (k && k.stav ? ' ' + k.stav : '');
+  const cas = ms => new Date(ms).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const hm = m => (m >= 60 ? Math.floor(m / 60) + ' h ' : '') + (m % 60) + ' min';
+  stav.textContent = !k || !k.stav ? 'Zastřešení: zatím nevím'
+    : `Zastřešení ${k.stav === 'otevreno' ? 'otevřené' : 'zavřené'}${k.od ? ' od ' + cas(k.od) : ''}`;
+  const casti = [];
+  if (k && k.stav) casti.push(`Dnes otevřeno ${hm(k.dnesMin || 0)}.`);
+  if (k && !k.kamera) casti.push('Kamera Zahrada teď není dostupná.');
+  else if (k && (!k.vzorky.otevreno || !k.vzorky.zavreno)) {
+    casti.push('Nauč ho: když je zastřešení otevřené, zmáčkni „Teď je otevřeno", když zavřené, „Teď je zavřeno". Stačí párkrát za různého světla.');
+  }
+  if (k) casti.push(`Vzorky: otevřeno ${k.vzorky.otevreno}, zavřeno ${k.vzorky.zavreno}.`
+    + (k.kdy ? ` Naposledy z kamery ${cas(k.kdy)}.` : '') + (k.chyba ? ` (${k.chyba})` : ''));
+  info.textContent = casti.join(' ');
+}
+async function bazenKrytUc(stav, btn) {
+  btn.disabled = true;
+  try {
+    const res = await fetch('/api/bazen/kryt/uc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify({ stav }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+    if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+    errorEl.classList.remove('show');
+    btn.textContent = 'Fotím…';
+    setTimeout(() => { btn.textContent = stav === 'otevreno' ? 'Teď je otevřeno' : 'Teď je zavřeno'; btn.disabled = false; }, 4000);
+    return;
+  } catch (err) {
+    errorEl.textContent = 'Zastřešení: ' + err.message;
+    errorEl.classList.add('show');
+  }
+  btn.disabled = false;
+}
+for (const b of document.querySelectorAll('[data-kryt]')) b.addEventListener('click', () => bazenKrytUc(b.dataset.kryt, b));
 function renderBazenZapisy() {
+  bezpecne(renderBazenKryt);
   const el = document.getElementById('bazenZapisy');
   if (!el) return;
   const z = (bazenData && bazenData.zapisy) || [];

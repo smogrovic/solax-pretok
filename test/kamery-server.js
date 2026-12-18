@@ -10,7 +10,7 @@ const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('kamery (appka)');
 
 const CODE = between('// ---------- Kamery (most na NASu, Surveillance Station) ----------',
-                     '// ---------- Závlaha Rain Bird (most na NASu) ----------');
+                     '// ---------- Bazén: zastřešení z kamery ----------');
 
 const RODICE = ['rodic1@example.com', 'rodic2@example.com', 'dite@example.com'];
 

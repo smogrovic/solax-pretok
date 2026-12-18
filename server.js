@@ -5039,7 +5039,7 @@ function analyzaNavod() {
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
-    'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku; poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l).',
+    'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 10 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.'
   ];
 }
@@ -10903,7 +10903,10 @@ function bazenDen(datum, ms, kdy = Date.now()) {
     solinatorCilMin: typeof solinatorTargetMs === 'function' ? Math.round(solinatorTargetMs() / 60000) : null,
     solinatorPct: bazenSolinatorPct(kdy),
     vodaC: x && x.vN ? r(x.vSum / x.vN) : null, vodaMinC: r(x && x.vMin), vodaMaxC: r(x && x.vMax),
-    venkuMinC: r(x && x.tMin), venkuMaxC: r(x && x.tMax)
+    venkuMinC: r(x && x.tMin), venkuMaxC: r(x && x.tMax),
+    // Zastřešení otevřené (z kamery); null = rozpoznání ještě neběží
+    otevrenoMin: x && typeof x.otevrenoMin === 'number' ? Math.round(x.otevrenoMin)
+      : (state.bazenKryt && state.bazenKryt.kdy ? 0 : null)
   };
 }
 
@@ -10916,7 +10919,7 @@ function zapisBazenDen(datum, ms) {
 }
 
 function bazenPayload() {
-  return { zapisy: state.bazenZapisy.slice(-10) };
+  return { zapisy: state.bazenZapisy.slice(-10), kryt: typeof krytPayload === 'function' ? krytPayload() : null };
 }
 
 // Ruční zápis: pH, volný chlor (mg/l) a nastavení Solinátoru (%). Stačí vyplnit cokoli.
@@ -13549,6 +13552,8 @@ app.post('/api/kamery/most/snimek', express.raw({ type: 'image/jpeg', limit: KAM
   }
   const now = Date.now();
   kameryMostKdy = now;
+  // Snímek pro rozpoznání zastřešení bazénu se vyhodnotí a zahodí
+  if (typeof krytSnimek === 'function') krytSnimek(id, jpeg, now);
   if (!kameryChci(now).includes(id)) return res.json({ ok: true, chci: kameryChci(now) });   // nikdo se nedívá → zahodit
   kamerySnimky.set(id, { jpeg, t: now, n: ++kameryPoradi });
   res.json({ ok: true, chci: kameryChci(now) });
@@ -13556,6 +13561,181 @@ app.post('/api/kamery/most/snimek', express.raw({ type: 'image/jpeg', limit: KAM
 
 const kameryUklidTimer = setInterval(() => kameryUklid(), 30000);
 if (kameryUklidTimer.unref) kameryUklidTimer.unref();
+
+// ---------- Bazén: zastřešení z kamery ----------
+// Je zastřešení bazénu otevřené? Každých 10 minut si server řekne mostu o jeden
+// snímek z kamery Zahrada (stejně, jako když se někdo dívá), zmenší ho na mřížku
+// 24 × 14 políček a porovná s naučenými vzorky. Žádná AI, žádné tokeny: jen
+// průměrné barvy políček. Snímek se hned zahodí, ukládá se jen ta mřížka.
+//
+// Učení: v appce „Teď je otevřeno" / „Teď je zavřeno" → vyfotí se snímek a uloží
+// jako vzorek. Políčka, kde se otevřeno a zavřeno liší nejvíc, si appka vybere sama
+// (to je bazén); zbytek obrazu (stromy, nebe, světlo) se nepočítá. Čím víc vzorků
+// za různého světla (slunce, zataženo, večer), tím spolehlivější.
+// Den si sčítá minuty otevřeno (bazenDnes.otevrenoMin → denní řada bazenDny).
+const KRYT_KAMERA = (process.env.BAZEN_KAMERA || 'Zahrada').trim().toLowerCase();
+const KRYT_INTERVAL_MS = 10 * 60000;
+const KRYT_SLOUPCU = 24, KRYT_RADKU = 14;
+const KRYT_VZORKU_MAX = 15;              // na každý stav (vzorek ~1,3 kB v záloze)
+const KRYT_MASKA_PODIL = 0.2;            // tolik políček s největším rozdílem = bazén
+const KRYT_NEJISTE_POMER = 1.15;         // vzdálenosti si jsou moc blízko → nevíme
+const KRYT_CEKA_MS = 60000;
+if (!state.bazenKryt || typeof state.bazenKryt !== 'object') state.bazenKryt = { stav: null, od: 0, kdy: 0 };
+if (!Array.isArray(state.bazenKrytVzorky)) state.bazenKrytVzorky = [];
+let krytCeka = null;                     // { id, od, stitek } — čeká se na snímek
+
+function krytKameraId() {
+  const k = kamerySeznam.find(x => x.nazev.trim().toLowerCase() === KRYT_KAMERA);
+  return k ? k.id : null;
+}
+
+// JPEG → mřížka: každé políčko [r, g, b] (0–255), průměr ze vzorku pixelů
+function krytMrizka(jpeg) {
+  const { decode } = require('jpeg-js');
+  const img = decode(jpeg, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 12, maxMemoryUsageInMB: 96 });
+  const { width: w, height: h, data } = img;
+  const out = [];
+  for (let r = 0; r < KRYT_RADKU; r++) {
+    for (let s = 0; s < KRYT_SLOUPCU; s++) {
+      const x0 = Math.floor(s * w / KRYT_SLOUPCU), x1 = Math.floor((s + 1) * w / KRYT_SLOUPCU);
+      const y0 = Math.floor(r * h / KRYT_RADKU), y1 = Math.floor((r + 1) * h / KRYT_RADKU);
+      const krok = Math.max(1, Math.floor((x1 - x0) / 8));
+      let R = 0, G = 0, B = 0, n = 0;
+      for (let y = y0; y < y1; y += krok) {
+        for (let x = x0; x < x1; x += krok) {
+          const i = (y * w + x) * 3;
+          R += data[i]; G += data[i + 1]; B += data[i + 2]; n++;
+        }
+      }
+      out.push([Math.round(R / n), Math.round(G / n), Math.round(B / n)]);
+    }
+  }
+  return out;
+}
+
+// Vzorek se ukládá úsporně: mřížka jako base64 bajtů r, g, b
+const krytZabal = m => Buffer.from(m.flat()).toString('base64');
+function krytRozbal(m) {
+  if (typeof m !== 'string') return m;
+  const b = Buffer.from(m, 'base64'), out = [];
+  for (let i = 0; i + 2 < b.length; i += 3) out.push([b[i], b[i + 1], b[i + 2]]);
+  return out;
+}
+
+// Políčko → [r, g, jas]: barva nezávislá na jasu + jas vůči celému snímku, ať
+// slunce a mrak nehrají roli
+function krytZnaky(mrizka) {
+  mrizka = krytRozbal(mrizka);
+  const jas = mrizka.map(([r, g, b]) => r + g + b);
+  const prumer = jas.reduce((a, x) => a + x, 0) / jas.length || 1;
+  return mrizka.map(([r, g, b], i) => {
+    const s = r + g + b || 1;
+    return [r / s, g / s, jas[i] / prumer / 3];
+  });
+}
+const krytVzdal = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+// Políčka, kde se otevřeno a zavřeno nejvíc liší (průměry obou skupin)
+function krytMaska(vzorky) {
+  const skup = st => vzorky.filter(v => v.stav === st).map(v => krytZnaky(v.m));
+  const o = skup('otevreno'), z = skup('zavreno');
+  if (!o.length || !z.length) return null;
+  const prumer = sk => sk[0].map((_, i) => [0, 1, 2].map(k => sk.reduce((a, x) => a + x[i][k], 0) / sk.length));
+  const po = prumer(o), pz = prumer(z);
+  const rozdil = po.map((x, i) => [krytVzdal(x, pz[i]), i]).sort((a, b) => b[0] - a[0]);
+  return rozdil.slice(0, Math.max(4, Math.round(rozdil.length * KRYT_MASKA_PODIL))).map(x => x[1]);
+}
+
+// Snímek → { stav, jistota } podle nejbližších vzorků (jen políčka bazénu)
+function krytRozpoznej(mrizka, vzorky = state.bazenKrytVzorky) {
+  const maska = krytMaska(vzorky);
+  if (!maska) return { stav: null, jistota: 0 };
+  const zn = krytZnaky(mrizka);
+  const d = v => { const vz = krytZnaky(v.m); return maska.reduce((a, i) => a + krytVzdal(zn[i], vz[i]), 0) / maska.length; };
+  const nej = st => Math.min(...vzorky.filter(v => v.stav === st).map(d));
+  const dO = nej('otevreno'), dZ = nej('zavreno');
+  const stav = dO < dZ ? 'otevreno' : 'zavreno';
+  const pomer = Math.max(dO, dZ) / Math.max(1e-6, Math.min(dO, dZ));
+  return { stav: pomer < KRYT_NEJISTE_POMER ? null : stav, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
+}
+
+// Výsledek rozpoznání: změna stavu a minuty otevřeno do dneška
+function krytZapis(vysledek, now = Date.now()) {
+  const k = state.bazenKryt;
+  const dt = k.kdy ? Math.min(now - k.kdy, 2 * KRYT_INTERVAL_MS) : 0;
+  if (k.stav === 'otevreno' && dt > 0) {
+    const d = pragueDateString(now);
+    if (!state.bazenDnes || state.bazenDnes.d !== d) {
+      state.bazenDnes = { d, vN: 0, vSum: 0, vMin: null, vMax: null, tMin: null, tMax: null };
+    }
+    state.bazenDnes.otevrenoMin = (state.bazenDnes.otevrenoMin || 0) + dt / 60000;
+  }
+  k.kdy = now;
+  k.jistota = vysledek.jistota;
+  if (vysledek.stav && vysledek.stav !== k.stav) {
+    if (k.stav) addLog(`Bazén: zastřešení ${vysledek.stav === 'otevreno' ? 'otevřené' : 'zavřené'} (z kamery)`);
+    k.stav = vysledek.stav;
+    k.od = now;
+  }
+}
+
+// Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
+function krytSnimek(id, jpeg, now = Date.now()) {
+  if (!krytCeka || krytCeka.id !== id || now - krytCeka.od > KRYT_CEKA_MS) return false;
+  const stitek = krytCeka.stitek;
+  krytCeka = null;
+  let mrizka;
+  try { mrizka = krytMrizka(jpeg); } catch (err) { state.bazenKryt.chyba = 'snímek nejde přečíst'; return true; }
+  state.bazenKryt.chyba = null;
+  if (stitek) {
+    state.bazenKrytVzorky.push({ stav: stitek, t: now, m: krytZabal(mrizka) });
+    const tyhle = state.bazenKrytVzorky.filter(v => v.stav === stitek);
+    if (tyhle.length > KRYT_VZORKU_MAX) state.bazenKrytVzorky.splice(state.bazenKrytVzorky.indexOf(tyhle[0]), 1);
+    addLog(`Bazén: naučeno „${stitek === 'otevreno' ? 'otevřeno' : 'zavřeno'}" (${tyhle.length}. vzorek)`);
+    krytZapis({ stav: stitek, jistota: 1 }, now);
+  } else {
+    krytZapis(krytRozpoznej(mrizka), now);
+  }
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  broadcast('bazen', bazenPayload());
+  return true;
+}
+
+// Požádá most o jeden snímek kamery Zahrada (stejně jako divák v appce)
+function krytVyfot(stitek = null, now = Date.now()) {
+  const id = krytKameraId();
+  if (!id || !kameryZive(now)) return false;
+  krytCeka = { id, od: now, stitek };
+  // Zájem s rezervou: most se probudí hned, snímek ale může jít pár sekund
+  kameryZajem.set(id, { t: now + 20000, n: ++kameryPoradi });
+  kameryProbud(now);
+  return true;
+}
+
+function krytPayload(now = Date.now()) {
+  const k = state.bazenKryt;
+  const n = st => state.bazenKrytVzorky.filter(v => v.stav === st).length;
+  return { stav: k.stav, od: k.od || null, kdy: k.kdy || null, jistota: k.jistota ?? null, chyba: k.chyba || null,
+    vzorky: { otevreno: n('otevreno'), zavreno: n('zavreno') }, kamera: !!krytKameraId(),
+    dnesMin: state.bazenDnes && state.bazenDnes.d === pragueDateString(now) ?Math.round(state.bazenDnes.otevrenoMin || 0) : 0 };
+}
+
+app.post('/api/bazen/kryt/uc', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const stav = req.body && req.body.stav;
+  if (stav === 'smazat') {
+    state.bazenKrytVzorky = [];
+    state.bazenKryt = { stav: null, od: 0, kdy: 0 };
+    addLog('Bazén: vzorky zastřešení smazané');
+    broadcast('bazen', bazenPayload());
+    return res.json(bazenPayload());
+  }
+  if (stav !== 'otevreno' && stav !== 'zavreno') return res.status(400).json({ error: 'stav musí být otevreno/zavreno.' });
+  if (!krytVyfot(stav)) return res.status(503).json({ error: 'Kamera Zahrada teď není dostupná (most na NASu?).' });
+  res.json({ ...bazenPayload(), ceka: true });
+});
+
+if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);
 
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na
@@ -16445,6 +16625,8 @@ function storeSnapshot() {
     bazenDny: state.bazenDny || [],
     bazenZapisy: state.bazenZapisy || [],
     bazenDnes: state.bazenDnes || null,
+    bazenKryt: state.bazenKryt || null,
+    bazenKrytVzorky: state.bazenKrytVzorky || [],
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -16549,6 +16731,10 @@ function storeApplyPrimo(p) {
     state.bazenZapisy = [...p.bazenZapisy.filter(x => x && Number.isFinite(x.t) && !ma.has(x.t)), ...(state.bazenZapisy || [])]
       .sort((a, b) => a.t - b.t).slice(-1000);
   }
+  if (Array.isArray(p.bazenKrytVzorky) && !(state.bazenKrytVzorky || []).length) {
+    state.bazenKrytVzorky = p.bazenKrytVzorky.filter(v => v && (v.stav === 'otevreno' || v.stav === 'zavreno') && typeof v.m === 'string');
+  }
+  if (p.bazenKryt && typeof p.bazenKryt === 'object' && !(state.bazenKryt && state.bazenKryt.kdy)) state.bazenKryt = p.bazenKryt;
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
