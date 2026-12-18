@@ -15,8 +15,12 @@ const SOLAX_TOKEN_ID = process.env.SOLAX_TOKEN_ID;
 const SOLAX_SN = process.env.SOLAX_SN;
 const SOLAX_URL = 'https://global.solaxcloud.com/proxyApp/proxy/api/getRealtimeInfo.do';
 
-const SHELLY_AUTH_KEY = process.env.SHELLY_AUTH_KEY;
-const SHELLY_SERVER_URI = process.env.SHELLY_SERVER_URI; // e.g. shelly-133-eu.shelly.cloud
+// Při kopírování z aplikace Shelly se snadno přilepí mezera, nový řádek nebo
+// „https://" a lomítko na konci — klíč pak Shelly odmítne (401) a adresa nejde.
+// Proto se obojí očistí; adresa serveru je jen host (shelly-133-eu.shelly.cloud).
+const shellyHost = u => String(u || '').trim().replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+const SHELLY_AUTH_KEY = (process.env.SHELLY_AUTH_KEY || '').trim() || undefined;
+const SHELLY_SERVER_URI = shellyHost(process.env.SHELLY_SERVER_URI) || undefined; // e.g. shelly-133-eu.shelly.cloud
 
 // KONVENCE PRO VŠECHNA SHELLY ZAŘÍZENÍ: Device ID téhle instalace je v kódu,
 // proměnná ho může přebít. Klíč a adresa serveru zůstávají naopak JEN v prostředí —
@@ -1085,7 +1089,7 @@ async function fetchShellyStatus(serverUri, deviceId) {
     return cached.value;
   }
 
-  const url = `https://${serverUri}/device/status`;
+  const url = `https://${shellyHost(serverUri)}/device/status`;
   const body = new URLSearchParams({
     id: deviceId,
     auth_key: SHELLY_AUTH_KEY
@@ -1153,7 +1157,7 @@ async function fetchShellyPowerW(deviceId, serverUri = SHELLY_SERVER_URI) {
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) return cached.value;
 
   try {
-    const url = `https://${serverUri}/device/status`;
+    const url = `https://${shellyHost(serverUri)}/device/status`;
     const body = new URLSearchParams({ id: deviceId, auth_key: SHELLY_AUTH_KEY });
     const response = await shellyQueued(() => fetch(url, {
       method: 'POST',
@@ -1183,7 +1187,7 @@ async function fetchShellyPowerW(deviceId, serverUri = SHELLY_SERVER_URI) {
 // Shelly PM: okamžitý příkon a počítadlo energie (Wh celkem). null = nevíme.
 async function fetchShellyPm(deviceId, serverUri = SHELLY_SERVER_URI) {
   try {
-    const url = `https://${serverUri}/device/status`;
+    const url = `https://${shellyHost(serverUri)}/device/status`;
     const body = new URLSearchParams({ id: deviceId, auth_key: SHELLY_AUTH_KEY });
     const response = await shellyQueued(() => fetch(url, {
       method: 'POST',
@@ -4544,9 +4548,9 @@ async function setShellyState(serverUri, deviceId, turn) {
   // Od 18. 12. 2026 Shelly cloud na starý povel /device/relay/control odpovídá 401
   // (po jejich bezpečnostním incidentu), nové API v2 se stejným klíčem funguje.
   // Napřed v2 (JSON, auth_key v query), starý povel jen jako záloha.
-  const urlV2 = `https://${serverUri}/v2/devices/api/set/switch?auth_key=${encodeURIComponent(SHELLY_AUTH_KEY)}`;
+  const urlV2 = `https://${shellyHost(serverUri)}/v2/devices/api/set/switch?auth_key=${encodeURIComponent(SHELLY_AUTH_KEY)}`;
   const bodyV2 = JSON.stringify({ id: deviceId, channel: 0, on: turn === 'on' });
-  const url = `https://${serverUri}/device/relay/control`;
+  const url = `https://${shellyHost(serverUri)}/device/relay/control`;
   const body = new URLSearchParams({
     id: deviceId,
     auth_key: SHELLY_AUTH_KEY,
