@@ -40,6 +40,7 @@ function build() {
   // Vyfotit + doručit snímek od mostu
   h.foto = (otevreno, svetlo, stitek = null) => {
     h.api.krytVyfot(stitek, ted);
+    ted += 3000;                                   // most pošle snímek za pár sekund
     return h.api.krytSnimek('4', snimek(otevreno, svetlo), ted);
   };
   return h;
@@ -78,6 +79,17 @@ nadpis('2) Učení a rozpoznání při jiném světle');
   h.api.krytVyfot(null, h.ted());
   h.api.krytSnimek('4', snimek(false, 1, true), h.ted());
   check('rozsvícená lampa mimo výřez nic nezmění', h.state.bazenKryt.stav + ' ' + (h.state.bazenKryt.jistota === pred), 'zavreno true');
+}
+
+nadpis('2b) Učení jen z čerstvého snímku');
+{
+  const h = build();
+  h.api.krytVyfot('otevreno', h.ted());
+  check('snímek, který už byl na cestě, se nebere', h.api.krytSnimek('4', snimek(false, 1), h.ted() + 500), false);
+  check('  a vzorek z něj nevznikne', (h.state.bazenKrytVzorky || []).length, 0);
+  check('pravidelný snímek učení nepřebije', h.api.krytVyfot(null, h.ted() + 1000), true);
+  check('  další snímek už ano', h.api.krytSnimek('4', snimek(true, 1), h.ted() + 4000), true);
+  check('  vzorek je „otevřeno"', h.state.bazenKrytVzorky.map(v => v.stav).join(), 'otevreno');
 }
 
 nadpis('3) Minuty otevřeno za den');

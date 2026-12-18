@@ -13589,6 +13589,11 @@ const KRYT_VYREZ = (() => {
 const KRYT_VERZE = 2;                    // vzorky ze starší verze (celý záběr) se zahodí
 const KRYT_NEJISTE_POMER = 1.15;         // vzdálenosti si jsou moc blízko → nevíme
 const KRYT_CEKA_MS = 60000;
+// Učení: snímek se vyfotí až 30 s po zmáčknutí — zastřešení se mezitím dojede
+// a snímek, který už byl na cestě (někdo se díval na kamery), se nepoužije
+const KRYT_UCENI_ODKLAD_MS = 30000;
+const KRYT_CERSTVY_MS = 1500;            // snímek dřív než tohle po žádosti je ten starší
+let krytUceni = null;                    // { stav, kdy } — naplánované učení
 if (!state.bazenKryt || typeof state.bazenKryt !== 'object') state.bazenKryt = { stav: null, od: 0, kdy: 0 };
 if (!Array.isArray(state.bazenKrytVzorky)) state.bazenKrytVzorky = [];
 state.bazenKrytVzorky = state.bazenKrytVzorky.filter(v => v.v === KRYT_VERZE);
@@ -13695,6 +13700,12 @@ function krytZapis(vysledek, now = Date.now()) {
 // Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
 function krytSnimek(id, jpeg, now = Date.now()) {
   if (!krytCeka || krytCeka.id !== id || now - krytCeka.od > KRYT_CEKA_MS) return false;
+  if (now - krytCeka.od < KRYT_CERSTVY_MS) {
+    // Tenhle snímek už byl na cestě před žádostí → počkat na další
+    kameryZajem.set(id, { t: now + 20000, n: ++kameryPoradi });
+    kameryProbud(now);
+    return false;
+  }
   const stitek = krytCeka.stitek;
   krytCeka = null;
   let mrizka;
@@ -13718,6 +13729,8 @@ function krytSnimek(id, jpeg, now = Date.now()) {
 function krytVyfot(stitek = null, now = Date.now()) {
   const id = krytKameraId();
   if (!id || !kameryZive(now)) return false;
+  // Pravidelný snímek nesmí přebít učení (čekající ani naplánované)
+  if (!stitek && ((krytCeka && krytCeka.stitek && now - krytCeka.od <= KRYT_CEKA_MS) || krytUceni)) return true;
   krytCeka = { id, od: now, stitek };
   // Zájem s rezervou: most se probudí hned, snímek ale může jít pár sekund
   kameryZajem.set(id, { t: now + 20000, n: ++kameryPoradi });
@@ -13744,8 +13757,16 @@ app.post('/api/bazen/kryt/uc', (req, res) => {
     return res.json(bazenPayload());
   }
   if (stav !== 'otevreno' && stav !== 'zavreno') return res.status(400).json({ error: 'stav musí být otevreno/zavreno.' });
-  if (!krytVyfot(stav)) return res.status(503).json({ error: 'Kamera Zahrada teď není dostupná (most na NASu?).' });
-  res.json({ ...bazenPayload(), ceka: true });
+  if (!krytKameraId() || !kameryZive()) return res.status(503).json({ error: 'Kamera Zahrada teď není dostupná (most na NASu?).' });
+  // Vyfotí se až za 30 s (zastřešení dojede, žádný starší snímek); další zmáčknutí přeplánuje
+  const kdy = Date.now() + KRYT_UCENI_ODKLAD_MS;
+  krytUceni = { stav, kdy };
+  setTimeout(() => {
+    if (!krytUceni || krytUceni.kdy !== kdy) return;
+    krytUceni = null;
+    krytVyfot(stav);
+  }, KRYT_UCENI_ODKLAD_MS);
+  res.json({ ...bazenPayload(), ceka: true, zaSekund: KRYT_UCENI_ODKLAD_MS / 1000 });
 });
 
 if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);

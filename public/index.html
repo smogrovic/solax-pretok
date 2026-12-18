@@ -10179,7 +10179,7 @@ function renderBazenKryt() {
   if (k && k.stav) casti.push(`Dnes otevřeno ${hm(k.dnesMin || 0)}.`);
   if (k && !k.kamera) casti.push('Kamera Zahrada teď není dostupná.');
   else if (k && (!k.vzorky.otevreno || !k.vzorky.zavreno)) {
-    casti.push('Nauč ho: když je zastřešení otevřené, zmáčkni „Teď je otevřeno", když zavřené, „Teď je zavřeno". Stačí párkrát za různého světla.');
+    casti.push('Nauč ho: když je zastřešení otevřené, zmáčkni „Teď je otevřeno", když zavřené, „Teď je zavřeno". Snímek se udělá 30 s po zmáčknutí. Stačí párkrát za různého světla.');
   }
   if (k) casti.push(`Vzorky: otevřeno ${k.vzorky.otevreno}, zavřeno ${k.vzorky.zavreno}.`
     + (k.kdy ? ` Naposledy z kamery ${cas(k.kdy)}.` : '') + (k.chyba ? ` (${k.chyba})` : ''));
@@ -10193,8 +10193,10 @@ async function bazenKrytUc(stav, btn) {
     if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
     if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
     errorEl.classList.remove('show');
-    btn.textContent = 'Fotím…';
-    setTimeout(() => { btn.textContent = stav === 'otevreno' ? 'Teď je otevřeno' : 'Teď je zavřeno'; btn.disabled = false; }, 4000);
+    // Server fotí až za 30 s (zastřešení dojede, žádný starší snímek)
+    const za = j.zaSekund || 30;
+    btn.textContent = `Vyfotím za ${za} s…`;
+    setTimeout(() => { btn.textContent = stav === 'otevreno' ? 'Teď je otevřeno' : 'Teď je zavřeno'; btn.disabled = false; }, (za + 5) * 1000);
     return;
   } catch (err) {
     errorEl.textContent = 'Zastřešení: ' + err.message;
