@@ -64,3 +64,7 @@
   mostu o snímek, ořízne na výřez s bazénem (`KRYT_VYREZ`, env `BAZEN_VYREZ`) a zmenší na mřížku 24×14 barev (jpeg-js) a porovná s naučenými vzorky (tlačítka
   „Teď je otevřeno/zavřeno" na stránce Bazén). Žádná AI, snímek se neukládá. Minuty otevřeno →
   `bazenDny.otevrenoMin`. Naplno až v létě (v zimě je bazén vypuštěný).
+  Bazén má **25 m³** vody (`BAZEN_OBJEM_M3`, v exportu `bazen.objemM3`). Po hodinách v `zaznamy`:
+  solinatorZap, filtraceZap, krytOtevreno (podíl hodiny). Úkol do léta: z exportu odvodit potřebné
+  minuty Solinátoru podle teploty / otevření / slunce, predikci podle předpovědi počasí a dne v týdnu
+  (víkend = déle otevřeno) a dávat doporučení k % Solinátoru a úpravě pH (dávka na objem).

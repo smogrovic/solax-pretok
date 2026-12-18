@@ -1622,6 +1622,16 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
   const pt = state.poolTemp;
   if (pt && typeof pt.at === 'number' && now - pt.at <= 2 * 3600000) pridej('bazenC', pt.c);
   if (typeof bazenVzorek === 'function') bazenVzorek(now);
+  // Bazén po hodinách: podíl hodiny, kdy běžel Solinátor a filtrace (relé Bazén)
+  // a kdy bylo otevřené zastřešení (z kamery, jen čerstvé rozpoznání)
+  const zap = k => {
+    const d = state.devices && state.devices[k];
+    return d && typeof d.isOn === 'boolean' && cerstve(d.fetchedAt, 15 * 60000) ? (d.isOn ? 1 : 0) : undefined;
+  };
+  pridej('solinatorZap', zap('solinator'));
+  pridej('filtraceZap', zap('pool'));
+  const kr = state.bazenKryt;
+  if (kr && kr.stav && now - (kr.kdy || 0) <= 15 * 60000) pridej('krytOtevreno', kr.stav === 'otevreno' ? 1 : 0);
   const hu = state.huum;
   if (hu && cerstve(hu.fetchedAt)) pridej('saunaC', hu.temperature);
   const sol = state.solax;
@@ -1786,6 +1796,10 @@ function topeniUzavri() {
   for (const k of ['bojler2C', 'bazenC', 'saunaC', 'baterieSoc', 'i5Soc', 'i5Km', 'i5DojezdKm']) {
     const v = prumer(k);
     if (v !== null) z[k] = zaokr(v, 10);
+  }
+  for (const k of ['solinatorZap', 'filtraceZap', 'krytOtevreno']) {
+    const v = prumer(k);
+    if (v !== null) z[k] = zaokr(v, 100);
   }
   const klima = prumer('klimaTopi');
   if (klima !== null) z.klimaTopi = zaokr(klima, 10);
@@ -5039,7 +5053,7 @@ function analyzaNavod() {
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
-    'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC.',
+    'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.'
   ];
 }
@@ -5057,7 +5071,7 @@ function analyzaPayload(now = Date.now()) {
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
       dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
     nabijeni: nabijeniPayload(NAB_MAX, true),
-    bazen: { dny: [...(state.bazenDny || []),
+    bazen: { objemM3: typeof BAZEN_OBJEM_M3 !== 'undefined' ? BAZEN_OBJEM_M3 : null, dny: [...(state.bazenDny || []),
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
       zapisy: kopie(state.bazenZapisy) },
     zaznamy: topeniExportZaznamy()
@@ -10858,6 +10872,7 @@ if (wallboxEnabled) {
 // Ručně zapsané hodnoty (pH, volný chlor, nastavení Solinátoru v %) jsou zvlášť
 // v state.bazenZapisy; den si bere poslední nastavení Solinátoru platné ten den.
 const BAZEN_DNY_MAX = 800;
+const BAZEN_OBJEM_M3 = 25;               // objem vody (od uživatele 19. 12. 2026) — pro dávky pH±
 const BAZEN_ZAPISU_MAX = 1000;
 if (!Array.isArray(state.bazenDny)) state.bazenDny = [];
 if (!Array.isArray(state.bazenZapisy)) state.bazenZapisy = [];
@@ -10898,6 +10913,8 @@ function bazenDen(datum, ms, kdy = Date.now()) {
   const min = v => (typeof v === 'number' ? Math.round(v / 60000) : null);
   return {
     d: datum,
+    // Den v týdnu (1 = pondělí … 7 = neděle): o víkendu bývá bazén otevřený déle
+    denTydne: ((new Date(datum + 'T12:00:00Z').getUTCDay() + 6) % 7) + 1,
     solinatorMin: min(ms && ms.solinator),
     filtraceMin: min(ms && ms.pool),
     solinatorCilMin: typeof solinatorTargetMs === 'function' ? Math.round(solinatorTargetMs() / 60000) : null,

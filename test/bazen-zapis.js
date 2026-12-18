@@ -36,6 +36,7 @@ nadpis('1) Teplota přes den a zápis dne');
   check('  cíl Solinátoru', den.solinatorCilMin, 120);
   check('  voda průměr / min / max', [den.vodaC, den.vodaMinC, den.vodaMaxC].join(' '), '27 26 28');
   check('  venku min / max', den.venkuMinC + ' ' + den.venkuMaxC, '22 30');
+  check('  den v týdnu (10. 7. 2026 = pátek)', den.denTydne, 5);
   h.api.zapisBazenDen('2026-07-10', { solinator: 3600000, pool: 0 });
   h.api.zapisBazenDen('2026-07-10', { solinator: 7200000, pool: 0 });
   check('den jen jednou (přepíše se)', h.state.bazenDny.length + ' ' + h.state.bazenDny[0].solinatorMin, '1 120');
