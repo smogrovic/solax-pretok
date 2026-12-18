@@ -60,7 +60,7 @@
   (zapisuje se o půlnoci v `updateRuntimes`: solinatorMin, filtraceMin, solinatorCilMin,
   solinatorPct, voda/venku min–max) a ruční zápisy `state.bazenZapisy` (pH, Cl, Solinátor %) z karty
   „Voda v bazénu — zápis" na stránce Bazén. Cíl: nastavení Solinátoru podle teploty a používání.
-  **Zastřešení z kamery Zahrada** (`krytVyfot` / `krytRozpoznej`): každých 10 min si server řekne
+  **Zastřešení z kamery Zahrada** (`krytVyfot` / `krytRozpoznej`): každých 5 min si server řekne
   mostu o snímek, ořízne na výřez s bazénem (`KRYT_VYREZ`, env `BAZEN_VYREZ`) a zmenší na mřížku 24×14 barev (jpeg-js) a porovná s naučenými vzorky (tlačítka
   „Teď je otevřeno/zavřeno" na stránce Bazén). Žádná AI, snímek se neukládá. Minuty otevřeno →
   `bazenDny.otevrenoMin`. Naplno až v létě (v zimě je bazén vypuštěný).
