@@ -8,12 +8,15 @@ const CODE = between('// ---------- Bazén: zastřešení z kamery', '// -------
 
 // Umělý snímek zahrady: tráva, nebe a uprostřed bazén — otevřený modrý, zavřený šedý.
 // `svetlo` násobí jas celého snímku (slunce / zataženo).
-function snimek(otevreno, svetlo = 1) {
+function snimek(otevreno, svetlo = 1, lampa = false) {
   const w = 320, h = 180, data = Buffer.alloc(w * h * 4);
   for (let y = 0; y < h; y++) {
     for (let x = 0; x < w; x++) {
-      let c = y < 50 ? [150, 190, 235] : [70, 140, 60];
-      if (x > 100 && x < 230 && y > 90 && y < 150) c = otevreno ? [40, 120, 200] : [150, 150, 150];
+      let c = y < 20 ? [150, 190, 235] : [70, 140, 60];
+      // Bazén ve výřezu (vpravo nahoře jako na kameře Zahrada)
+      if (x > 150 && x < 260 && y > 30 && y < 70) c = otevreno ? [40, 120, 200] : [150, 150, 150];
+      // Rozsvícená lampa vpravo dole — mimo výřez, nesmí nic změnit
+      if (lampa && x > 250 && y > 130) c = [255, 255, 255];
       const i = (y * w + x) * 4;
       data[i] = Math.min(255, c[0] * svetlo); data[i + 1] = Math.min(255, c[1] * svetlo); data[i + 2] = Math.min(255, c[2] * svetlo); data[i + 3] = 255;
     }
@@ -67,6 +70,14 @@ nadpis('2) Učení a rozpoznání při jiném světle');
   h.foto(false, 1.3);
   check('slunné zavřené → zavřeno', h.state.bazenKryt.stav, 'zavreno');
   check('  změna v logu', h.log.some(t => /zastřešení zavřené/.test(t)), true);
+  h.posun(10 * 60000);
+  h.foto(false, 1, null);
+  const pred = h.state.bazenKryt.jistota;
+  h.posun(10 * 60000);
+  h.foto(false, 1, null);
+  h.api.krytVyfot(null, h.ted());
+  h.api.krytSnimek('4', snimek(false, 1, true), h.ted());
+  check('rozsvícená lampa mimo výřez nic nezmění', h.state.bazenKryt.stav + ' ' + (h.state.bazenKryt.jistota === pred), 'zavreno true');
 }
 
 nadpis('3) Minuty otevřeno za den');

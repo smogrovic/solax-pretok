@@ -13577,12 +13577,22 @@ const KRYT_KAMERA = (process.env.BAZEN_KAMERA || 'Zahrada').trim().toLowerCase()
 const KRYT_INTERVAL_MS = 10 * 60000;
 const KRYT_SLOUPCU = 24, KRYT_RADKU = 14;
 const KRYT_VZORKU_MAX = 15;              // na každý stav (vzorek ~1,3 kB v záloze)
-const KRYT_MASKA_PODIL = 0.2;            // tolik políček s největším rozdílem = bazén
+const KRYT_MASKA_PODIL = 0.4;            // tolik políček výřezu s největším rozdílem se porovnává
+// Výřez s bazénem v záběru kamery Zahrada (podíly šířky a výšky: vlevo, nahoře, vpravo,
+// dole) — podle snímku od uživatele 18. 12. 2026. Mřížka 24 × 14 jde jen přes něj.
+// Jiný výřez: BAZEN_VYREZ="0.40,0.08,0.88,0.45" v Render env (pak smazat vzorky).
+const KRYT_VYREZ = (() => {
+  const v = String(process.env.BAZEN_VYREZ || '').split(',').map(Number);
+  return v.length === 4 && v.every(x => x >= 0 && x <= 1) && v[0] < v[2] && v[1] < v[3]
+    ? v : [0.40, 0.082, 0.876, 0.445];
+})();
+const KRYT_VERZE = 2;                    // vzorky ze starší verze (celý záběr) se zahodí
 const KRYT_NEJISTE_POMER = 1.15;         // vzdálenosti si jsou moc blízko → nevíme
 const KRYT_CEKA_MS = 60000;
 if (!state.bazenKryt || typeof state.bazenKryt !== 'object') state.bazenKryt = { stav: null, od: 0, kdy: 0 };
 if (!Array.isArray(state.bazenKrytVzorky)) state.bazenKrytVzorky = [];
-let krytCeka = null;                     // { id, od, stitek } — čeká se na snímek
+state.bazenKrytVzorky = state.bazenKrytVzorky.filter(v => v.v === KRYT_VERZE);
+let krytCeka = null;                    // { id, od, stitek } — čeká se na snímek
 
 function krytKameraId() {
   const k = kamerySeznam.find(x => x.nazev.trim().toLowerCase() === KRYT_KAMERA);
@@ -13594,11 +13604,14 @@ function krytMrizka(jpeg) {
   const { decode } = require('jpeg-js');
   const img = decode(jpeg, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 12, maxMemoryUsageInMB: 96 });
   const { width: w, height: h, data } = img;
+  // Jen výřez s bazénem
+  const vx = Math.floor(KRYT_VYREZ[0] * w), vy = Math.floor(KRYT_VYREZ[1] * h);
+  const vw = Math.floor((KRYT_VYREZ[2] - KRYT_VYREZ[0]) * w), vh = Math.floor((KRYT_VYREZ[3] - KRYT_VYREZ[1]) * h);
   const out = [];
   for (let r = 0; r < KRYT_RADKU; r++) {
     for (let s = 0; s < KRYT_SLOUPCU; s++) {
-      const x0 = Math.floor(s * w / KRYT_SLOUPCU), x1 = Math.floor((s + 1) * w / KRYT_SLOUPCU);
-      const y0 = Math.floor(r * h / KRYT_RADKU), y1 = Math.floor((r + 1) * h / KRYT_RADKU);
+      const x0 = vx + Math.floor(s * vw / KRYT_SLOUPCU), x1 = vx + Math.floor((s + 1) * vw / KRYT_SLOUPCU);
+      const y0 = vy + Math.floor(r * vh / KRYT_RADKU), y1 = vy + Math.floor((r + 1) * vh / KRYT_RADKU);
       const krok = Math.max(1, Math.floor((x1 - x0) / 8));
       let R = 0, G = 0, B = 0, n = 0;
       for (let y = y0; y < y1; y += krok) {
@@ -13688,7 +13701,7 @@ function krytSnimek(id, jpeg, now = Date.now()) {
   try { mrizka = krytMrizka(jpeg); } catch (err) { state.bazenKryt.chyba = 'snímek nejde přečíst'; return true; }
   state.bazenKryt.chyba = null;
   if (stitek) {
-    state.bazenKrytVzorky.push({ stav: stitek, t: now, m: krytZabal(mrizka) });
+    state.bazenKrytVzorky.push({ stav: stitek, t: now, m: krytZabal(mrizka), v: KRYT_VERZE });
     const tyhle = state.bazenKrytVzorky.filter(v => v.stav === stitek);
     if (tyhle.length > KRYT_VZORKU_MAX) state.bazenKrytVzorky.splice(state.bazenKrytVzorky.indexOf(tyhle[0]), 1);
     addLog(`Bazén: naučeno „${stitek === 'otevreno' ? 'otevřeno' : 'zavřeno'}" (${tyhle.length}. vzorek)`);
@@ -16732,7 +16745,9 @@ function storeApplyPrimo(p) {
       .sort((a, b) => a.t - b.t).slice(-1000);
   }
   if (Array.isArray(p.bazenKrytVzorky) && !(state.bazenKrytVzorky || []).length) {
-    state.bazenKrytVzorky = p.bazenKrytVzorky.filter(v => v && (v.stav === 'otevreno' || v.stav === 'zavreno') && typeof v.m === 'string');
+    // Jen vzorky z aktuální verze (výřez) — starší z celého záběru by rozpoznání mátly
+    state.bazenKrytVzorky = p.bazenKrytVzorky.filter(v => v && (v.stav === 'otevreno' || v.stav === 'zavreno')
+      && typeof v.m === 'string' && v.v === 2);
   }
   if (p.bazenKryt && typeof p.bazenKryt === 'object' && !(state.bazenKryt && state.bazenKryt.kdy)) state.bazenKryt = p.bazenKryt;
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
