@@ -1247,8 +1247,12 @@ async function pollPracky(now = Date.now()) {
   // Zásuvka s nabíječkou VW (jeden dotaz navíc za cyklus)
   const z = await fetchShellyPm(VW_ZASUVKA_DEVICE_ID, VW_ZASUVKA_SERVER_URI);
   if (z) {
+    // Přírůstek počítadla v klidu (vlastní spotřeba zásuvky) se do kWh nepočítá
+    const klid = (state.vwZasuvka && typeof state.vwZasuvka.powerW === 'number' ? state.vwZasuvka.powerW : 0) < VW_ZASUVKA_KLID_W
+      && !(typeof z.powerW === 'number' && z.powerW >= VW_ZASUVKA_KLID_W);
     state.vwZasuvka = { ...z, fetchedAt: new Date(now).toISOString() };
-    vwZasuvkaZapocti(z.totalWh, now);
+    if (klid) state.vwZasuvkaCitac = z.totalWh;
+    else vwZasuvkaZapocti(z.totalWh, now);
   } else if (state.vwZasuvka) state.vwZasuvka.online = false;
   broadcast('vwZasuvka', { vwZasuvka: vwZasuvkaPayload(now) });
 }
@@ -1272,9 +1276,13 @@ function vwZasuvkaZapocti(totalWh, now = Date.now()) {
   return delta;
 }
 // Zásuvka VW teď (W), jen z čerstvého čtení; null = nevíme
+// Pod VW_ZASUVKA_KLID_W je to jen vlastní spotřeba zásuvky (~4 W) a nabíječky v klidu:
+// ukazuje se nula a nic se nepřičítá k autům ani neodečítá z domu.
+const VW_ZASUVKA_KLID_W = 10;
 function vwZasuvkaW() {
   const z = state.vwZasuvka;
-  return z && z.online !== false && typeof z.powerW === 'number' && cerstve(z.fetchedAt) ? Math.max(0, z.powerW) : null;
+  if (!(z && z.online !== false && typeof z.powerW === 'number' && cerstve(z.fetchedAt))) return null;
+  return z.powerW < VW_ZASUVKA_KLID_W ? 0 : z.powerW;
 }
 function vwZasuvkaPayload(now = Date.now()) {
   const dny = state.vwZasuvkaDny || [];
