@@ -428,7 +428,7 @@ function backfillWallboxTimeline() {
 // Dráha „připojeno" se kreslí v posouvacím grafu wallboxu, takže se drží stejně
 // dlouho jako jeho data; ostatní dráhy stačí na 48 h (osa na Přehledu kreslí 24 h).
 function timelineMaxAge(key) {
-  return key === 'wbPlugged' ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
+  return key === 'wbPlugged' || key === 'vwZas' ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
 }
 
 function pruneTimeline() {
@@ -768,6 +768,9 @@ function pruneHistory() {
   while (state.wallboxHistory.length && state.wallboxHistory[0].t < cutoff) state.wallboxHistory.shift();
   state.history = thinPoints(state.history, PICK_MAX_KW);
   state.wallboxHistory = thinPoints(state.wallboxHistory, PICK_MAX_W);
+  if (Array.isArray(state.vwZasuvkaHistory)) {
+    state.vwZasuvkaHistory = thinPoints(state.vwZasuvkaHistory.filter(p => p.t >= cutoff), PICK_MAX_W);
+  }
   state.boilerHistory = thinPoints(state.boilerHistory.filter(p => p.t >= cutoff), PICK_LAST);
 }
 
@@ -925,6 +928,7 @@ function snapshot() {
     wallbox: state.wallbox,
     wallboxEnabled,
     wallboxHistory: state.wallboxHistory,
+    vwZasuvkaHistory: state.vwZasuvkaHistory || [],
     ...wbSwitchPayload(),
     wbModeHistory: state.wbModeHistory,
     infigy: state.infigy,
@@ -1254,7 +1258,16 @@ async function pollPracky(now = Date.now()) {
     if (klid) state.vwZasuvkaCitac = z.totalWh;
     else vwZasuvkaZapocti(z.totalWh, now);
   } else if (state.vwZasuvka) state.vwZasuvka.online = false;
-  broadcast('vwZasuvka', { vwZasuvka: vwZasuvkaPayload(now) });
+  // Bod do grafu výkonu (oranžová čára VW vedle modré BMW)
+  let bod = null;
+  const w = vwZasuvkaW();
+  if (w !== null) {
+    if (!Array.isArray(state.vwZasuvkaHistory)) state.vwZasuvkaHistory = [];
+    bod = { t: now, w: Math.round(w) };
+    state.vwZasuvkaHistory.push(bod);
+    pruneHistory();
+  }
+  broadcast('vwZasuvka', { vwZasuvka: vwZasuvkaPayload(now), point: bod });
 }
 
 // Přírůstek počítadla zásuvky VW do dne (stejně jako u pračky)
@@ -1521,7 +1534,7 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   }
   // Podrobnosti k analýze (od 12/2026): které auto, proč se nabíjelo, jak dlouho,
   // při jaké teplotě, v jakém režimu wallboxu a křivka výkonu a baterie
-  if (!n.auto) { n.auto = state.wbAutoU === 'i5' ? 'i5' : 'vw'; n.proc = ev ? evTarget(now).proc : null; }
+  if (!n.auto) { n.auto = 'i5'; n.proc = ev ? evTarget(now).proc : null; }   // wallbox = jen BMW i5
   n.min = (n.min || 0) + dtH * 60;
   const pocasi = state.weather;
   if (pocasi && typeof pocasi.tempC === 'number' && typeof cerstve === 'function' && cerstve(pocasi.fetchedAt, 2 * 3600000)) {
@@ -4491,6 +4504,14 @@ function updateRuntimes() {
   const zasW = typeof vwZasuvkaW === 'function' ? (vwZasuvkaW() ?? 0) : 0;
   const autoW = Math.max(0, wbW) + zasW;
   wh.wb += autoW * dtH;
+  // Pruh „VW" v grafu Wallboxu: kdy nabíječka v zásuvce brala (nad klidových 10 W)
+  if (zasW > 0) {
+    if (!state.timeline.vwZas) state.timeline.vwZas = [];
+    const segs = state.timeline.vwZas;
+    const last = segs[segs.length - 1];
+    if (last && now - last.to <= TIMELINE_GAP_MS) last.to = now;
+    else segs.push({ from: now, to: now });
+  }
   // Rozdělení „ze sítě / z FVE" potřebuje OBA zdroje najednou. Když o odběru ze sítě
   // nevíme, vzorek se přeskočí — tvrdit, že to bylo z FVE, by byla lež. Denní součet
   // v přehledu pak může být o ten kus nižší než wh.wb; to je poctivější než smyšlené číslo.
@@ -5218,7 +5239,7 @@ app.post('/api/timeline/restore', (req, res) => {
   const now = Date.now();
   let changed = false;
   // Klíče: pevná zařízení + dynamické klimatizace (ac_<guid>)
-  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
+  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|vwZas|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
   const keys = new Set([...Object.keys(state.timeline), ...Object.keys(tl).filter(validKey)]);
   for (const k of Array.from(keys).slice(0, 16)) {
     if (!state.timeline[k]) state.timeline[k] = [];
@@ -10877,9 +10898,7 @@ function wbSwitchPayload() {
     // Kam automatika míří teď — appka tím rozsvítí tlačítko režimu, dokud
     // nabíječka nenahlásí, co doopravdy jede
     wbTarget: typeof evAktivni === 'function' && evAktivni() ? evTarget().mode : ecWallboxTarget(),
-    // Které auto nabíjí (přepínač VW | BMW i5)
-    wbAutoU: state.wbAutoU === 'i5' ? 'i5' : 'vw',
-    // S i5: baterie, cíl, plán a ruční režim (null = VW po staru)
+    // Wallbox = BMW i5: baterie, cíl, plán a ruční režim
     ev: typeof evAktivni === 'function' && evAktivni() ? evPayload() : null
   };
 }
@@ -11082,12 +11101,12 @@ const EV_SOC_CERSTVE_MS = 30 * 60000;
 const EV_CIZI_GRACE_MS = 5 * 60000;            // po vlastním přepnutí se wallboxu chvíli věří
 let evCizi = 0;
 
-// Které auto u wallboxu stojí, přepíná se v appce (přepínač VW | BMW i5):
-//  - 'vw'  — VW Multivan: wallbox po staru (okna podle dne, zima pořád FAST), baterii
-//            VW to neřeší (most ji posílá nespolehlivě),
-//  - 'i5'  — BMW i5: tahle sekce.
+// Přepínač VW | BMW i5 byl zrušen 19. 12. 2026: wallbox nabíjí jen BMW i5, VW se nabíjí
+// druhou nabíječkou v zásuvce se Shelly (jen měření, sekce „VW ze zásuvky"). Stará
+// logika wallboxu (okna podle dne) zůstává v kódu, ale nepoužívá se.
 function evJeI5() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
-function evAktivni() { return state.wbAutoU === 'i5'; }
+// Wallbox nabíjí jen BMW i5 (od 19. 12. 2026; VW má vlastní nabíječku v zásuvce)
+function evAktivni() { return true; }
 function evAuto() { return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW, cil: EV_CIL_PCT }; }
 // Baterie i5 z BMW CarData (dokud není napojené, null)
 function evSocZdroj() { return typeof evSoc === 'function' ? evSoc() : null; }
@@ -11226,26 +11245,6 @@ async function evRizeni(at = Date.now()) {
     broadcast('wallbox', { wallbox: state.wallbox });
   }
 }
-
-// Přepínač VW | BMW i5. Přepnutí ruší ruční režimy obou logik a hned přenastaví wallbox.
-app.post('/api/wallbox/auto-u', (req, res) => {
-  if (!requireAuth(req, res)) return;
-  if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
-  const auto = req.body && req.body.auto;
-  if (auto !== 'vw' && auto !== 'i5') return res.status(400).json({ error: 'auto musí být vw/i5.' });
-  if (state.wbAutoU !== auto) {
-    state.wbAutoU = auto;
-    state.wbRucne = null;
-    state.wbManualUntil = 0;
-    state.wbLastTarget = null;
-    evPrevKlic = null;
-    addLog(`Wallbox: nabíjí ${auto === 'i5' ? 'BMW i5' : 'VW Multivan'}`);
-    if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
-  }
-  broadcast('wbAuto', wbSwitchPayload());
-  res.json(wbSwitchPayload());
-  runEnergyControl();
-});
 
 // Tlačítka „Do práce 100 %" a „100 % hned"
 app.post('/api/wallbox/cil', async (req, res) => {
@@ -16788,7 +16787,6 @@ function storeSnapshot() {
     bmwHodnotyEv: state.bmwHodnotyEv || {},
     // Wallbox s i5: ruční režim drží do odpojení auta, „Do práce 100 %" do té cesty
     wbRucne: state.wbRucne || null,
-    wbAutoU: state.wbAutoU || 'vw',
     // Bazén: denní řada, ruční zápisy vody (pH, Cl, Solinátor %) a rozběhnutý dnešek
     bazenDny: state.bazenDny || [],
     bazenZapisy: state.bazenZapisy || [],
@@ -16900,7 +16898,6 @@ function storeApplyPrimo(p) {
   if (p.bmwOauth && typeof p.bmwOauth === 'object' && !state.bmwOauth) state.bmwOauth = p.bmwOauth;
   if (p.bmwHodnoty && typeof p.bmwHodnoty === 'object' && !Object.keys(state.bmwHodnoty || {}).length) state.bmwHodnoty = p.bmwHodnoty;
   if (p.bmwHodnotyEv && typeof p.bmwHodnotyEv === 'object' && !Object.keys(state.bmwHodnotyEv || {}).length) state.bmwHodnotyEv = p.bmwHodnotyEv;
-  if ((p.wbAutoU === 'vw' || p.wbAutoU === 'i5') && !state.wbAutoU) state.wbAutoU = p.wbAutoU;
   // Bazén: sloučit podle dne / času (server mohl mezitím něco zapsat)
   if (Array.isArray(p.bazenDny)) {
     const ma = new Set((state.bazenDny || []).map(x => x.d));

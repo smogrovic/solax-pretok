@@ -43,9 +43,10 @@
   s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), 80 % před cestou do
   práce (NT napřed, co nejpozději), cíl 80 % / Jsme pryč 60 %, zima NT FAST / VT STOP, léto GREEN
   a pod 50 % NT; tlačítka „Do práce 100 %“ a „100 % hned“. Limit v autě 100 %, STOP dává appka.
-  **Které auto nabíjí, přepíná uživatel** (přepínač VW | BMW i5 nahoře v kartě Wallbox,
-  `state.wbAutoU`, výchozí VW): **VW = vždy po staru** (okna podle dne, zima pořád FAST, baterii VW
-  neřeší — most ji posílá nespolehlivě); **BMW i5 = nová logika** výš (`evAktivni()`).
+  **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
+  VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
+  „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),
+  VW (`timeline.vwZas`) a Režim. Stará logika wallboxu (okna podle dne) v kódu zůstala, nepoužívá se.
   VIN i5 jen v Render env `I5_VIN` → údaje karty v Termínech.
   Názvy polí baterie (`BMW_EV_SOC`) ověřit, až auto přijede. Fotku i5 pošle uživatel.
 - **Režim aplikace:** **Lukáš**, **Zuzka**, Miky, Elenka (na zařízení, `localStorage.rezimApky`).

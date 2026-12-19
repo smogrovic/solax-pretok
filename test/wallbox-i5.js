@@ -29,7 +29,6 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
   let ted = now;
   h.state = {
     bmwOauth: { vinEv: 'X' },
-    wbAutoU: 'i5',
     wallbox: { status, mode, energy },
     calendar: { days: cesta ? [{ udalosti: [{ cesta: true, od: cesta, do: cesta + 90 * MIN }] }] : [] }
   };
@@ -155,14 +154,11 @@ nadpis('4) Tlačítka 100 %');
   check('  auto dobito → zpět v automatice', h.state.wbRucne, null);
 }
 
-nadpis('4b) Přepínač VW | BMW i5');
+nadpis('4b) Wallbox je jen pro BMW i5');
 {
   const h = build({ now: zitra('22:00') });
-  h.state.wbAutoU = 'vw';
-  check('VW: nová logika vypnutá (jede po staru)', h.api.evAktivni(), false);
-  check('  tlačítka 100 % nejdou', (await h.volej({ cil: 'hned100' })).s, 400);
-  h.state.wbAutoU = 'i5';
-  check('BMW i5: zapnutá', h.api.evAktivni(), true);
+  delete h.state.wbAutoU;
+  check('nová logika vždy zapnutá (přepínač VW | i5 zrušen)', h.api.evAktivni(), true);
 }
 
 nadpis('5) Baterie dopočítaná z wallboxu');

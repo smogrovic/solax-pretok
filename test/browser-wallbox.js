@@ -137,15 +137,26 @@ function stav(d) {
   document.getElementById('wbEvAuto').click();
   await wait(120);
   check('Automatika vrátí automatiku', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/auto {"auto":true}');
-  stav({ ev: null, wbAutoU: 'vw' });
-  const stary = document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle');
-  check('ev null → zase po staru', box.hidden + ' ' + stary.hidden, 'true false');
-  check('přepínač auta: VW', document.getElementById('wbAutoUSwitch').classList.contains('on') + ' ' + document.getElementById('wbAutoUVw').classList.contains('active'), 'false true');
-  poslano = null;
-  document.getElementById('wbAutoUSwitch').click();
-  await wait(120);
-  check('  klik přepne na BMW i5', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/auto-u {"auto":"i5"}');
-  check('  přepínač auta zůstává vidět', !!document.getElementById('wbAutoUSwitch').closest('.wb-mode-toggle').hidden, false);
+  check('přepínač VW | BMW i5 je pryč', document.getElementById('wbAutoUSwitch'), null);
+
+  OUT.push('\\n6) VW zásuvka a graf');
+  check('box VW: jen Výkon a Stav', [...document.querySelectorAll('#vwZasKarta .wb-stat-label')].map(x => x.textContent).join(','), 'Výkon,Stav');
+  vwZasData = { online: true, powerW: 2300, fetchedAt: new Date().toISOString() };
+  renderVwZas();
+  check('  nabíjí 2,3 kW', document.getElementById('vwZasW').textContent + ' ' + document.getElementById('vwZasStav').textContent, '2,3 kW Nabíjí');
+  vwZasData = { online: true, powerW: 0, fetchedAt: new Date().toISOString() };
+  renderVwZas();
+  check('  v klidu Nenabíjí', document.getElementById('vwZasStav').textContent, 'Nenabíjí');
+  const radky = wbLaneRows({ now: Date.now() }).map(r => r.label).join(',');
+  check('pruhy: BMW a VW nad sebou, pak Režim', radky, 'BMW,VW,Režim');
+  check('  barvy: BMW modrá, VW oranžová', WB_MODE_COLORS.bmw + ' ' + WB_MODE_COLORS.vw, '#2f6fdb #f5933d');
+  const T0 = Date.now() - 3 * 3600000;
+  wallboxHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 7000 }));
+  vwZasHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 2300 }));
+  let chyba = null;
+  try { renderWallboxChart(); } catch (e) { chyba = e.message; }
+  check('graf se dvěma čarami se vykreslí bez chyby', chyba, null);
+  check('  pod grafem kWh BMW i VW', /BMW .*kWh, VW .*kWh/.test(document.getElementById('wbEnergyTotal').textContent), true);
  } catch (e) { OUT.push('CHYBA výjimka: ' + e.message); }
 
   const bad = OUT.filter(l => l.startsWith('CHYBA')).length;
