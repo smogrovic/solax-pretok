@@ -192,7 +192,7 @@ check('každé ID má svou proměnnou', bezPromenne.join(', ') || 'ano', 'ano');
 // Míchat je do jedné kontroly nejde, ale ani jedno nesmí propadnout bez kontroly.
 const tuyaId = podleJmena.TUYA_HEATPUMP_ID || '';
 const shellyIdcka = idcka.filter(id => id !== tuyaId);
-check('Shelly zařízení je dvacet (s pračkou a sušičkou)', shellyIdcka.length, 20);
+check('Shelly zařízení je 21 (s pračkou, sušičkou a zásuvkou VW)', shellyIdcka.length, 21);
 check('  a všechna mají dvanáct hex znaků',
   shellyIdcka.filter(id => !/^[0-9a-f]{12}$/.test(id)).join(', ') || 'ano', 'ano');
 check('Tuya čerpadlo má dvacet hex znaků', /^[0-9a-f]{20}$/.test(tuyaId), true);

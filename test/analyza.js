@@ -36,7 +36,7 @@ nadpis('Balíček');
   check('sauna: měření, model a rozbor', [p.sauna.zaznamy.length, p.sauna.model.tau, p.sauna.analyza.prumer.pocet].join(' '), '1 118 3');
   check('  měření jsou kopie (balíček nemění stav)', p.sauna.zaznamy[0] !== state.saunaNahrev.zaznamy[0], true);
   check('měsíce se sloupcem pračky', p.spotreba.mesice[0].pracky, 36);
-  check('denní řady vč. pračky a sauny', Object.keys(p.dny).join(',') + ' ' + p.dny.pracky[0].pracka, 'site,fve,auto,bazen,dum,sauna,pracky 900');
+  check('denní řady vč. pračky a sauny', Object.keys(p.dny).join(',') + ' ' + p.dny.pracky[0].pracka, 'site,fve,auto,bazen,dum,sauna,pracky,vwZasuvka 900');
   check('hodinové záznamy', p.zaznamy[0].dumW, 2000);
 }
 

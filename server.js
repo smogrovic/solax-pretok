@@ -73,6 +73,12 @@ const PRACKY_SERVER_URI = process.env.PRACKY_SERVER_URI || SHELLY_SERVER_URI;
 const PRACKY = { pracka: { deviceId: PRACKA_DEVICE_ID, nazev: 'Pračka' }, susicka: { deviceId: SUSICKA_DEVICE_ID, nazev: 'Sušička' } };
 // Větší skok počítadla mezi dvěma čteními je chyba (výměna měřáku), ne spotřeba
 const PRACKY_MAX_SKOK_WH = 60000;
+// VW na zásuvce: Shelly Plug M Gen3, do které se zapojuje druhá nabíječka VW (od
+// 19. 12. 2026). Zatím jen měří, nic nespíná. Její příkon se přičítá k nabíjení aut
+// (denní součty „Wallbox", Přehled, Spotřeba) a odečítá ze zbytku domu — střídač ho
+// jinak počítá do domu. Jednotlivá nabíjení (wbNabijeni) zůstávají jen z wallboxu.
+const VW_ZASUVKA_DEVICE_ID = process.env.VW_ZASUVKA_DEVICE_ID || '70af09fab148';
+const VW_ZASUVKA_SERVER_URI = process.env.VW_ZASUVKA_SERVER_URI || SHELLY_SERVER_URI;
 // Kamna HUUM s jednotkou UKU WiFi. Vlastní cloudové API (lokální jednotka nemá),
 // přihlášení je stejné jméno a heslo jako do appky HUUM. Zatím JEN ČTENÍ — start/stop
 // (POST /start s targetTemperature, POST /stop, GET /light) se schválně nezapojuje.
@@ -880,6 +886,7 @@ function snapshot() {
     saunaAnalyza: saunaAnalyza(),
     topeni: topeniPayload(),
     pracky: prackyPayload(),
+    vwZasuvka: typeof vwZasuvkaPayload === 'function' ? vwZasuvkaPayload() : null,
     saunaZapnuto: state.saunaZapnuto,
     pripominky: state.pripominky,
     terminy: terminyPayload(),
@@ -1237,6 +1244,51 @@ async function pollPracky(now = Date.now()) {
     prackyZapocti(klic, r.totalWh, now);
   }
   if (typeof prackyPayload === 'function') broadcast('pracky', { pracky: prackyPayload() });
+  // Zásuvka s nabíječkou VW (jeden dotaz navíc za cyklus)
+  const z = await fetchShellyPm(VW_ZASUVKA_DEVICE_ID, VW_ZASUVKA_SERVER_URI);
+  if (z) {
+    state.vwZasuvka = { ...z, fetchedAt: new Date(now).toISOString() };
+    vwZasuvkaZapocti(z.totalWh, now);
+  } else if (state.vwZasuvka) state.vwZasuvka.online = false;
+  broadcast('vwZasuvka', { vwZasuvka: vwZasuvkaPayload(now) });
+}
+
+// Přírůstek počítadla zásuvky VW do dne (stejně jako u pračky)
+const VW_ZASUVKA_DNU = 800;
+function vwZasuvkaZapocti(totalWh, now = Date.now()) {
+  if (typeof totalWh !== 'number' || !(totalWh >= 0)) return 0;
+  const pred = state.vwZasuvkaCitac;
+  state.vwZasuvkaCitac = totalWh;
+  if (typeof pred !== 'number') return 0;
+  const delta = totalWh - pred;
+  if (!(delta > 0) || delta > PRACKY_MAX_SKOK_WH) return 0;
+  if (!Array.isArray(state.vwZasuvkaDny)) state.vwZasuvkaDny = [];
+  const d = pragueDateString(now);
+  let r = state.vwZasuvkaDny.find(x => x.d === d);
+  if (!r) { r = { d, wh: 0 }; state.vwZasuvkaDny.push(r); }
+  r.wh = Math.round((r.wh + delta) * 10) / 10;
+  state.vwZasuvkaDny.sort((a, b) => a.d.localeCompare(b.d));
+  if (state.vwZasuvkaDny.length > VW_ZASUVKA_DNU) state.vwZasuvkaDny = state.vwZasuvkaDny.slice(-VW_ZASUVKA_DNU);
+  return delta;
+}
+// Zásuvka VW teď (W), jen z čerstvého čtení; null = nevíme
+function vwZasuvkaW() {
+  const z = state.vwZasuvka;
+  return z && z.online !== false && typeof z.powerW === 'number' && cerstve(z.fetchedAt) ? Math.max(0, z.powerW) : null;
+}
+function vwZasuvkaPayload(now = Date.now()) {
+  const dny = state.vwZasuvkaDny || [];
+  const dnes = pragueDateString(now);
+  const od7 = pragueDateString(now - 6 * 86400000);
+  const kwh = wh => Math.round(wh / 100) / 10;
+  return {
+    powerW: vwZasuvkaW(),
+    online: !!(state.vwZasuvka && state.vwZasuvka.online !== false && cerstve(state.vwZasuvka.fetchedAt)),
+    fetchedAt: state.vwZasuvka ? state.vwZasuvka.fetchedAt : null,
+    dnesKwh: kwh((dny.find(x => x.d === dnes) || { wh: 0 }).wh),
+    tydenKwh: kwh(dny.filter(x => x.d >= od7).reduce((a, x) => a + x.wh, 0)),
+    dny: dny.slice(-7)
+  };
 }
 // Pračka + sušička teď (W), jen z čerstvého čtení; null = nevíme
 function prackyW() {
@@ -1425,10 +1477,11 @@ function recordDen(pole, w, zbylyImportW, dtH, nt = null) {
   }
 }
 
-function recordWbDay(wbW, importW, dtH) {
+// wbW = všechna auta (wallbox + zásuvka VW), nabW = jen wallbox (jednotlivá nabíjení)
+function recordWbDay(wbW, importW, dtH, nabW = wbW) {
   const nt = typeof hdoNizky === 'function' ? hdoNizky(Date.now()) : null;
   recordDen('wbDays', wbW, importW, dtH, nt);
-  recordNabijeni(wbW, importW, dtH, nt);
+  recordNabijeni(nabW, importW, dtH, nt);
 }
 
 // ---------- Jednotlivá nabíjení auta ----------
@@ -1522,10 +1575,10 @@ function recordUsageDay(loadW, zbylyImportW, dtH) { recordDen('usageDays', loadW
 //
 // `loadW` je spotřeba všeho kromě auta (ze střídače), `poolW` z měřáků bazénu —
 // dvě různá měření, proto se rozdíl ořezává na nulu.
-function recordGridSplit({ wbW, poolW, loadW, importW, dtH }) {
+function recordGridSplit({ wbW, poolW, loadW, importW, dtH, nabW = wbW }) {
   const imp = Math.max(0, importW);
   const auto = Math.min(Math.max(0, wbW), imp);
-  recordWbDay(wbW, imp, dtH);
+  recordWbDay(wbW, imp, dtH, nabW);
 
   const poAutu = imp - auto;
   const bazen = Math.min(Math.max(0, poolW), poAutu);
@@ -1603,7 +1656,7 @@ const topeniHodinaW = (z, zakladW) => (typeof z.dumW === 'number'
 // Volá se z updateRuntimes s tím, co se tam zrovna spočítalo. Nevědět se smí cokoli —
 // chybějící hodnota se do průměru prostě nepočítá.
 // Další výkony do hodinového záznamu (W, průměr hodiny) — podklad pro Data k analýze
-const TOPENI_DALSI_W = ['b1W', 'b2W', 'wallboxW', 'bazenW', 'importW', 'pretokW'];
+const TOPENI_DALSI_W = ['b1W', 'b2W', 'wallboxW', 'vwZasuvkaW', 'bazenW', 'importW', 'pretokW'];
 function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.now()) {
   const t = state.topeni;
   const hodina = Math.floor(now / 3600000) * 3600000;   // Praha má celé hodiny posunu
@@ -4426,7 +4479,10 @@ function updateRuntimes() {
   if (feedKw !== null) {
     if (feedKw >= 0) wh.feed += feedKw * 1000 * dtH; else wh.import += -feedKw * 1000 * dtH;
   }
-  wh.wb += Math.max(0, wbW) * dtH;
+  // Auta celkem = wallbox + zásuvka s nabíječkou VW (ta je ve spotřebě domu ze střídače)
+  const zasW = typeof vwZasuvkaW === 'function' ? (vwZasuvkaW() ?? 0) : 0;
+  const autoW = Math.max(0, wbW) + zasW;
+  wh.wb += autoW * dtH;
   // Rozdělení „ze sítě / z FVE" potřebuje OBA zdroje najednou. Když o odběru ze sítě
   // nevíme, vzorek se přeskočí — tvrdit, že to bylo z FVE, by byla lež. Denní součet
   // v přehledu pak může být o ten kus nižší než wh.wb; to je poctivější než smyšlené číslo.
@@ -4438,10 +4494,10 @@ function updateRuntimes() {
     ? Math.max(0, state.poolPowerW) : 0;
   let podil = null;
   if (feedKw !== null && loadKw !== null) {
-    podil = recordGridSplit({ wbW: Math.max(0, wbW), poolW, loadW: loadKw * 1000, importW, dtH });
+    podil = recordGridSplit({ wbW: autoW, nabW: Math.max(0, wbW), poolW, loadW: Math.max(0, loadKw * 1000 - zasW), importW, dtH });
   } else if (feedKw !== null) {
     // Bez spotřeby ze střídače se aspoň auto zaúčtuje, jako to bylo dřív
-    recordWbDay(Math.max(0, wbW), importW, dtH);
+    recordWbDay(autoW, importW, dtH, Math.max(0, wbW));
   }
   // Čas dopočítat umíme (relé má napájení), příkon ne — kilowatthodiny se proto
   // přičítají JEN ze živého měření. Bez `online` tady zmrzlý příkon z odpojeného
@@ -4460,8 +4516,8 @@ function updateRuntimes() {
   hodinyPricti({
     feed: feedKw !== null && feedKw > 0 ? feedKw * 1000 : 0,
     imp: importW,
-    wb: Math.max(0, wbW),
-    wbGrid: podil ? podil.auto : (feedKw !== null ? Math.min(Math.max(0, wbW), importW) : 0),
+    wb: autoW,
+    wbGrid: podil ? podil.auto : (feedKw !== null ? Math.min(autoW, importW) : 0),
     pool: podil ? poolW : 0,
     poolGrid: podil ? podil.bazen : 0,
     dum: podil ? podil.dumW : 0,
@@ -4481,6 +4537,7 @@ function updateRuntimes() {
     b1W: boiler ? Math.max(0, b1W) : null,
     b2W: cerstve(inf.fetchedAt) && typeof inf.hwPower === 'number' ? Math.max(0, inf.hwPower) * 1000 : null,
     wallboxW: Math.max(0, wbW),
+    vwZasuvkaW: typeof vwZasuvkaW === 'function' ? vwZasuvkaW() : null,
     bazenW: (typeof state.poolPowerW === 'number' && cerstve(state.poolPowerAt)) ? poolW : null,
     importW: feedKw !== null ? importW : null,
     pretokW: feedKw !== null ? Math.max(0, feedKw) * 1000 : null
@@ -4496,12 +4553,12 @@ function updateRuntimes() {
   recordMonth('b2', Math.max(0, b2Kw) * 1000, dtH);
   if (podil) {
     recordMonthSplit('pool', poolW, podil.bazen, dtH);
-    recordMonthSplit('wb', Math.max(0, wbW), podil.auto, dtH);
+    recordMonthSplit('wb', autoW, podil.auto, dtH);
     recordMonthSplit('dum', podil.dumW, podil.dum, dtH);
   } else {
     // Bez dat ze střídače se rozpad spočítat nedá; celkové součty ale nesmí vypadnout
     if (poolW > 0) recordMonth('pool', poolW, dtH);
-    recordMonth('wb', Math.max(0, wbW), dtH);
+    recordMonth('wb', autoW, dtH);
   }
 
   state.runtime.lastTs = now;
@@ -5074,7 +5131,7 @@ function analyzaNavod() {
   return [
     'DATA K ANALÝZE (pro AI): jeden balíček ze SMGhome — rodinný dům s FVE a baterií, tepelné čerpadlo Panasonic Aquarea (topení + teplá voda), druhý bojler (Infigy), venkovní sauna (měřák Shelly 3EM, kamna HUUM), bazén, wallbox, pračka a sušička (Shelly PM). Hlavní analýzy: (1) topení domu v závislosti na počasí a změnách nastavení — oddíl `topeni` + hodinové `zaznamy`, (2) náběh a spotřeba sauny — oddíl `sauna`. Ostatní oddíly jsou podklad pro další otázky.',
     'ČAS: `t` v hodinových záznamech = začátek hodiny v ms (UTC); dny (`d`, YYYY-MM-DD) a hodiny dne počítej v Europe/Prague. Chybějící pole = neměřeno, ne nula.',
-    'HODINOVÉ ZÁZNAMY (`zaznamy`, až 2 roky): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta, bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%), i5Soc / i5Km / i5DojezdKm = BMW i5: baterie (%), najeto a dojezd (od 12/2026, až bude auto; u nabíjení auta socOd / socDo = baterie i5 na začátku a konci). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
+    'HODINOVÉ ZÁZNAMY (`zaznamy`, až 2 roky): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta wallboxem, vwZasuvkaW = druhá nabíječka VW ze zásuvky (Shelly Plug, od 19. 12. 2026; v denních řadách `dny.vwZasuvka` Wh/den a v `dny.auto` je od té doby součet wallbox + zásuvka, dumW ji neobsahuje), bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%), i5Soc / i5Km / i5DojezdKm = BMW i5: baterie (%), najeto a dojezd (od 12/2026, až bude auto; u nabíjení auta socOd / socDo = baterie i5 na začátku a konci). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
     'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
@@ -5094,7 +5151,8 @@ function analyzaPayload(now = Date.now()) {
       analyza: saunaAnalyza() },
     spotreba: { mesice: sp.mesice, cenik: sp.cenik },
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
-      dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny) },
+      dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny),
+      vwZasuvka: kopie(state.vwZasuvkaDny) },
     nabijeni: nabijeniPayload(NAB_MAX, true),
     bazen: { objemM3: typeof BAZEN_OBJEM_M3 !== 'undefined' ? BAZEN_OBJEM_M3 : null, dny: [...(state.bazenDny || []),
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
@@ -16745,6 +16803,9 @@ function storeSnapshot() {
     hodiny24: state.hodiny24 || [],
     // Pračka a sušička: stav počítadel (od něj se počítá přírůstek) a dny
     prackyCitac: state.prackyCitac || {},
+    // Zásuvka s nabíječkou VW: počítadlo a denní kWh
+    vwZasuvkaCitac: typeof state.vwZasuvkaCitac === 'number' ? state.vwZasuvkaCitac : null,
+    vwZasuvkaDny: state.vwZasuvkaDny || [],
     prackyDny: state.prackyDny || [],
     push: Array.from(pushSubscriptions.values())
   };
@@ -16765,6 +16826,16 @@ function storeApplyPrimo(p) {
   if (typeof p.wbAuto === 'boolean') state.wbAuto = p.wbAuto;
   // Pračka/sušička: počítadlo ze zálohy patří k měsíčním součtům ze stejné zálohy —
   // přírůstek od něj pokryje i dobu nasazení. Co už přečetl tenhle server, má přednost.
+  if (typeof p.vwZasuvkaCitac === 'number' && typeof state.vwZasuvkaCitac !== 'number') state.vwZasuvkaCitac = p.vwZasuvkaCitac;
+  if (Array.isArray(p.vwZasuvkaDny)) {
+    const ma = new Map((state.vwZasuvkaDny || []).map(x => [x.d, x]));
+    for (const x of p.vwZasuvkaDny) {
+      if (!x || typeof x.d !== 'string' || typeof x.wh !== 'number') continue;
+      const m = ma.get(x.d);
+      if (!m || m.wh < x.wh) ma.set(x.d, { d: x.d, wh: x.wh });
+    }
+    state.vwZasuvkaDny = [...ma.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-800);
+  }
   if (p.prackyCitac && typeof p.prackyCitac === 'object') {
     if (!state.prackyCitac || typeof state.prackyCitac !== 'object') state.prackyCitac = {};
     for (const k of Object.keys(PRACKY)) {

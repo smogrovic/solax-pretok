@@ -68,3 +68,10 @@
   solinatorZap, filtraceZap, krytOtevreno (podíl hodiny). Úkol do léta: z exportu odvodit potřebné
   minuty Solinátoru podle teploty / otevření / slunce, predikci podle předpovědi počasí a dne v týdnu
   (víkend = déle otevřeno) a dávat doporučení k % Solinátoru a úpravě pH (dávka na objem).
+- **VW ze zásuvky** (od 19. 12. 2026): Shelly Plug M Gen3 `VW_ZASUVKA_DEVICE_ID` (70af09fab148), druhá
+  nabíječka VW. Zatím jen měří (`pollPracky` → `state.vwZasuvka`, denní kWh `state.vwZasuvkaDny` z počítadla).
+  Příkon se přičítá k autům (`autoW` v `updateRuntimes` → wbDays, hodiny24, měsíce 'wb') a odečítá z domu;
+  jednotlivá nabíjení (`wbNabijeni`) zůstávají jen z wallboxu. Karta „VW — nabíjení ze zásuvky" na Auta/Wallbox.
+  Zásuvka má slabou Wi-Fi (Unusable) — výpadky měření jsou čekané.
+- **Shelly cloud po incidentu 17. 12. 2026:** přepínání jde přes API v2 (`/v2/devices/api/set/switch`), starý
+  `/device/relay/control` vrací 401. Klíč a adresa serveru se z env čistí (`shellyHost`, trim).

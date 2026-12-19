@@ -34,6 +34,17 @@ nadpis('1) Ze sítě podle tarifu');
   check('rozběhnutý den bez měření tarifu zůstane odhadem', 'gridNt' in t.state.wbDays[0], false);
 }
 
+nadpis('1a) Zásuvka VW: do součtu aut, ne do nabíjení wallboxu');
+{
+  const h = dny({ v: true });
+  h.state.wbNabijeni = [];
+  // wallbox 2 kW + zásuvka VW 3 kW, dům bez auta 1 kW, ze sítě 6 kW
+  const p = h.api.recordGridSplit({ wbW: 5000, nabW: 2000, poolW: 0, loadW: 1000, importW: 6000, dtH: 1 });
+  check('auta celkem 5 kWh, ze sítě 5 kWh', [h.state.wbDays[0].grid, p.auto].join(' '), '5000 5000');
+  check('  nabíjení wallboxu jen 2 kWh', h.state.wbNabijeni[0].nt + h.state.wbNabijeni[0].pv + h.state.wbNabijeni[0].vt, 2000);
+  check('  dům dostane jen zbytek ze sítě', p.dum, 1000);
+}
+
 nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
 {
   const h = dny({ v: true });

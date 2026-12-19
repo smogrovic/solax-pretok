@@ -3746,6 +3746,18 @@
         <div class="updated" id="wbHint" style="margin-top:10px;text-align:center"></div>
       </div>
 
+      <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
+           Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). -->
+      <div class="card" id="vwZasKarta">
+        <div class="graph-title">VW — nabíjení ze zásuvky</div>
+        <div class="wb-stats">
+          <div class="wb-stat"><div class="wb-stat-label">Výkon</div><div class="wb-stat-val" id="vwZasW">–</div></div>
+          <div class="wb-stat"><div class="wb-stat-label">Dnes</div><div class="wb-stat-val" id="vwZasDnes">–</div></div>
+          <div class="wb-stat"><div class="wb-stat-label">7 dní</div><div class="wb-stat-val" id="vwZasTyden">–</div></div>
+        </div>
+        <div class="wbsrc-note" id="vwZasPozn"></div>
+      </div>
+
       <div class="card graph-card">
         <div class="graph-title">Výkon a režimy — posuň prstem do minulosti</div>
         <canvas id="wbChart" class="pan-chart"></canvas>
@@ -10183,6 +10195,22 @@ const dnyLoad = klic => {
 };
 function saveWbDaysLocal() { dnySave('wbDays', wbDaysData); }
 function loadWbDaysLocal() { return dnyLoad('wbDays'); }
+// ---- VW ze zásuvky (Shelly Plug M Gen3): výkon, dnes a 7 dní ----
+let vwZasData = null;
+function renderVwZas() {
+  const d = vwZasData;
+  const el = id => document.getElementById(id);
+  if (!el('vwZasW')) return;
+  const kwh = v => (typeof v === 'number' ? v.toFixed(1).replace('.', ',') + ' kWh' : '–');
+  const zive = d && d.online && typeof d.powerW === 'number';
+  el('vwZasW').textContent = zive ? (d.powerW >= 1000 ? (d.powerW / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(d.powerW) + ' W') : '–';
+  el('vwZasDnes').textContent = d ? kwh(d.dnesKwh) : '–';
+  el('vwZasTyden').textContent = d ? kwh(d.tydenKwh) : '–';
+  el('vwZasPozn').textContent = !d || !d.fetchedAt ? 'Čeká se na první měření ze zásuvky.'
+    : !zive ? `Zásuvka teď neodpovídá (poslední data ${new Date(d.fetchedAt).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' })}) — slabá Wi-Fi?`
+    : (d.powerW > 100 ? 'Nabíjí se. ' : '') + 'Započítává se do nabíjení aut v Přehledu a Spotřebě.';
+}
+
 // ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----
 let bazenData = null;
 function renderBazenKryt() {
@@ -14218,6 +14246,7 @@ function applySnapshot(snap) {
   bezpecne(renderWbSrc);
   if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
   if (snap.bazen) { bazenData = snap.bazen; bezpecne(renderBazenZapisy); }
+  if (snap.vwZasuvka) { vwZasData = snap.vwZasuvka; bezpecne(renderVwZas); }
   saveWbDaysLocal();
   maybeRestoreDny('/api/wbdays/restore', 'wbDays', serverWbDays, localWbDays);
   // Odkud bral okruh bazénu — stejné slučování jako u wallboxu
@@ -14533,6 +14562,7 @@ function connectStream() {
     renderFveChart();
     saveBoilerHistoryLocal();
   });
+  es.addEventListener('vwZasuvka', e => { vwZasData = JSON.parse(e.data).vwZasuvka; bezpecne(renderVwZas); });
   es.addEventListener('bazen', e => { bazenData = JSON.parse(e.data); bezpecne(renderBazenZapisy); });
   es.addEventListener('poolDays', e => {
     poolDaysData = mergeWbDays(JSON.parse(e.data).poolDays || [], poolDaysData);
