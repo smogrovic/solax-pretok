@@ -12594,6 +12594,10 @@ async function tuyaFetch(path, { token = '' } = {}) {
   if (!res.ok) throw new Error(`Tuya HTTP ${res.status}`);
   const data = await res.json();
   // Tuya vrací HTTP 200 i na chybu; pravda je v poli success
+  // 28841002: vypršela (zkušební) služba IoT Core na iot.tuya.com — prodlužuje se tam, ne tady
+  if (!data.success && String(data.code) === '28841002') {
+    throw new Error('Tuya: vypršela služba IoT Core — prodluž ji na iot.tuya.com (Cloud → Cloud Services → IoT Core)');
+  }
   if (!data.success) throw new Error(`Tuya: ${data.msg || 'neznámá chyba'} (${data.code})`);
   return data.result;
 }

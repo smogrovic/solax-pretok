@@ -3905,20 +3905,6 @@
           </div>
         </div>
       </div>
-      <!-- Zastřešení bazénu: rozpoznává server z kamery Zahrada (krytRozpoznej), tady stav a učení -->
-      <div class="card jen-full" id="bazenKrytKarta">
-        <div class="kryt-radek">
-          <span class="kryt-tecka" id="bazenKrytTecka"></span>
-          <b id="bazenKrytStav">Zastřešení: –</b>
-        </div>
-        <div class="rezim-hint" id="bazenKrytInfo"></div>
-        <div class="kryt-btns">
-          <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
-          <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
-        </div>
-        <button class="kryt-zpet" type="button" id="bazenKrytZpet">Omyl — smazat poslední vzorek</button>
-      </div>
-
       <!-- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru (k analýze, server bazenZapisy) -->
       <div class="card jen-full" id="bazenVodaKarta">
         <div class="graph-title">Voda v bazénu — zápis</div>
@@ -4314,6 +4300,22 @@
         <div id="tvRozvrhObsah"></div>
         <button class="sek-btn" id="tvRozvrhUlozit" type="button" disabled>Uložit rozvrh</button>
         <div class="rezim-hint" id="tvRozvrhHint"></div>
+      </div>
+
+      <!-- Zastřešení bazénu: učení rozpoznávání z kamery Zahrada (krytRozpoznej). Stav je
+           semaforem na stránce Bazén vedle teploty, tady jen učení. -->
+      <button class="sbal-btn jen-full ne-zuzka" data-sbal="bazenkryt" type="button" aria-expanded="false">Bazén — učení zastřešení<i>▾</i></button>
+      <div class="card jen-full ne-zuzka" id="bazenKrytKarta" data-sbal-obsah="bazenkryt">
+        <div class="kryt-radek">
+          <span class="kryt-tecka" id="bazenKrytTecka"></span>
+          <b id="bazenKrytStav">Zastřešení: –</b>
+        </div>
+        <div class="rezim-hint" id="bazenKrytInfo"></div>
+        <div class="kryt-btns">
+          <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
+          <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
+        </div>
+        <button class="kryt-zpet" type="button" id="bazenKrytZpet">Omyl — smazat poslední vzorek</button>
       </div>
 
       <!-- BMW: která pole auto posílá (jen názvy, bez hodnot) — podklad pro výběr do karty -->
