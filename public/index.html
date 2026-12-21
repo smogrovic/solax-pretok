@@ -3744,7 +3744,10 @@
       <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
            Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). -->
       <div class="card" id="vwZasKarta">
-        <div class="graph-title">VW — zásuvka</div>
+        <div class="shelly-row">
+          <div class="traffic-light" id="vwZasLight"></div>
+          <div class="shelly-label">VW — zásuvka <span class="state" id="vwZasZap">–</span></div>
+        </div>
         <div class="wb-stats">
           <div class="wb-stat"><div class="wb-stat-label">Výkon</div><div class="wb-stat-val" id="vwZasW">–</div></div>
           <div class="wb-stat"><div class="wb-stat-label">Stav</div><div class="wb-stat-val" id="vwZasStav">–</div></div>
@@ -10185,6 +10188,10 @@ function renderVwZas() {
   const zive = d && d.online && typeof d.powerW === 'number';
   el('vwZasW').textContent = zive ? (d.powerW >= 1000 ? (d.powerW / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(d.powerW) + ' W') : '–';
   el('vwZasStav').textContent = !d || !d.fetchedAt ? '–' : !zive ? 'Offline' : d.powerW > 0 ? 'Nabíjí' : 'Nenabíjí';
+  // Semafor: zásuvka sepnutá (zelená) / vypnutá (červená) / nevíme (šedá)
+  const zap = d && d.online && typeof d.zapnuto === 'boolean' ? d.zapnuto : null;
+  el('vwZasLight').className = 'traffic-light' + (zap === true ? ' on' : zap === false ? ' off' : '');
+  el('vwZasZap').textContent = zap === true ? 'zapnutá' : zap === false ? 'vypnutá' : '–';
 }
 
 // ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----

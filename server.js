@@ -1212,7 +1212,9 @@ async function fetchShellyPm(deviceId, serverUri = SHELLY_SERVER_URI) {
     const pm = data.data?.device_status?.['pm1:0'] || data.data?.device_status?.['switch:0'];
     if (!pm) return null;
     const cislo = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-    return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: data.data?.online !== false };
+    return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: data.data?.online !== false,
+      // Zásuvka (switch:0) hlásí i to, jestli je sepnutá; měřák (pm1:0) ne
+      zapnuto: typeof pm.output === 'boolean' ? pm.output : null };
   } catch {
     return null;
   }
@@ -1304,7 +1306,8 @@ function vwZasuvkaPayload(now = Date.now()) {
   const kwh = wh => Math.round(wh / 100) / 10;
   return {
     powerW: vwZasuvkaW(),
-    online: !!(state.vwZasuvka && state.vwZasuvka.online !== false && cerstve(state.vwZasuvka.fetchedAt)),
+    zapnuto: state.vwZasuvka && typeof state.vwZasuvka.zapnuto === 'boolean' ? state.vwZasuvka.zapnuto : null,
+    online:!!(state.vwZasuvka && state.vwZasuvka.online !== false && cerstve(state.vwZasuvka.fetchedAt)),
     fetchedAt: state.vwZasuvka ? state.vwZasuvka.fetchedAt : null,
     dnesKwh: kwh((dny.find(x => x.d === dnes) || { wh: 0 }).wh),
     tydenKwh: kwh(dny.filter(x => x.d >= od7).reduce((a, x) => a + x.wh, 0)),
