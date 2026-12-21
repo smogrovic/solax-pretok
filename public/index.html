@@ -121,6 +121,7 @@
     font-family:inherit;
   }
   .kal-obnov:disabled{opacity:0.55;}
+  .kal-obnov[hidden]{display:none;}
   .kal-dny{
     display:grid;
     grid-template-columns:1fr;
@@ -227,6 +228,43 @@
   .kal-detail-radek{font-size:15px;color:var(--grey-text);margin-top:8px;overflow-wrap:anywhere;}
   .kal-detail-kal{font-size:13px;font-weight:700;margin-top:12px;}
   .kal-blok,.kal-cely-chip,.kal-udalost,.kal-p-u{cursor:pointer;}
+  .kal-detail-akce{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
+  .kal-detail-akce button{min-height:44px;border:0;border-radius:12px;background:rgba(44,62,80,0.06);color:var(--navy);font:inherit;font-size:16px;}
+  .kal-detail-akce button.maze{color:#c0392b;font-weight:600;}
+  .kal-detail-akce button:disabled{opacity:.55;}
+  /* Dlouhý stisk přidává událost — nesmí se při něm označovat text ani otevřít nabídka iOS */
+  #kalMrizka,#kalDny,#kalPrehled{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+  .kal-nova{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:rgba(44,62,80,0.35);}
+  .kal-nova[hidden],.kal-nova [hidden]{display:none;}
+  .kal-nova-list{width:100%;max-width:560px;max-height:92%;display:flex;flex-direction:column;margin:0;background:#f2f2f7;
+    border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(44,62,80,0.25);animation:kal-nova-in .25s ease-out;}
+  @keyframes kal-nova-in{from{transform:translateY(100%);}to{transform:none;}}
+  @media (min-width:700px){ .kal-nova{align-items:center;} .kal-nova-list{border-radius:14px;} }
+  @media (prefers-reduced-motion:reduce){ .kal-nova-list{animation:none;} }
+  .kal-nova-hlava{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:6px 8px;color:#1c1c1e;font-size:17px;flex:none;}
+  .kal-nova-hlava button{min-height:44px;padding:0 10px;border:0;background:transparent;color:#d63a2f;font:inherit;justify-self:start;}
+  .kal-nova-hlava .kal-nova-pridat{justify-self:end;font-weight:700;}
+  .kal-nova-hlava button:disabled{color:#8e8e93;}
+  .kal-nova-telo{overflow-y:auto;padding:4px 16px calc(20px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:18px;}
+  .kal-nova-skup{background:#fff;border-radius:10px;overflow:hidden;flex:none;}
+  .kal-nova-skup > * + *{border-top:1px solid rgba(60,60,67,0.18) !important;}
+  .kal-nova-skup input[type=text],.kal-nova-skup textarea{display:block;width:100%;box-sizing:border-box;min-height:44px;margin:0;padding:11px 14px;
+    border:0;background:transparent;color:#1c1c1e;font:inherit;font-size:17px;outline:none;resize:none;border-radius:0;}
+  .kal-nova-radek{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:4px 14px;box-sizing:border-box;color:#1c1c1e;font-size:17px;}
+  .kal-nova-cas{display:flex;gap:6px;}
+  .kal-nova-cas input{height:34px;box-sizing:border-box;border:0;border-radius:7px;background:rgba(118,118,128,0.12);color:#1c1c1e;font:inherit;font-size:16px;padding:0 8px;margin:0;}
+  @media (max-width:480px){
+    .kal-nova-cas input{padding:0 6px;}
+    .kal-nova-cas input::-webkit-calendar-picker-indicator{display:none;}
+  }
+  .kal-nova-radek select{max-width:220px;height:36px;border:0;background:transparent;color:#6c6c70;font:inherit;font-size:17px;text-align:right;}
+  .kal-nova-kal{display:flex;align-items:center;gap:6px;}
+  .kal-nova-kal i{width:10px;height:10px;border-radius:50%;flex:none;}
+  .kal-nova-prep{appearance:none;-webkit-appearance:none;position:relative;width:51px;height:31px;margin:0;border-radius:16px;background:rgba(120,120,128,0.2);transition:background .2s;}
+  .kal-nova-prep::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,0.2);transition:transform .2s;}
+  .kal-nova-prep:checked{background:#34c759;}
+  .kal-nova-prep:checked::after{transform:translateX(20px);}
+  .kal-nova-chyba{padding:10px 14px;border-radius:10px;background:#fdecea;color:#a5281c;font-size:15px;}
 
   /* Denní pohled se sloupci po kalendářích — jen na širokém displeji */
   .kal-den-pohled{flex:1;display:none;flex-direction:column;min-height:0;}
@@ -4613,6 +4651,7 @@
   <!-- Přehled: 14 dní naráz, kompaktně (na iPadu dva týdny po sedmi) -->
   <div class="kal-prehled" id="kalPrehled" hidden></div>
   <div class="kal-pata">
+    <button class="kal-obnov kal-pridat" id="kalPridat" type="button" aria-label="Přidat událost">+ Událost</button>
     <button class="kal-obnov" id="kalPrehledBtn" type="button">Přehled</button>
     <button class="kal-obnov" id="kalObnov" type="button">Aktualizovat</button>
     <div class="kal-meta" id="kalMeta"></div>
@@ -4622,6 +4661,41 @@
 <!-- Detail události z kalendáře: klepnutím na událost se zvětší, klepnutím vedle
      (nebo samo po 15 s) zase zmizí -->
 <div class="kal-detail" id="kalDetail" hidden><div class="kal-detail-karta" id="kalDetailKarta"></div></div>
+
+<!-- Nová událost (dlouhý stisk do kalendáře nebo „+ Událost") — list zdola jako v iOS.
+     Uloží se rovnou do vybraného iCloud kalendáře. Časy jsou pražské. -->
+<div class="kal-nova" id="kalNova" hidden>
+  <form class="kal-nova-list" id="kalNovaForm" role="dialog" aria-label="Nová událost" autocomplete="off">
+    <div class="kal-nova-hlava">
+      <button type="button" class="kal-nova-zrusit" id="kalNovaZrusit">Zrušit</button>
+      <b>Nová událost</b>
+      <button type="submit" class="kal-nova-pridat" id="kalNovaPridat" disabled>Přidat</button>
+    </div>
+    <div class="kal-nova-telo">
+      <div class="kal-nova-chyba" id="kalNovaChyba" role="alert" hidden></div>
+      <div class="kal-nova-skup">
+        <input type="text" id="kalNovaNazev" maxlength="200" placeholder="Název" aria-label="Název">
+        <input type="text" id="kalNovaMisto" maxlength="200" placeholder="Místo" aria-label="Místo">
+      </div>
+      <div class="kal-nova-skup">
+        <label class="kal-nova-radek"><span>Celý den</span><input type="checkbox" class="kal-nova-prep" id="kalNovaCely"></label>
+        <div class="kal-nova-radek"><span>Začátek</span><span class="kal-nova-cas"><input type="date" id="kalNovaOdD" aria-label="Začátek datum"><input type="time" id="kalNovaOdC" aria-label="Začátek čas"></span></div>
+        <div class="kal-nova-radek"><span>Konec</span><span class="kal-nova-cas"><input type="date" id="kalNovaDoD" aria-label="Konec datum"><input type="time" id="kalNovaDoC" aria-label="Konec čas"></span></div>
+        <label class="kal-nova-radek"><span>Opakování</span><select id="kalNovaOpak">
+          <option value="nikdy">Nikdy</option><option value="denne">Každý den</option><option value="tydne">Každý týden</option>
+          <option value="2tydny">Každé 2 týdny</option><option value="mesicne">Každý měsíc</option><option value="rocne">Každý rok</option></select></label>
+      </div>
+      <div class="kal-nova-skup">
+        <label class="kal-nova-radek"><span>Kalendář</span><span class="kal-nova-kal"><i id="kalNovaTecka"></i><select id="kalNovaKal"></select></span></label>
+        <label class="kal-nova-radek"><span>Upozornění</span><select id="kalNovaUpoz">
+          <option value="zadne">Žádné</option><option value="0">V čase události</option><option value="15">15 minut předem</option>
+          <option value="30">30 minut předem</option><option value="60">1 hodinu předem</option><option value="120">2 hodiny předem</option>
+          <option value="1440">1 den předem</option></select></label>
+      </div>
+      <div class="kal-nova-skup"><textarea id="kalNovaPozn" maxlength="2000" rows="3" placeholder="Poznámky" aria-label="Poznámky"></textarea></div>
+    </div>
+  </form>
+</div>
 
 <!-- Potvrzení u poloh jezdce, které dům utlumí. Stojí mimo pás stránek, aby ho
      nemohl uříznout sloupec na iPadu. -->
@@ -18363,6 +18437,8 @@ function renderKalDen() {
   popisCely.textContent = 'celý den';
   vidim.forEach((den, j) => kalendare.forEach((k, i) => {
     const box = div('kal-cely');
+    box.dataset.kalDen = den.d;
+    box.dataset.kalendar = k.nazev;
     predel(box, j, i);
     for (const u of (den.udalosti || [])) {
       if (!u.celodenni || u.kalendar !== k.nazev) continue;
@@ -18388,6 +18464,8 @@ function renderKalDen() {
     const pulnoc = den.od;
     kalendare.forEach((k, i) => {
       const sl = div('kal-sloupec');
+      sl.dataset.kalDen = den.d;
+      sl.dataset.kalendar = k.nazev;
       predel(sl, j, i);
       for (let h = 1; h < 24; h++) {
         const l = div('kal-linka', sl);
@@ -18521,6 +18599,7 @@ function renderKalPrehled() {
     const bunka = document.createElement('div');
     bunka.className = 'kal-p-den' + (i === 0 ? ' dnes' : '') + (tyden === 0 || tyden === 6 ? ' vikend' : '');
     bunka.dataset.i = String(i);
+    bunka.dataset.kalDen = den.d || '';
     const h = document.createElement('div');
     h.className = 'kal-p-h';
     h.textContent = kalPrehledNadpis(den, i);
@@ -18614,10 +18693,214 @@ function kalDetailOtevri(u) {
   if (u.misto) radek('kal-detail-radek', u.misto);
   const kal = u.puvod ? `${u.puvod} · ${u.kalendar}` : (u.kalendar || '');
   if (kal) radek('kal-detail-kal', kal).style.color = kalCitelna(barva);
+  if (kalSmiMenit() && u.uid) kalDetailMazani(u, radek('kal-detail-akce', ''));
   kalDetailEl.hidden = false;
   if (kalDetailTimer) clearTimeout(kalDetailTimer);
   kalDetailTimer = setTimeout(kalDetailZavri, kalDetailMs);
 }
+
+// Měnit kalendář smí jen dospělé profily; děti ho vidí, ale nemažou ani nepřidávají
+const kalSmiMenit = () => rezimApky === 'full' && !!(kalData && kalData.enabled);
+
+async function kalZapis(cesta, telo) {
+  const res = await fetch(cesta, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(telo) });
+  const j = await res.json().catch(() => ({}));
+  if (res.status === 401) { setLocked(true); throw new Error('Ovládání je zamčené — odemkni ho a zkus to znovu.'); }
+  if (!res.ok) throw new Error(j.error || `Nepovedlo se (HTTP ${res.status}).`);
+  if (j.calendar) renderKalendar(j.calendar);
+  return j;
+}
+
+// „Smazat událost" → potvrzení na místě (u opakované výběr, co všechno) jako v iOS
+function kalDetailMazani(u, box) {
+  const tl = (text, trida, akce) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = trida;
+    b.textContent = text;
+    b.addEventListener('click', akce);
+    box.appendChild(b);
+    return b;
+  };
+  const uvod = () => { box.textContent = ''; tl('Smazat událost', 'maze', potvrd); };
+  const smaz = async (rozsah, btn) => {
+    const popis = btn.textContent;
+    for (const b of box.children) b.disabled = true;
+    btn.textContent = 'Mažu…';
+    try {
+      await kalZapis('/api/calendar/smazat', { uid: u.uid, kalendar: u.puvod || u.kalendar, od: u.od, do: u.do, vyskyt: u.vyskyt || u.od, rozsah });
+      if (box.isConnected) kalDetailZavri();
+    } catch (err) {
+      for (const b of box.children) b.disabled = false;
+      btn.textContent = popis;
+      let ch = box.querySelector('.kal-nova-chyba');
+      if (!ch) { ch = document.createElement('div'); ch.className = 'kal-nova-chyba'; box.prepend(ch); }
+      ch.textContent = err.message;
+    }
+  };
+  function potvrd() {
+    // Rozhoduje se — karta se nesmí zavřít pod rukama
+    if (kalDetailTimer) { clearTimeout(kalDetailTimer); kalDetailTimer = null; }
+    box.textContent = '';
+    if (u.opakovana) {
+      tl('Smazat jen tuto událost', 'maze', e => smaz('tato', e.currentTarget));
+      tl('Smazat celou řadu (i minulé)', 'maze', e => smaz('vsechny', e.currentTarget));
+    } else {
+      tl('Opravdu smazat', 'maze', e => smaz('tato', e.currentTarget));
+    }
+    tl('Zrušit', '', uvod);
+  }
+  uvod();
+}
+
+// ---------- Nová událost ----------
+const kalNovaEl = document.getElementById('kalNova');
+const kalNovaPole = id => document.getElementById('kalNova' + id);
+let kalNovaDelka = 60;           // minuty (u celodenní dny) — posun začátku posune i konec
+let kalNovaUklada = false;
+// Hodiny na zdi se počítají v UTC, ať do nich nemluví zóna zařízení ani letní čas
+const kalNovaMs = k => Date.parse(kalNovaPole(k + 'D').value + 'T' + (kalNovaPole('Cely').checked ? '00:00' : kalNovaPole(k + 'C').value || '00:00') + ':00Z');
+function kalNovaNastav(k, ms) {
+  const t = new Date(ms).toISOString();
+  kalNovaPole(k + 'D').value = t.slice(0, 10);
+  if (!kalNovaPole('Cely').checked) kalNovaPole(k + 'C').value = t.slice(11, 16);
+}
+function kalNovaKontrola() {
+  const od = kalNovaMs('Od'), kon = kalNovaMs('Do');
+  const casOk = Number.isFinite(od) && Number.isFinite(kon) && (kalNovaPole('Cely').checked ? kon >= od : kon > od);
+  kalNovaPole('DoD').style.color = kalNovaPole('DoC').style.color = casOk ? '' : '#c0392b';
+  kalNovaPole('Pridat').disabled = kalNovaUklada || !kalNovaPole('Nazev').value.trim() || !casOk;
+}
+function kalNovaTecka() {
+  const n = kalNovaPole('Kal').value;
+  const seznam = (kalData && (kalData.kalendareZapis || kalData.kalendare)) || [];
+  kalNovaPole('Tecka').style.background = kalBarva(seznam.find(k => k.nazev === n) || { nazev: n }, 0);
+}
+function kalNovaZavri() { if (kalNovaEl) kalNovaEl.hidden = true; }
+// den „2026-12-24", minuta od půlnoci (null = nejbližší celá hodina), kalendář sloupce
+function kalNovaOtevri({ den, minuta = null, celodenni = false, kalendar = null } = {}) {
+  if (!kalNovaEl || !kalSmiMenit()) return;
+  const seznam = kalData.kalendareZapis || kalData.kalendare || [];
+  if (!seznam.length) return;
+  kalDetailZavri();
+  document.getElementById('kalNovaForm').reset();
+  kalNovaPole('Chyba').hidden = true;
+  const sel = kalNovaPole('Kal');
+  sel.textContent = '';
+  for (const k of seznam) sel.appendChild(new Option(k.nazev, k.nazev));
+  let posledni = null;
+  try { posledni = localStorage.getItem('kalNovaKalendar'); } catch {}
+  const chci = [kalendar, posledni, rezimProfil === 'zuzka' ? 'Zuzka' : 'Lukáš'].find(n => n && seznam.some(k => k.nazev === n));
+  if (chci) sel.value = chci;
+  kalNovaTecka();
+  const d = den || ((kalData.days || [])[0] || {}).d || new Date().toISOString().slice(0, 10);
+  if (minuta === null) minuta = Math.min(23, new Date(Date.now()).getHours() + 1) * 60;
+  const od = Date.parse(d + 'T00:00:00Z') + minuta * 60000;
+  kalNovaNastav('Od', od);
+  kalNovaNastav('Do', od + 3600000);
+  kalNovaDelka = 60;
+  kalNovaPole('Cely').checked = celodenni;
+  kalNovaCelyZmena();
+  kalNovaEl.hidden = false;
+  kalNovaPole('Nazev').focus();
+}
+function kalNovaCelyZmena() {
+  const c = kalNovaPole('Cely').checked;
+  kalNovaPole('OdC').hidden = kalNovaPole('DoC').hidden = c;
+  if (c) kalNovaPole('DoD').value = kalNovaPole('OdD').value;
+  else if (!(kalNovaMs('Do') > kalNovaMs('Od'))) kalNovaNastav('Do', kalNovaMs('Od') + 3600000);
+  kalNovaDelka = (kalNovaMs('Do') - kalNovaMs('Od')) / 60000;
+  kalNovaKontrola();
+}
+if (kalNovaEl) {
+  kalNovaPole('Nazev').addEventListener('input', kalNovaKontrola);
+  kalNovaPole('Cely').addEventListener('change', kalNovaCelyZmena);
+  kalNovaPole('Kal').addEventListener('change', kalNovaTecka);
+  for (const id of ['OdD', 'OdC']) kalNovaPole(id).addEventListener('change', () => {
+    const od = kalNovaMs('Od');
+    if (Number.isFinite(od)) kalNovaNastav('Do', od + kalNovaDelka * 60000);
+    kalNovaKontrola();
+  });
+  for (const id of ['DoD', 'DoC']) kalNovaPole(id).addEventListener('change', () => {
+    const delka = (kalNovaMs('Do') - kalNovaMs('Od')) / 60000;
+    if (delka >= 0) kalNovaDelka = delka;
+    kalNovaKontrola();
+  });
+  document.getElementById('kalNovaZrusit').addEventListener('click', kalNovaZavri);
+  kalNovaEl.addEventListener('keydown', e => { if (e.key === 'Escape') kalNovaZavri(); });
+  document.getElementById('kalNovaForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const btn = kalNovaPole('Pridat');
+    if (btn.disabled) return;
+    const c = kalNovaPole('Cely').checked;
+    const cas = k => kalNovaPole(k + 'D').value + (c ? '' : 'T' + kalNovaPole(k + 'C').value);
+    const kalendar = kalNovaPole('Kal').value;
+    kalNovaUklada = true;
+    btn.disabled = true;
+    btn.textContent = 'Ukládám…';
+    kalNovaPole('Chyba').hidden = true;
+    try {
+      const j = await kalZapis('/api/calendar/udalost', { nazev: kalNovaPole('Nazev').value, misto: kalNovaPole('Misto').value,
+        poznamka: kalNovaPole('Pozn').value, celodenni: c, od: cas('Od'), do: cas('Do'), kalendar,
+        opakovani: kalNovaPole('Opak').value, upozorneni: kalNovaPole('Upoz').value });
+      try { localStorage.setItem('kalNovaKalendar', kalendar); } catch {}
+      kalNovaZavri();
+      if (j.mimoOkno && kalMetaEl) kalMetaEl.textContent = 'Uloženo do iCloudu. Appka ukazuje jen dva týdny, tam zatím vidět není.';
+    } catch (err) {
+      kalNovaPole('Chyba').textContent = err.message;
+      kalNovaPole('Chyba').hidden = false;
+    }
+    kalNovaUklada = false;
+    btn.textContent = 'Přidat';
+    kalNovaKontrola();
+  });
+}
+const kalPridatBtn = document.getElementById('kalPridat');
+if (kalPridatBtn) {
+  kalPridatBtn.addEventListener('click', () => {
+    const denni = kalMrizkaEl && kalMrizkaEl.offsetParent && !kalPrehledZap;
+    kalNovaOtevri({ den: (((kalData || {}).days || [])[denni ? kalDenIndex : 0] || {}).d });
+  });
+}
+
+// Dlouhý stisk do volného místa: nová událost tam, kde prst drží (po půlhodinách)
+const KAL_STISK_MS = 500;
+let kalStisk = null, kalStiskPohltit = false;
+function kalStiskZrus() { if (kalStisk) { clearTimeout(kalStisk.timer); kalStisk = null; } }
+for (const el of [kalMrizkaEl, kalDnyEl, kalPrehledEl]) {
+  if (!el) continue;
+  el.addEventListener('pointerdown', e => {
+    kalStiskZrus();
+    if (!e.isPrimary || e.button > 0 || !kalSmiMenit() || e.target.closest('.kal-blok,.kal-cely-chip,.kal-udalost,.kal-p-u')) return;
+    const cil = e.target.closest('[data-kal-den]');
+    if (!cil || !cil.dataset.kalDen) return;
+    let minuta = null;
+    if (cil.classList.contains('kal-sloupec')) {
+      const r = cil.getBoundingClientRect();
+      minuta = Math.max(0, Math.min(23 * 60, Math.floor((e.clientY - r.top) / r.height * 48) * 30));
+    }
+    const kam = { den: cil.dataset.kalDen, minuta, celodenni: cil.classList.contains('kal-cely'), kalendar: cil.dataset.kalendar || null };
+    kalStisk = { x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+      kalStisk = null;
+      kalStiskPohltit = true;        // puštění prstu už nesmí nic „klepnout"
+      kalNovaOtevri(kam);
+    }, KAL_STISK_MS) };
+  });
+  el.addEventListener('contextmenu', e => { if (kalStisk || kalStiskPohltit) e.preventDefault(); });
+}
+window.addEventListener('pointermove', e => {
+  if (kalStisk && Math.hypot(e.clientX - kalStisk.x, e.clientY - kalStisk.y) > 10) kalStiskZrus();
+}, { passive: true });
+for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, () => {
+  kalStiskZrus();
+  if (kalStiskPohltit) setTimeout(() => { kalStiskPohltit = false; }, 350);
+}, { passive: true });
+document.addEventListener('click', e => {
+  if (!kalStiskPohltit) return;
+  kalStiskPohltit = false;
+  e.stopPropagation();
+  e.preventDefault();
+}, true);
 
 // Klepnutí vedle karty zavře; na kartu samotnou ne
 if (kalDetailEl) kalDetailEl.addEventListener('click', e => { if (e.target === kalDetailEl) kalDetailZavri(); });
@@ -18634,12 +18917,14 @@ function renderKalendar(data) {
       : d.fetchedAt ? 'Načteno v ' + fmtSolTime(new Date(d.fetchedAt).getTime())
       : 'Čeká se na první stažení z iCloudu.';
   }
+  if (kalPridatBtn) kalPridatBtn.hidden = !kalSmiMenit();
   if (kalDiagBtn) kalDiagBtn.hidden = !d.enabled || (!d.error && (d.days || []).length > 0);
   renderKalDen();
   if (kalPrehledZap) renderKalPrehled();
   for (const [i, den] of (d.days || []).entries()) {
     const box = document.createElement('div');
     box.className = 'kal-den' + (i === 0 ? ' dnes' : '');
+    box.dataset.kalDen = den.d || '';
     const h = document.createElement('div');
     h.className = 'kal-den-h';
     h.textContent = kalNadpisDne(den, i);

@@ -12970,7 +12970,7 @@ function absUrl(base, href) {
   return m ? m[1] + (h.startsWith('/') ? h : '/' + h) : null;
 }
 
-async function caldav(url, { method, depth = 0, body = null, typ = 'application/xml; charset=utf-8' }) {
+async function caldav(url, { method, depth = 0, body = null, typ = 'application/xml; charset=utf-8', hlavicky = {} }) {
   const auth = Buffer.from(`${ICLOUD_ID}:${ICLOUD_PASS}`).toString('base64');
   const r = await fetch(url, {
     method,
@@ -12978,13 +12978,19 @@ async function caldav(url, { method, depth = 0, body = null, typ = 'application/
       Authorization: 'Basic ' + auth,
       'Content-Type': typ,
       Depth: String(depth),
-      'User-Agent': 'solax-pretok'
+      'User-Agent': 'solax-pretok',
+      ...hlavicky
     },
     body,
     signal: AbortSignal.timeout(20000)
   });
   const text = await r.text();
   if (!r.ok) {
+    // Zápis, který neprošel, patří do logu problémů (bez adresy — nese číslo účtu)
+    if (['PUT', 'DELETE'].includes(method) && r.status !== 404 && typeof problem === 'function') {
+      problem('caldav-zapis', { zdroj: 'Kalendář (iCloud)', zprava: `Zápis do kalendáře: HTTP ${r.status}`,
+        api: `${method} caldav.icloud.com/…/udalost.ics`, http: r.status, odpoved: text.replace(/\d{6,}/g, '***') });
+    }
     // 401 znamená skoro vždycky obyčejné heslo místo hesla pro aplikaci
     throw new Error(r.status === 401
       ? 'iCloud odmítl přihlášení (je to heslo pro aplikaci?)'
@@ -13080,7 +13086,7 @@ function icsRozbal(text) {
 }
 
 function icsOdescapuj(v) {
-  return String(v || '').replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\;/g, ';').replace(/\\\\/g, '\\');
+  return String(v || '').replace(/\\n/gi, ' ').replace(/\\,/g, ',').replace(/\\;/g, ';').replace(/\\\\/g, '\\');
 }
 
 // Jeden řádek „NÁZEV;PARAM=hodnota:obsah" → { jmeno, param, hodnota }
@@ -13102,8 +13108,12 @@ function icsRadek(radek) {
 function icsUdalosti(text) {
   const radky = icsRozbal(text).split('\n');
   const out = [];
-  let ev = null;
+  let ev = null, alarm = false;
   for (const r of radky) {
+    // Upozornění má v sobě vlastní UID a DESCRIPTION — nesmí přepsat ty od události
+    if (r === 'BEGIN:VALARM') { alarm = true; continue; }
+    if (r === 'END:VALARM') { alarm = false; continue; }
+    if (alarm) continue;
     if (r === 'BEGIN:VEVENT') { ev = { exdate: [] }; continue; }
     if (r === 'END:VEVENT') { if (ev) out.push(ev); ev = null; continue; }
     if (!ev) continue;
@@ -13257,6 +13267,10 @@ function kalUdalosti(texty, od, doKdy, kal = {}) {
         nazev: icsOdescapuj(ev.SUMMARY ? ev.SUMMARY.hodnota : '') || '(bez názvu)',
         // Cestu do práce zapisuje appka sama — kreslí se modře šrafovaně
         cesta: uid.startsWith(CESTA_UID),
+        misto: icsOdescapuj(ev.LOCATION ? ev.LOCATION.hodnota : '').slice(0, 200) || null,
+        // Pro mazání: opakovaná událost a původní začátek tohohle výskytu
+        opakovana: !!(ev.RRULE || ev['RECURRENCE-ID']),
+        vyskyt: (ev['RECURRENCE-ID'] && (icsCas(ev['RECURRENCE-ID']) || {}).ms) || ms,
         kalendar: kal.nazev || null,
         barva: kal.barva || null,
         // Odkud událost je: 'slouceno' = ze slitého kalendáře (Flying u Lukáše)
@@ -13368,7 +13382,10 @@ async function cestySynchronizuj(kal, udalosti, ted = Date.now()) {
   const vysledek = [];
   const adresa = uid => kal.url.replace(/\/?$/, '/') + encodeURIComponent(uid) + '.ics';
   let zmen = 0;
+  // Cesty, které člověk v appce smazal, se znovu nezapisují (dokud se služba nepřesune)
+  const smazane = state.cestySmazane || {};
   for (const c of plan) {
+    if (smazane[c.uid] === c.od) continue;
     const je = stavajici.get(c.uid);
     stavajici.delete(c.uid);
     if (je && je.od === c.od && je.do === c.do) { vysledek.push(je); continue; }
@@ -13433,6 +13450,8 @@ async function pollKalendar() {
     state.calendar = {
       days: kalDoDnu(vse, od),
       kalendare: kalendare.map(k => ({ nazev: k.nazev, barva: k.barva })),
+      // Kam jde přidat událost: všechny kalendáře, i ty slité do jiného sloupce
+      kalendareZapis: vsechny.map(k => ({ nazev: k.nazev, barva: k.barva })),
       fetchedAt: new Date().toISOString(),
       error: null
     };
@@ -13458,6 +13477,194 @@ let kalKrok = 'hledání kalendářů';   // do hlášky, ať je vidět, kde to 
 function calendarPayload() {
   return { ...state.calendar, enabled: calendarEnabled, dnu: KAL_DNU };
 }
+
+// ---- Přidání a smazání události z appky ----
+// Zapisuje se rovnou do iCloudu (CalDAV PUT / DELETE), takže je událost hned i v iPhonech.
+// Časy z formuláře jsou pražské hodiny na zdi („2026-12-24T18:00"), ne čas zařízení.
+const KAL_OPAKOVANI = { nikdy: null, denne: 'FREQ=DAILY', tydne: 'FREQ=WEEKLY', '2tydny': 'FREQ=WEEKLY;INTERVAL=2',
+  mesicne: 'FREQ=MONTHLY', rocne: 'FREQ=YEARLY' };
+const KAL_UPOZORNENI = { zadne: null, '0': 'PT0S', '15': '-PT15M', '30': '-PT30M', '60': '-PT1H', '120': '-PT2H', '1440': '-P1D' };
+const KAL_VTIMEZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/Prague',
+  'BEGIN:DAYLIGHT', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0200', 'TZNAME:CEST', 'DTSTART:19810329T020000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'TZOFFSETFROM:+0200', 'TZOFFSETTO:+0100', 'TZNAME:CET', 'DTSTART:19961027T030000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'END:STANDARD',
+  'END:VTIMEZONE'];
+
+// ICS řádek smí mít nejvýš 75 bajtů, pokračování začíná mezerou
+function icsZalom(radek) {
+  const out = [];
+  let kus = '', bajtu = 0;
+  for (const z of radek) {
+    const b = Buffer.byteLength(z);
+    if (bajtu + b > 73) { out.push(kus); kus = ' '; bajtu = 1; }
+    kus += z; bajtu += b;
+  }
+  out.push(kus);
+  return out.join('\r\n');
+}
+
+// Tělo z appky → ověřená událost, nebo { chyba }
+function kalNovaUdalost(t) {
+  const text = (v, max) => (typeof v === 'string' ? v.replace(/\r/g, '').trim().slice(0, max) : '');
+  if (!t || typeof t !== 'object') return { chyba: 'Chybí událost.' };
+  const nazev = text(t.nazev, 200).replace(/\n/g, ' ');
+  if (!nazev) return { chyba: 'Chybí název.' };
+  const celodenni = t.celodenni === true;
+  const rozeber = v => {
+    const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?$/);
+    if (!m || (!celodenni && m[4] === undefined)) return null;
+    const c = { y: +m[1], mo: +m[2], d: +m[3], h: celodenni ? 0 : +m[4], mi: celodenni ? 0 : +m[5] };
+    const k = new Date(Date.UTC(c.y, c.mo - 1, c.d));
+    if (k.getUTCMonth() !== c.mo - 1 || k.getUTCDate() !== c.d || c.h > 23 || c.mi > 59 || c.y < 2020 || c.y > 2100) return null;
+    return { ...c, ms: zonaNaMs(c.y, c.mo, c.d, c.h, c.mi, 'Europe/Prague') };
+  };
+  const od = rozeber(t.od), doKdy = rozeber(t.do);
+  if (!od || !doKdy) return { chyba: 'Neplatné datum nebo čas.' };
+  if (celodenni ? doKdy.ms < od.ms : doKdy.ms <= od.ms) return { chyba: 'Konec musí být po začátku.' };
+  if (doKdy.ms - od.ms > 366 * 86400000) return { chyba: 'Událost je moc dlouhá.' };
+  const opakovani = t.opakovani === undefined ? 'nikdy' : String(t.opakovani);
+  const upozorneni = t.upozorneni === undefined ? 'zadne' : String(t.upozorneni);
+  if (!Object.hasOwn(KAL_OPAKOVANI, opakovani)) return { chyba: 'Neznámé opakování.' };
+  if (!Object.hasOwn(KAL_UPOZORNENI, upozorneni)) return { chyba: 'Neznámé upozornění.' };
+  return { nazev, misto: text(t.misto, 200).replace(/\n/g, ' '), poznamka: text(t.poznamka, 2000), celodenni, od, do: doKdy,
+    opakovani, upozorneni };
+}
+
+function kalIcs(u, uid, ted = Date.now()) {
+  const n2 = x => String(x).padStart(2, '0');
+  const datum = c => `${c.y}${n2(c.mo)}${n2(c.d)}`;
+  const cas = c => `${datum(c)}T${n2(c.h)}${n2(c.mi)}00`;
+  const r = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//SMGhome//Kalendar//CS'];
+  if (!u.celodenni) r.push(...KAL_VTIMEZONE);
+  r.push('BEGIN:VEVENT', `UID:${uid}`, `DTSTAMP:${kalCasUTC(ted)}`);
+  if (u.celodenni) {
+    // Konec celodenní události je v ICS den PO posledním dni
+    const k = new Date(Date.UTC(u.do.y, u.do.mo - 1, u.do.d + 1));
+    r.push(`DTSTART;VALUE=DATE:${datum(u.od)}`,
+      `DTEND;VALUE=DATE:${datum({ y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate() })}`);
+  } else {
+    r.push(`DTSTART;TZID=Europe/Prague:${cas(u.od)}`, `DTEND;TZID=Europe/Prague:${cas(u.do)}`);
+  }
+  r.push(`SUMMARY:${icsText(u.nazev)}`);
+  if (u.misto) r.push(`LOCATION:${icsText(u.misto)}`);
+  if (u.poznamka) r.push(`DESCRIPTION:${icsText(u.poznamka)}`);
+  if (KAL_OPAKOVANI[u.opakovani]) r.push(`RRULE:${KAL_OPAKOVANI[u.opakovani]}`);
+  r.push(u.celodenni ? 'TRANSP:TRANSPARENT' : 'TRANSP:OPAQUE');
+  if (KAL_UPOZORNENI[u.upozorneni]) {
+    r.push('BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${icsText(u.nazev)}`, `TRIGGER:${KAL_UPOZORNENI[u.upozorneni]}`, 'END:VALARM');
+  }
+  r.push('END:VEVENT', 'END:VCALENDAR');
+  return r.map(icsZalom).join('\r\n') + '\r\n';
+}
+
+// Vynechá z opakované události jeden výskyt: EXDATE k pravidlu, případný ručně
+// upravený výskyt (RECURRENCE-ID) pryč. Zbytek souboru zůstává, jak byl.
+// Vrací null, když v souboru žádné pravidlo není.
+function icsVynech(text, vyskyt) {
+  let mame = false;
+  const out = String(text).replace(/BEGIN:VEVENT\r?\n[\s\S]*?END:VEVENT\r?\n?/g, blok => {
+    const ev = icsUdalosti(blok)[0];
+    if (!ev) return blok;
+    if (ev['RECURRENCE-ID']) return (icsCas(ev['RECURRENCE-ID']) || {}).ms === vyskyt ? '' : blok;
+    if (!ev.RRULE || !ev.DTSTART) return blok;
+    mame = true;
+    const v = ev.DTSTART.hodnota.trim();
+    const tzid = ev.DTSTART.param.TZID;
+    let radek;
+    if (/Z$/.test(v)) radek = `EXDATE:${kalCasUTC(vyskyt)}`;
+    else {
+      // Stejný tvar a stejná zóna jako DTSTART, jinak se výskyt nespáruje
+      let posun;
+      try { posun = zonaPosunMs(vyskyt, tzid || 'Europe/Prague'); } catch { posun = zonaPosunMs(vyskyt, 'Europe/Prague'); }
+      const mistni = kalCasUTC(vyskyt + posun).replace('Z', '');
+      radek = /^\d{8}$/.test(v) ? `EXDATE;VALUE=DATE:${mistni.slice(0, 8)}`
+        : `EXDATE${tzid ? `;TZID=${/[:;,]/.test(tzid) ? `"${tzid}"` : tzid}` : ''}:${mistni}`;
+    }
+    return blok.replace(/END:VEVENT(\r?\n?)$/, `${radek}\r\nEND:VEVENT$1`);
+  });
+  return mame ? out : null;
+}
+
+// Najde v kalendáři soubor s událostí daného UID (kolem času, kdy v appce je)
+async function kalNajdiSoubor(kal, uid, od, doKdy) {
+  const xml = await caldav(kal.url, { method: 'REPORT', depth: 1,
+    body: kalDotazTelo(kalCasUTC(od - 86400000), kalCasUTC(doKdy + 86400000), false).replace('<prop>', '<prop><getetag/>') });
+  for (const resp of xmlTagy(xml, 'response')) {
+    const data = xmlText(xmlTag(resp, 'calendar-data'));
+    if (!icsUdalosti(data).some(e => e.UID && e.UID.hodnota === uid)) continue;
+    const url = absUrl(kal.url, xmlTag(resp, 'href'));
+    if (url) return { url, etag: xmlText(xmlTag(resp, 'getetag')) || null };
+  }
+  return null;
+}
+
+// Po zápisu stáhnout kalendář znovu; když zrovna běží pravidelné stažení, počkat na něj
+// (mohlo začít ještě před zápisem)
+async function kalPoZapisu() {
+  for (let i = 0; i < 60 && kalPollRunning; i++) await new Promise(r => setTimeout(r, 500));
+  await pollKalendar();
+}
+const kalChybaZapisu = err => (/HTTP 403/.test(err.message) ? 'Do tohohle kalendáře se zapisovat nedá (je jen pro čtení).'
+  : /HTTP 412/.test(err.message) ? 'Událost se mezitím změnila — zkus to znovu.' : err.message);
+
+app.post('/api/calendar/udalost', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  if (!calendarEnabled) return res.status(503).json({ error: 'Kalendář není nastavený.' });
+  const u = kalNovaUdalost(req.body);
+  if (u.chyba) return res.status(400).json({ error: u.chyba });
+  try {
+    const kal = (await kalObjev()).find(k => k.nazev === req.body.kalendar);
+    if (!kal) return res.status(400).json({ error: 'Neznámý kalendář.' });
+    const uid = `smghome-${crypto.randomUUID()}`;
+    await caldav(kal.url.replace(/\/?$/, '/') + uid + '.ics', { method: 'PUT', body: kalIcs(u, uid),
+      typ: 'text/calendar; charset=utf-8', hlavicky: { 'If-None-Match': '*' } });
+    if (typeof problemOk === 'function') problemOk('caldav-zapis');
+    addLog(`Kalendář: přidáno „${u.nazev}" ${u.od.d}. ${u.od.mo}. (${kal.nazev})`);
+    await kalPoZapisu();
+    // Mimo zobrazené dva týdny událost v appce vidět nebude — ať to appka řekne
+    res.json({ ok: true, uid, mimoOkno: u.od.ms >= kalDenOd(kalZacatek(), KAL_DNU) || u.do.ms < kalZacatek(), calendar: calendarPayload() });
+  } catch (err) {
+    res.status(502).json({ error: kalChybaZapisu(err) });
+  }
+});
+
+app.post('/api/calendar/smazat', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  if (!calendarEnabled) return res.status(503).json({ error: 'Kalendář není nastavený.' });
+  const { uid, kalendar, od, vyskyt, rozsah } = req.body || {};
+  const doKdy = (req.body || {}).do;
+  if (typeof uid !== 'string' || !uid || ![od, doKdy, vyskyt].every(Number.isFinite) || !['tato', 'vsechny'].includes(rozsah)) {
+    return res.status(400).json({ error: 'Chybí údaje o události.' });
+  }
+  try {
+    const kal = (await kalObjev()).find(k => k.nazev === kalendar);
+    if (!kal) return res.status(400).json({ error: 'Neznámý kalendář.' });
+    const soubor = await kalNajdiSoubor(kal, uid, od, doKdy);
+    if (!soubor) return res.status(404).json({ error: 'Událost v iCloudu už není.' });
+    const ics = await caldav(soubor.url, { method: 'GET' });
+    const hlavicky = soubor.etag ? { 'If-Match': soubor.etag } : {};
+    const udal = icsUdalosti(ics);
+    const nazev = icsOdescapuj(((udal.find(e => e.SUMMARY) || {}).SUMMARY || {}).hodnota) || '(bez názvu)';
+    if (rozsah === 'tato' && udal.some(e => e.RRULE || e['RECURRENCE-ID'])) {
+      const novy = icsVynech(ics, vyskyt);
+      // Nic se nesmí smazat víc, než člověk chtěl
+      if (!novy) return res.status(409).json({ error: 'Jen tento výskyt smazat nejde — smaž ho v Kalendáři na telefonu.' });
+      await caldav(soubor.url, { method: 'PUT', body: novy, typ: 'text/calendar; charset=utf-8', hlavicky });
+    } else {
+      await caldav(soubor.url, { method: 'DELETE', hlavicky });
+    }
+    if (uid.startsWith(CESTA_UID)) {
+      const st = Object.entries(state.cestySmazane || {}).filter(([, t]) => t > Date.now() - 86400000);
+      state.cestySmazane = { ...Object.fromEntries(st), [uid]: od };
+      if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+    }
+    if (typeof problemOk === 'function') problemOk('caldav-zapis');
+    addLog(`Kalendář: smazáno „${nazev}" ${pragueDateString(od)} (${kal.nazev})`);
+    await kalPoZapisu();
+    res.json({ ok: true, calendar: calendarPayload() });
+  } catch (err) {
+    res.status(502).json({ error: kalChybaZapisu(err) });
+  }
+});
 
 // Syrové odpovědi z iCloudu. Bez přihlašovacích údajů se napojení odsud otestovat
 // nedá, takže tohle je po nasazení jediná cesta, jak zjistit, co Apple vrací.
@@ -17105,6 +17312,7 @@ function storeSnapshot() {
     parkovani: state.parkovani || null,
     parkVzorky: state.parkVzorky || [],
     problemy: state.problemy || [],
+    cestySmazane: state.cestySmazane || {},
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -17232,6 +17440,7 @@ function storeApplyPrimo(p) {
       && ['nic', 'obe', 'vw', 'bmw'].includes(v.stitek) && typeof v.vw === 'boolean' && typeof v.bmw === 'boolean');
   }
   if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
+  if (p.cestySmazane && typeof p.cestySmazane === 'object') state.cestySmazane = { ...p.cestySmazane, ...(state.cestySmazane || {}) };
   if (Array.isArray(p.problemy) && !(state.problemy || []).length) {
     state.problemy = p.problemy.filter(x => x && typeof x.klic === 'string' && typeof x.zprava === 'string').slice(-60);
   }

@@ -84,4 +84,11 @@
   (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek
   `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
   zásuvky (zatím neřídí). Uživatel pošle další fotky parkování.
+- **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
+  a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
+  čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.
+- **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →
+  `POST /api/calendar/udalost`, z detailu události `POST /api/calendar/smazat` (`rozsah` tato = EXDATE,
+  vsechny = celý soubor). Zapisuje rovnou do iCloudu (CalDAV), časy z formuláře jsou pražské. Děti
+  (Miky, Elenka) to nemají. Smazaná cesta do práce se nevrací (`state.cestySmazane`), dokud se služba neposune.
 - **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`). Spínání se nastaví později.
