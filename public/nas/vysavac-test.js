@@ -386,9 +386,14 @@ function zeptejSeVTerminalu() {
 
 // ---------- Dotazy do cloudu ----------
 
-function adresaSluzby(region) {
+// Od 11–12/2026 cloud Xiaomi někdy odpovídá HTTP 426 („Upgrade Required"). Ostatní
+// integrace to řeší šifrovaným dotazem (RC4), záložním serverem api.mijia.tech
+// a novým přihlášením. `hostZaloha` = po úspěchu na záložním serveru se drží.
+let hostZaloha = false;
+let vynutRc4 = false;
+function adresaSluzby(region, zaloha = hostZaloha) {
   const r = String(region || REGION_VYCHOZI).trim().toLowerCase();
-  return `https://${r === 'cn' ? '' : r + '.'}api.io.mi.com/app`;
+  return `https://${r === 'cn' ? '' : r + '.'}${zaloha ? 'api.mijia.tech' : 'api.io.mi.com'}/app`;
 }
 
 function hlavickyDotazu(prihlaseni, region) {
@@ -419,7 +424,33 @@ function hlavickyDotazu(prihlaseni, region) {
 // nepozná. Zkusí se prostá, a když ji cloud odmítne, šifrovaná — a ven jde,
 // která prošla, ať se v můstku nemusí hádat znovu.
 async function dotaz(prihlaseni, region, cesta, data, varianta = null) {
-  const zaklad = adresaSluzby(region);
+  // 426: napřed RC4 (prostý podpis už cloud nemusí brát), pak záložní server
+  if (vynutRc4) varianta = 'rc4';
+  try {
+    return await dotazJednou(prihlaseni, region, cesta, data, varianta, hostZaloha);
+  } catch (e) {
+    if (!e.http426) throw e;
+    if (varianta !== 'rc4') {
+      try {
+        const v = await dotazJednou(prihlaseni, region, cesta, data, 'rc4', hostZaloha);
+        vynutRc4 = true;
+        return v;
+      } catch (e2) { if (!e2.http426) throw e2; }
+    }
+    if (!hostZaloha) {
+      try {
+        const v = await dotazJednou(prihlaseni, region, cesta, data, 'rc4', true);
+        hostZaloha = true;
+        vynutRc4 = true;
+        return v;
+      } catch (e3) { if (!e3.http426) throw e3; }
+    }
+    throw e;
+  }
+}
+
+async function dotazJednou(prihlaseni, region, cesta, data, varianta, zaloha) {
+  const zaklad = adresaSluzby(region, zaloha);
   const url = zaklad + cesta;
   const telo = JSON.stringify(data);
   const n = nonce();
@@ -451,7 +482,11 @@ async function dotaz(prihlaseni, region, cesta, data, varianta = null) {
     body,
     signal: AbortSignal.timeout(CEKANI_MS)
   });
-  if (!res.ok) throw new Error(`${cesta}: HTTP ${res.status}`);
+  if (!res.ok) {
+    const chyba = new Error(`${cesta}: HTTP ${res.status}`);
+    if (res.status === 426) chyba.http426 = true;
+    throw chyba;
+  }
   const syrove = await res.text();
   const text = varianta === 'rc4' ? desifrujOdpoved(podepsany, syrove) : syrove;
   let odpoved;

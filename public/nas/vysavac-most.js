@@ -109,7 +109,8 @@ function nactiRelaci(cesta = RELACE) {
 // Cloud odmítl přihlášení (vypršelo, odhlášeno v Mi Home) — ne výpadek sítě
 function jeVyprseni(chyba) {
   const t = String(chyba && chyba.message || chyba || '');
-  return /HTTP 401|HTTP 403|auth|token|kód 3[,)]|kód -?401/i.test(t);
+  // 426 i po RC4 a záložním serveru: pomůže jen nové přihlášení (--prihlas)
+  return /HTTP 401|HTTP 403|HTTP 426|auth|token|kód 3[,)]|kód -?401/i.test(t);
 }
 
 async function prihlasANajdi(nastaveni, pis = zapis, prihlasQr = V.prihlasQr) {
