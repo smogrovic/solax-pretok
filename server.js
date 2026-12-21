@@ -929,6 +929,7 @@ function snapshot() {
     wallboxEnabled,
     wallboxHistory: state.wallboxHistory,
     vwZasuvkaHistory: state.vwZasuvkaHistory || [],
+    parkovani: typeof parkPayload === 'function' ? parkPayload() : null,
     ...wbSwitchPayload(),
     wbModeHistory: state.wbModeHistory,
     infigy: state.infigy,
@@ -1713,6 +1714,11 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
   pridej('filtraceZap', zap('pool'));
   const kr = state.bazenKryt;
   if (kr && kr.stav && now - (kr.kdy || 0) <= 15 * 60000) pridej('krytOtevreno', kr.stav === 'otevreno' ? 1 : 0);
+  const pk = state.parkovani;
+  if (pk && now - (pk.kdy || 0) <= 15 * 60000) {
+    if (typeof pk.vw === 'boolean') pridej('vwStoji', pk.vw ? 1 : 0);
+    if (typeof pk.bmw === 'boolean') pridej('bmwStoji', pk.bmw ? 1 : 0);
+  }
   const hu = state.huum;
   if (hu && cerstve(hu.fetchedAt)) pridej('saunaC', hu.temperature);
   const sol = state.solax;
@@ -1878,7 +1884,7 @@ function topeniUzavri() {
     const v = prumer(k);
     if (v !== null) z[k] = zaokr(v, 10);
   }
-  for (const k of ['solinatorZap', 'filtraceZap', 'krytOtevreno']) {
+  for (const k of ['solinatorZap', 'filtraceZap', 'krytOtevreno', 'vwStoji', 'bmwStoji']) {
     const v = prumer(k);
     if (v !== null) z[k] = zaokr(v, 100);
   }
@@ -5168,7 +5174,8 @@ function analyzaNavod() {
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
-    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.'
+    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
+    'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, každých 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
 function analyzaPayload(now = Date.now()) {
@@ -13668,6 +13675,7 @@ app.post('/api/kamery/most/snimek', express.raw({ type: 'image/jpeg', limit: KAM
   kameryMostKdy = now;
   // Snímek pro rozpoznání zastřešení bazénu se vyhodnotí a zahodí
   if (typeof krytSnimek === 'function') krytSnimek(id, jpeg, now);
+  if (typeof parkSnimek === 'function') parkSnimek(id, jpeg, now);
   if (!kameryChci(now).includes(id)) return res.json({ ok: true, chci: kameryChci(now) });   // nikdo se nedívá → zahodit
   kamerySnimky.set(id, { jpeg, t: now, n: ++kameryPoradi });
   res.json({ ok: true, chci: kameryChci(now) });
@@ -13910,6 +13918,201 @@ app.post('/api/bazen/kryt/uc', (req, res) => {
 });
 
 if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);
+
+// ---------- Parkování: která auta stojí (kamera Parkování) ----------
+// Stejný princip jako zastřešení: každých 5 min jeden snímek, mřížka barev přes celý
+// záběr, žádná AI. Dvě místa = dva mnohoúhelníky (podíly šířky/výšky záběru podle
+// snímků od uživatele 21. 12. 2026): VW vlevo vpředu (červené pole), BMW i5 vpravo
+// vzadu (modré pole). Každé místo se rozpoznává zvlášť — nejbližší vzorek „auto stojí"
+// vs. „místo prázdné", porovnávají se jen políčka uvnitř jeho mnohoúhelníku.
+// Učení: tlačítka „Ani jedno auto" / „Obě auta" / „Jen VW" / „Jen BMW i5".
+// Výsledek (state.parkovani.vw / .bmw) poslouží k řízení nabíjení VW ze zásuvky.
+const PARK_KAMERA = (process.env.PARK_KAMERA || 'parkov').trim().toLowerCase();
+const PARK_INTERVAL_MS = 5 * 60000;
+const PARK_SLOUPCU = 32, PARK_RADKU = 18;
+const PARK_VZORKU_MAX = 12;              // na každou kombinaci (4 kombinace × ~1,7 kB)
+const PARK_VERZE = 1;
+const PARK_CEKA_MS = 60000;
+const PARK_UCENI_ODKLAD_MS = 3000;       // auta se nehýbou, stačí chvilka
+const parkPolygon = (env, vychozi) => {
+  const v = String(process.env[env] || '').split(/[ ,;]+/).filter(Boolean).map(Number);
+  if (v.length >= 6 && v.length % 2 === 0 && v.every(x => x >= 0 && x <= 1)) {
+    const out = [];
+    for (let i = 0; i < v.length; i += 2) out.push([v[i], v[i + 1]]);
+    return out;
+  }
+  return vychozi;
+};
+const PARK_MISTA = {
+  vw: parkPolygon('PARK_VW', [[0.07, 0.54], [0.23, 0.15], [0.80, 0.53], [0.65, 0.99], [0.38, 0.99]]),
+  bmw: parkPolygon('PARK_BMW', [[0.39, 0.06], [0.85, 0.14], [0.78, 0.44]]),
+};
+const PARK_STITKY = { nic: { vw: false, bmw: false }, obe: { vw: true, bmw: true },
+  vw: { vw: true, bmw: false }, bmw: { vw: false, bmw: true } };
+if (!state.parkovani || typeof state.parkovani !== 'object') state.parkovani = { vw: null, bmw: null, kdy: 0 };
+if (!Array.isArray(state.parkVzorky)) state.parkVzorky = [];
+state.parkVzorky = state.parkVzorky.filter(v => v.v === PARK_VERZE);
+let parkCeka = null, parkUceni = null;
+
+function parkKameraId() {
+  const bez = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const k = kamerySeznam.find(x => bez(x.nazev).includes(bez(PARK_KAMERA)));
+  return k ? k.id : null;
+}
+
+function bodVPolygonu(x, y, p) {
+  let uvnitr = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    const [xi, yi] = p[i], [xj, yj] = p[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) uvnitr = !uvnitr;
+  }
+  return uvnitr;
+}
+// Políčka mřížky, jejichž střed leží v místě
+const PARK_POLICKA = Object.fromEntries(Object.entries(PARK_MISTA).map(([k, p]) => {
+  const out = [];
+  for (let r = 0; r < PARK_RADKU; r++) for (let s = 0; s < PARK_SLOUPCU; s++) {
+    if (bodVPolygonu((s + 0.5) / PARK_SLOUPCU, (r + 0.5) / PARK_RADKU, p)) out.push(r * PARK_SLOUPCU + s);
+  }
+  return [k, out];
+}));
+
+// JPEG → mřížka [r, g, b] přes celý záběr
+function parkMrizka(jpeg) {
+  const { decode } = require('jpeg-js');
+  const { width: w, height: h, data } = decode(jpeg, { useTArray: true, formatAsRGBA: false, maxResolutionInMP: 12, maxMemoryUsageInMB: 96 });
+  const out = [];
+  for (let r = 0; r < PARK_RADKU; r++) for (let s = 0; s < PARK_SLOUPCU; s++) {
+    const x0 = Math.floor(s * w / PARK_SLOUPCU), x1 = Math.floor((s + 1) * w / PARK_SLOUPCU);
+    const y0 = Math.floor(r * h / PARK_RADKU), y1 = Math.floor((r + 1) * h / PARK_RADKU);
+    const krok = Math.max(1, Math.floor((x1 - x0) / 8));
+    let R = 0, G = 0, B = 0, n = 0;
+    for (let y = y0; y < y1; y += krok) for (let x = x0; x < x1; x += krok) {
+      const i = (y * w + x) * 3;
+      R += data[i]; G += data[i + 1]; B += data[i + 2]; n++;
+    }
+    out.push(n ? [Math.round(R / n), Math.round(G / n), Math.round(B / n)] : [0, 0, 0]);
+  }
+  return out;
+}
+
+// Jedno místo: { stoji: true/false/null, jistota } podle nejbližších vzorků
+function parkMisto(misto, zn, vzorky) {
+  const pol = PARK_POLICKA[misto];
+  const d = v => { const vz = krytZnaky(v.m); return pol.reduce((a, i) => a + krytVzdal(zn[i], vz[i]), 0) / pol.length; };
+  const s = vzorky.filter(v => v[misto]).map(d), p = vzorky.filter(v => !v[misto]).map(d);
+  if (!s.length || !p.length || !pol.length) return { stoji: null, jistota: 0 };
+  const dS = Math.min(...s), dP = Math.min(...p);
+  const pomer = Math.max(dS, dP) / Math.max(1e-6, Math.min(dS, dP));
+  return { stoji: pomer < KRYT_NEJISTE_POMER ? null : dS < dP, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
+}
+function parkRozpoznej(mrizka, vzorky = state.parkVzorky) {
+  const zn = krytZnaky(mrizka);
+  return { vw: parkMisto('vw', zn, vzorky), bmw: parkMisto('bmw', zn, vzorky) };
+}
+
+function parkZapis(vysledek, now = Date.now()) {
+  const p = state.parkovani;
+  p.kdy = now;
+  for (const m of ['vw', 'bmw']) {
+    const r = vysledek[m];
+    p['jistota' + m.toUpperCase()] = r.jistota;
+    if (r.stoji === null || r.stoji === p[m]) continue;
+    if (p[m] !== null) addLog(`Parkování: ${m === 'vw' ? 'VW' : 'BMW i5'} ${r.stoji ? 'přijelo' : 'odjelo'} (z kamery)`);
+    p[m] = r.stoji;
+    p['od' + m.toUpperCase()] = now;
+  }
+}
+
+// Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
+function parkSnimek(id, jpeg, now = Date.now()) {
+  if (!parkCeka || parkCeka.id !== id || now - parkCeka.od > PARK_CEKA_MS) return false;
+  if (parkCeka.stitek && !parkCeka.druhy) {
+    // Učení: první snímek mohl být na cestě už dřív → vzít až další (viz krytSnimek)
+    parkCeka.druhy = true;
+    parkCeka.od = now;
+    setImmediate(() => { kameryZajem.set(id, { t: Date.now() + 20000, n: ++kameryPoradi }); kameryProbud(); });
+    return false;
+  }
+  const stitek = parkCeka.stitek;
+  parkCeka = null;
+  let mrizka;
+  try { mrizka = parkMrizka(jpeg); } catch { state.parkovani.chyba = 'snímek nejde přečíst'; return true; }
+  state.parkovani.chyba = null;
+  if (stitek) {
+    const st = PARK_STITKY[stitek];
+    state.parkVzorky.push({ stitek, ...st, t: now, m: krytZabal(mrizka), v: PARK_VERZE });
+    const tyhle = state.parkVzorky.filter(v => v.stitek === stitek);
+    if (tyhle.length > PARK_VZORKU_MAX) state.parkVzorky.splice(state.parkVzorky.indexOf(tyhle[0]), 1);
+    addLog(`Parkování: naučeno „${PARK_NAZVY[stitek]}" (${Math.min(tyhle.length, PARK_VZORKU_MAX)}. vzorek)`);
+    parkZapis({ vw: { stoji: st.vw, jistota: 1 }, bmw: { stoji: st.bmw, jistota: 1 } }, now);
+  } else {
+    parkZapis(parkRozpoznej(mrizka), now);
+  }
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  broadcast('parkovani', parkPayload());
+  return true;
+}
+const PARK_NAZVY = { nic: 'ani jedno auto', obe: 'obě auta', vw: 'jen VW', bmw: 'jen BMW i5' };
+
+function parkVyfot(stitek = null, now = Date.now()) {
+  const id = parkKameraId();
+  if (!id || !kameryZive(now)) return false;
+  if (!stitek && ((parkCeka && parkCeka.stitek && now - parkCeka.od <= PARK_CEKA_MS) || parkUceni)) return true;
+  parkCeka = { id, od: now, stitek };
+  kameryZajem.set(id, { t: now + 20000, n: ++kameryPoradi });
+  kameryProbud(now);
+  return true;
+}
+
+function parkPayload() {
+  const p = state.parkovani;
+  const n = Object.fromEntries(Object.keys(PARK_STITKY).map(k => [k, state.parkVzorky.filter(v => v.stitek === k).length]));
+  return { vw: p.vw, bmw: p.bmw, odVW: p.odVW || null, odBMW: p.odBMW || null, kdy: p.kdy || null,
+    jistotaVW: p.jistotaVW ?? null, jistotaBMW: p.jistotaBMW ?? null, chyba: p.chyba || null,
+    vzorky: n, kamera: !!parkKameraId(), ceka: !!(parkUceni || (parkCeka && parkCeka.stitek)) };
+}
+
+app.post('/api/parkovani/uc', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const stitek = req.body && req.body.stitek;
+  if (stitek === 'smazat') {
+    state.parkVzorky = [];
+    state.parkovani = { vw: null, bmw: null, kdy: 0 };
+    addLog('Parkování: vzorky smazané');
+    broadcast('parkovani', parkPayload());
+    return res.json(parkPayload());
+  }
+  if (stitek === 'zpet') {
+    if (parkUceni || (parkCeka && parkCeka.stitek)) {
+      parkUceni = null; parkCeka = null;
+      return res.json({ ...parkPayload(), zruseno: 'ceka' });
+    }
+    const v = state.parkVzorky;
+    if (!v.length) return res.status(400).json({ error: 'Žádný vzorek není.' });
+    let i = 0;
+    for (let j = 1; j < v.length; j++) if (v[j].t > v[i].t) i = j;
+    const [pryc] = v.splice(i, 1);
+    state.parkovani = { ...state.parkovani, vw: null, bmw: null };
+    addLog(`Parkování: smazán poslední vzorek „${PARK_NAZVY[pryc.stitek] || pryc.stitek}"`);
+    if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+    broadcast('parkovani', parkPayload());
+    setTimeout(() => parkVyfot(), 2000);
+    return res.json({ ...parkPayload(), zruseno: pryc.stitek });
+  }
+  if (!PARK_STITKY[stitek]) return res.status(400).json({ error: 'stitek musí být nic/obe/vw/bmw.' });
+  if (!parkKameraId() || !kameryZive()) return res.status(503).json({ error: 'Kamera Parkování teď není dostupná (most na NASu?).' });
+  const kdy = Date.now() + PARK_UCENI_ODKLAD_MS;
+  parkUceni = { stitek, kdy };
+  setTimeout(() => {
+    if (!parkUceni || parkUceni.kdy !== kdy) return;
+    parkUceni = null;
+    parkVyfot(stitek);
+  }, PARK_UCENI_ODKLAD_MS);
+  res.json({ ...parkPayload(), ceka: true, zaSekund: PARK_UCENI_ODKLAD_MS / 1000 });
+});
+
+if (KAMERY_KLIC) scheduleEvery(() => { parkVyfot(); }, PARK_INTERVAL_MS, 135000);
 
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na
@@ -16800,6 +17003,8 @@ function storeSnapshot() {
     bazenDnes: state.bazenDnes || null,
     bazenKryt: state.bazenKryt || null,
     bazenKrytVzorky: state.bazenKrytVzorky || [],
+    parkovani: state.parkovani || null,
+    parkVzorky: state.parkVzorky || [],
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -16922,6 +17127,11 @@ function storeApplyPrimo(p) {
       && typeof v.m === 'string' && v.v === 2);
   }
   if (p.bazenKryt && typeof p.bazenKryt === 'object' && !(state.bazenKryt && state.bazenKryt.kdy)) state.bazenKryt = p.bazenKryt;
+  if (Array.isArray(p.parkVzorky) && !(state.parkVzorky || []).length) {
+    state.parkVzorky = p.parkVzorky.filter(v => v && typeof v.m === 'string' && v.v === 1
+      && ['nic', 'obe', 'vw', 'bmw'].includes(v.stitek) && typeof v.vw === 'boolean' && typeof v.bmw === 'boolean');
+  }
+  if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;

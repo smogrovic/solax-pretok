@@ -2756,6 +2756,14 @@
   .kryt-btns .sek-btn[data-kryt="otevreno"]{background:#26793a;}
   .kryt-btns .sek-btn[data-kryt="zavreno"]{background:#c0392b;}
   .kryt-btns .sek-btn:disabled{opacity:.6;}
+  .kam-pod{width:100%;margin:14px 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--grey-text);}
+  #kameryInfoKarta > .kam-pod:first-child{margin-top:0;}
+  .park-stav{display:flex;flex-wrap:wrap;gap:8px 18px;width:100%;font-size:16px;}
+  .park-auto{display:flex;align-items:center;gap:6px;}
+  .park-auto .traffic-light{width:14px;height:14px;}
+  .park-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px;}
+  .park-btns .sek-btn{margin:0;}
+  .park-btns .sek-btn:disabled{opacity:.6;}
   .kryt-zpet{margin-top:6px;min-height:36px;border:0;background:transparent;color:var(--grey-text);font:inherit;font-size:13px;text-decoration:underline;}
   .sek-btn{
     flex:1;border:none;border-radius:16px;padding:11px 8px;
@@ -4280,10 +4288,45 @@
 
       <!-- Kamery: jde toto zařízení na NAS po domácí síti, nebo přes internet (Render)?
            Jen pro ty, kdo kamery smí vidět (server ostatním vrací 403) -->
-      <button class="ne-zuzka sbal-btn nedostupna" data-sbal="kameryinfo" id="kameryInfoBtn" type="button" aria-expanded="false">Kamery — odkud jdou<i>▾</i></button>
+      <button class="ne-zuzka sbal-btn nedostupna" data-sbal="kameryinfo" id="kameryInfoBtn" type="button" aria-expanded="false">Kamery<i>▾</i></button>
       <div class="ne-zuzka card nedostupna" id="kameryInfoKarta" data-sbal-obsah="kameryinfo">
+        <div class="kam-pod">Odkud jdou</div>
         <div id="kameryInfoObsah"></div>
         <div class="rezim-hint" id="kameryInfoPozn"></div>
+
+        <!-- Zastřešení bazénu: učení rozpoznávání z kamery Zahrada (krytRozpoznej). Stav je
+             semaforem na stránce Bazén vedle teploty, tady jen učení. -->
+        <div class="jen-full" id="bazenKrytKarta">
+          <div class="kam-pod">Bazén — učení zastřešení (kamera Zahrada)</div>
+          <div class="kryt-radek">
+            <span class="kryt-tecka" id="bazenKrytTecka"></span>
+            <b id="bazenKrytStav">Zastřešení: –</b>
+          </div>
+          <div class="rezim-hint" id="bazenKrytInfo"></div>
+          <div class="kryt-btns">
+            <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
+            <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
+          </div>
+          <button class="kryt-zpet" type="button" id="bazenKrytZpet">Omyl — smazat poslední vzorek</button>
+        </div>
+
+        <!-- Parkování: která auta stojí (server parkRozpoznej, kamera Parkování).
+             VW = levé přední místo, BMW i5 = pravé zadní. -->
+        <div class="jen-full" id="parkKarta">
+          <div class="kam-pod">Parkování — která auta stojí (kamera Parkování)</div>
+          <div class="park-stav">
+            <span class="park-auto"><span class="traffic-light" id="parkVwLight"></span><b>VW</b> <span id="parkVwText">–</span></span>
+            <span class="park-auto"><span class="traffic-light" id="parkBmwLight"></span><b>BMW i5</b> <span id="parkBmwText">–</span></span>
+          </div>
+          <div class="rezim-hint" id="parkInfo"></div>
+          <div class="park-btns">
+            <button class="sek-btn" type="button" data-park="nic">Ani jedno auto</button>
+            <button class="sek-btn" type="button" data-park="obe">Obě auta</button>
+            <button class="sek-btn" type="button" data-park="vw">Jen VW</button>
+            <button class="sek-btn" type="button" data-park="bmw">Jen BMW i5</button>
+          </div>
+          <button class="kryt-zpet" type="button" id="parkZpet">Omyl — smazat poslední vzorek</button>
+        </div>
       </div>
 
       <!-- Vlastní upozornění: po potvrzení ho appka ukáže přes celou obrazovku na všech
@@ -4303,22 +4346,6 @@
         <div id="tvRozvrhObsah"></div>
         <button class="sek-btn" id="tvRozvrhUlozit" type="button" disabled>Uložit rozvrh</button>
         <div class="rezim-hint" id="tvRozvrhHint"></div>
-      </div>
-
-      <!-- Zastřešení bazénu: učení rozpoznávání z kamery Zahrada (krytRozpoznej). Stav je
-           semaforem na stránce Bazén vedle teploty, tady jen učení. -->
-      <button class="sbal-btn jen-full ne-zuzka" data-sbal="bazenkryt" type="button" aria-expanded="false">Bazén — učení zastřešení<i>▾</i></button>
-      <div class="card jen-full ne-zuzka" id="bazenKrytKarta" data-sbal-obsah="bazenkryt">
-        <div class="kryt-radek">
-          <span class="kryt-tecka" id="bazenKrytTecka"></span>
-          <b id="bazenKrytStav">Zastřešení: –</b>
-        </div>
-        <div class="rezim-hint" id="bazenKrytInfo"></div>
-        <div class="kryt-btns">
-          <button class="sek-btn" type="button" data-kryt="otevreno">Teď je otevřeno</button>
-          <button class="sek-btn" type="button" data-kryt="zavreno">Teď je zavřeno</button>
-        </div>
-        <button class="kryt-zpet" type="button" id="bazenKrytZpet">Omyl — smazat poslední vzorek</button>
       </div>
 
       <!-- BMW: která pole auto posílá (jen názvy, bez hodnot) — podklad pro výběr do karty -->
@@ -10273,6 +10300,74 @@ async function bazenKrytZpet(btn) {
 if (document.getElementById('bazenKrytZpet')) {
   document.getElementById('bazenKrytZpet').addEventListener('click', e => bazenKrytZpet(e.currentTarget));
 }
+// ---- Parkování: která auta stojí (kamera Parkování, server parkRozpoznej) ----
+let parkData = null;
+const PARK_TLACITKA = { nic: 'Ani jedno auto', obe: 'Obě auta', vw: 'Jen VW', bmw: 'Jen BMW i5' };
+function renderPark() {
+  const p = parkData;
+  if (!document.getElementById('parkInfo')) return;
+  const cas = ms => new Date(ms).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+  for (const [m, M] of [['vw', 'VW'], ['bmw', 'BMW']]) {
+    const v = p ? p[m] : null;
+    document.getElementById(`park${M === 'VW' ? 'Vw' : 'Bmw'}Light`).className = 'traffic-light' + (v === true ? ' on' : v === false ? ' off' : '');
+    const od = p && p['od' + M];
+    document.getElementById(`park${M === 'VW' ? 'Vw' : 'Bmw'}Text`).textContent =
+      v === true ? 'stojí' + (od ? ' od ' + cas(od) : '') : v === false ? 'není tu' + (od ? ' od ' + cas(od) : '') : 'nevím';
+  }
+  const casti = [];
+  if (p && !p.kamera) casti.push('Kamera Parkování teď není dostupná.');
+  const n = (p && p.vzorky) || { nic: 0, obe: 0, vw: 0, bmw: 0 };
+  const umiVw = n.obe + n.vw > 0 && n.nic + n.bmw > 0, umiBmw = n.obe + n.bmw > 0 && n.nic + n.vw > 0;
+  if (!umiVw || !umiBmw) {
+    casti.push('Nauč ho: podle toho, co teď na parkovišti stojí, zmáčkni jedno ze čtyř tlačítek. Pro každé auto je potřeba aspoň jeden snímek, kdy stojí, a jeden, kdy tam není — nejlíp za různého světla (den, noc, déšť).');
+  }
+  casti.push(`Vzorky: ani jedno ${n.nic}, obě ${n.obe}, jen VW ${n.vw}, jen BMW ${n.bmw}.`
+    + (p && p.kdy ? ` Naposledy z kamery ${cas(p.kdy)}.` : '') + (p && p.chyba ? ` (${p.chyba})` : ''));
+  document.getElementById('parkInfo').textContent = casti.join(' ');
+}
+async function parkPost(stitek) {
+  const res = await fetch('/api/parkovani/uc', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify({ stitek }) });
+  const j = await res.json().catch(() => ({}));
+  if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+  if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+  return j;
+}
+async function parkUc(stitek, btn) {
+  btn.disabled = true;
+  try {
+    const j = await parkPost(stitek);
+    errorEl.classList.remove('show');
+    btn.textContent = 'Fotím…';
+    setTimeout(() => { btn.textContent = PARK_TLACITKA[stitek]; btn.disabled = false; }, ((j.zaSekund || 3) + 6) * 1000);
+    return;
+  } catch (err) {
+    errorEl.textContent = 'Parkování: ' + err.message;
+    errorEl.classList.add('show');
+  }
+  btn.disabled = false;
+}
+for (const b of document.querySelectorAll('[data-park]')) b.addEventListener('click', () => parkUc(b.dataset.park, b));
+if (document.getElementById('parkZpet')) {
+  document.getElementById('parkZpet').addEventListener('click', async e => {
+    const btn = e.currentTarget;
+    if (!window.confirm('Smazat poslední vzorek parkování (nebo zrušit focení, které ještě čeká)?')) return;
+    btn.disabled = true;
+    try {
+      const j = await parkPost('zpet');
+      parkData = j;
+      renderPark();
+      for (const b of document.querySelectorAll('[data-park]')) { b.disabled = false; b.textContent = PARK_TLACITKA[b.dataset.park]; }
+      errorEl.textContent = j.zruseno === 'ceka' ? 'Parkování: focení zrušené.' : `Parkování: smazán poslední vzorek „${PARK_TLACITKA[j.zruseno] || j.zruseno}".`;
+      errorEl.classList.add('show');
+      setTimeout(() => errorEl.classList.remove('show'), 4000);
+    } catch (err) {
+      errorEl.textContent = 'Parkování: ' + err.message;
+      errorEl.classList.add('show');
+    }
+    btn.disabled = false;
+  });
+}
+
 function renderBazenZapisy() {
   bezpecne(renderBazenKryt);
   // Solinátor: předvolená poslední zapsaná hodnota (zaokrouhlená na desítky)
@@ -14243,6 +14338,7 @@ function applySnapshot(snap) {
   if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
   if (snap.bazen) { bazenData = snap.bazen; bezpecne(renderBazenZapisy); }
   if (snap.vwZasuvka) { vwZasData = snap.vwZasuvka; bezpecne(renderVwZas); }
+  if (snap.parkovani) { parkData = snap.parkovani; bezpecne(renderPark); }
   if (Array.isArray(snap.vwZasuvkaHistory)) vwZasHistory = snap.vwZasuvkaHistory.filter(p => p && typeof p.t === 'number' && typeof p.w === 'number');
   saveWbDaysLocal();
   maybeRestoreDny('/api/wbdays/restore', 'wbDays', serverWbDays, localWbDays);
@@ -14566,6 +14662,7 @@ function connectStream() {
     bezpecne(renderVwZas);
     bezpecne(renderWallboxChart);
   });
+  es.addEventListener('parkovani', e => { parkData = JSON.parse(e.data); bezpecne(renderPark); });
   es.addEventListener('bazen', e => { bazenData = JSON.parse(e.data); bezpecne(renderBazenZapisy); });
   es.addEventListener('poolDays', e => {
     poolDaysData = mergeWbDays(JSON.parse(e.data).poolDays || [], poolDaysData);

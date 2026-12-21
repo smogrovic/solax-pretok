@@ -1,0 +1,95 @@
+// Ověření: rozpoznání aut na parkovišti z kamery Parkování — dvě místa (VW vlevo
+// vpředu, BMW i5 vpravo vzadu), učení čtyřmi tlačítky, rozpoznání každého místa zvlášť.
+const { between, suite } = require('./zdroj');
+const { check, nadpis, konec } = suite('parkování');
+const jpeg = require('jpeg-js');
+
+const CODE = between('// ---------- Bazén: zastřešení z kamery', '// ---------- Závlaha Rain Bird');
+
+// Umělý snímek: šedý asfalt, VW = červený obdélník v levém dolním poli,
+// BMW = tmavě šedomodrý v pravém horním poli. `svetlo` násobí jas.
+function snimek(vw, bmw, svetlo = 1) {
+  const w = 320, h = 180, data = Buffer.alloc(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      let c = [120, 118, 112];
+      if (vw && x > 0.25 * w && x < 0.62 * w && y > 0.45 * h && y < 0.92 * h) c = [170, 40, 35];
+      if (bmw && x > 0.52 * w && x < 0.78 * w && y > 0.13 * h && y < 0.33 * h) c = [60, 70, 80];
+      const i = (y * w + x) * 4;
+      data[i] = Math.min(255, c[0] * svetlo); data[i + 1] = Math.min(255, c[1] * svetlo); data[i + 2] = Math.min(255, c[2] * svetlo); data[i + 3] = 255;
+    }
+  }
+  return jpeg.encode({ data, width: w, height: h }, 85).data;
+}
+
+function build() {
+  const h = { state: { bazenDnes: null }, log: [], routy: {}, zajem: new Map(), vysila: [] };
+  let ted = Date.UTC(2026, 11, 21, 10, 0);
+  h.api = new Function('state', 'kamerySeznam', 'kameryZive', 'kameryZajem', 'kameryPoradi', 'kameryProbud',
+    'addLog', 'broadcast', 'bazenPayload', 'storeUlozBrzy', 'pragueDateString', 'app', 'requireAuth', 'scheduleEvery',
+    'KAMERY_KLIC', 'require', 'Buffer',
+    CODE + '\n; return { parkMrizka, parkRozpoznej, parkSnimek, parkVyfot, parkPayload, PARK_POLICKA, parkKameraId };'
+  )(h.state, [{ id: '4', nazev: 'Zahrada' }, { id: '7', nazev: 'Parkování' }], () => true, h.zajem, 0, () => {},
+    t => h.log.push(t), (typ, d) => h.vysila.push(typ), () => ({}), () => {},
+    t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(t),
+    { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, () => {}, '', require, Buffer);
+  h.ted = () => ted;
+  h.posun = ms => { ted += ms; };
+  h.foto = (vw, bmw, svetlo = 1, stitek = null) => {
+    h.api.parkVyfot(stitek, ted);
+    ted += 400;
+    let ok = h.api.parkSnimek('7', snimek(vw, bmw, svetlo), ted);
+    if (stitek) { ted += 400; ok = h.api.parkSnimek('7', snimek(vw, bmw, svetlo), ted); }
+    return ok;
+  };
+  return h;
+}
+
+nadpis('1) Kamera, mřížka, místa');
+{
+  const h = build();
+  check('najde kameru Parkování (bez háčků)', h.api.parkKameraId(), '7');
+  check('mřížka 32 × 18', h.api.parkMrizka(snimek(true, true)).length, 576);
+  check('místo VW má dost políček', h.api.PARK_POLICKA.vw.length > 100, true);
+  check('místo BMW má políčka', h.api.PARK_POLICKA.bmw.length > 20, true);
+  check('bez vzorků nic', JSON.stringify(h.api.parkRozpoznej(h.api.parkMrizka(snimek(true, true)), []).vw.stoji), 'null');
+  check('cizí kamera se nebere', h.api.parkSnimek('4', snimek(true, true), h.ted()), false);
+}
+
+nadpis('2) Učení čtyřmi tlačítky a rozpoznání');
+{
+  const h = build();
+  h.foto(false, false, 1, 'nic');
+  h.foto(true, true, 1, 'obe');
+  check('vzorky', JSON.stringify(h.api.parkPayload().vzorky), '{"nic":1,"obe":1,"vw":0,"bmw":0}');
+  check('  snímek se neukládá', JSON.stringify(h.state.parkVzorky).includes('ffd8'), false);
+  check('  po „obě auta" stojí obě', [h.state.parkovani.vw, h.state.parkovani.bmw].join(), 'true,true');
+  h.posun(5 * 60000);
+  h.foto(true, false, 0.7);
+  check('jen VW (zataženo, nenaučené) → VW stojí', h.state.parkovani.vw, true);
+  check('  … BMW není', h.state.parkovani.bmw, false);
+  check('  odjezd BMW v logu', h.log.some(t => /BMW i5 odjelo/.test(t)), true);
+  h.posun(5 * 60000);
+  h.foto(false, true, 1.2);
+  check('jen BMW (slunce) → VW není', h.state.parkovani.vw, false);
+  check('  … BMW stojí', h.state.parkovani.bmw, true);
+  check('  vysílá se appce', h.vysila.includes('parkovani'), true);
+}
+
+nadpis('3) Endpoint: učení, omyl, smazání');
+{
+  const h = build();
+  const volej = body => { let out = null, kod = 200; h.routy['/api/parkovani/uc']({ body }, { status(c) { kod = c; return this; }, json(j) { out = j; } }); return { kod, out }; };
+  check('špatný štítek → 400', volej({ stitek: 'xx' }).kod, 400);
+  const r = volej({ stitek: 'vw' });
+  check('učení čeká na snímek', r.out.ceka, true);
+  check('omyl zruší čekající focení', volej({ stitek: 'zpet' }).out.zruseno, 'ceka');
+  h.foto(true, false, 1, 'vw');
+  check('omyl smaže poslední vzorek', volej({ stitek: 'zpet' }).out.zruseno, 'vw');
+  check('  vzorků 0', h.state.parkVzorky.length, 0);
+  h.foto(false, false, 1, 'nic');
+  volej({ stitek: 'smazat' });
+  check('smazat vše', h.state.parkVzorky.length, 0);
+}
+
+konec();

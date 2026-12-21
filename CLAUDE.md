@@ -77,3 +77,11 @@
   Zásuvka má slabou Wi-Fi (Unusable) — výpadky měření jsou čekané.
 - **Shelly cloud po incidentu 17. 12. 2026:** přepínání jde přes API v2 (`/v2/devices/api/set/switch`), starý
   `/device/relay/control` vrací 401. Klíč a adresa serveru se z env čistí (`shellyHost`, trim).
+- **Parkování z kamery** (od 21. 12. 2026, `parkRozpoznej` v `server.js`): kamera s „parkov“ v názvu
+  (env `PARK_KAMERA`), každých 5 min snímek → mřížka 32×18 přes celý záběr, dvě místa jako mnohoúhelníky
+  (`PARK_MISTA`, env `PARK_VW` / `PARK_BMW` = „x,y,x,y,…“ v podílech záběru): VW vlevo vpředu (červené pole),
+  BMW i5 vpravo vzadu (modré). Každé místo zvlášť kNN „stojí / prázdné“. Učení v Log/Nastavení → **Kamery**
+  (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek
+  `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
+  zásuvky (zatím neřídí). Uživatel pošle další fotky parkování.
+- **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`). Spínání se nastaví později.
