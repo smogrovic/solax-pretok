@@ -17,7 +17,7 @@ function build() {
   const logy = [], zpravy = [], routy = {};
   const h = { pustDal: true };
   const api = new Function('app', 'requireAuth', 'addLog', 'addLogDen', 'broadcast',
-    CODE + '\n; return { vysavacZive, vysavacPayload, vysavacOcisti, vysavacZmena, vysavacZarad,'
+    'function problem() {} function problemOk() {}\n' + CODE + '\n; return { vysavacZive, vysavacPayload, vysavacOcisti, vysavacZmena, vysavacZarad,'
          + ' vysavacVyzvedni, vysavacUkol, VYSAVAC_TICHO_MS, VYSAVAC_UKOL_PLATI_MS, VYSAVAC_FRONTA_MAX,'
          + ' get fronta() { return vysavacFronta; }, set fronta(v) { vysavacFronta = v; },'
          + ' get stav() { return vysavacStav; }, set stav(v) { vysavacStav = v; },'

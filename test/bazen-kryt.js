@@ -34,7 +34,7 @@ function build() {
   )(h.state, [{ id: '4', nazev: 'Zahrada' }, { id: '1', nazev: 'Vchod' }], () => true, h.zajem, 0, () => {},
     t => h.log.push(t), () => {}, () => ({}), () => {},
     t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(t),
-    { post: (c, f) => { h.routy[c] = f; } }, () => true, () => {}, '', require, Buffer);
+    { post: (c, f) => { h.routy[c] = f; }, get: () => {} }, () => true, () => {}, '', require, Buffer);
   h.ted = () => ted;
   h.posun = ms => { ted += ms; };
   // Vyfotit + doručit snímek od mostu

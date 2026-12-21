@@ -2756,6 +2756,19 @@
   .kryt-btns .sek-btn[data-kryt="otevreno"]{background:#26793a;}
   .kryt-btns .sek-btn[data-kryt="zavreno"]{background:#c0392b;}
   .kryt-btns .sek-btn:disabled{opacity:.6;}
+  .problemy-pocet{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center;}
+  .problemy-pocet:empty{display:none;}
+  .problemy-seznam{width:100%;display:flex;flex-direction:column;gap:8px;}
+  .problem{border-left:4px solid var(--red);padding:6px 8px;background:rgba(192,57,43,.06);border-radius:6px;font-size:13px;overflow-wrap:anywhere;}
+  .problem.vyreseno{border-left-color:var(--green);background:rgba(38,121,58,.06);}
+  .problem-hlava{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}
+  .problem-hlava b{font-size:14px;}
+  .problem-cas{color:var(--grey-text);font-size:12px;white-space:nowrap;}
+  .problem-det{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--grey-text);margin-top:3px;white-space:pre-wrap;}
+  .problem-akce{display:flex;gap:14px;margin-top:4px;}
+  .problem-akce button{border:0;background:transparent;color:var(--blue,#2f6fdb);font:inherit;font-size:13px;padding:4px 0;min-height:32px;}
+  .problemy-btns{display:flex;gap:8px;width:100%;margin-top:8px;}
+  .problemy-btns .sek-btn{flex:1;margin:0;}
   .kam-pod{width:100%;margin:14px 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--grey-text);}
   #kameryInfoKarta > .kam-pod:first-child{margin-top:0;}
   .park-stav{display:flex;flex-wrap:wrap;gap:8px 18px;width:100%;font-size:16px;}
@@ -4220,6 +4233,18 @@
       <textarea class="diag-zaloha jen-full" id="diagZaloha" readonly hidden></textarea>
 
       <div class="ne-zuzka store-note jen-full" data-sbal-obsah="log" id="storeNote"></div>
+
+      <!-- Log problémů: co nejde (Tuya, Shelly, vysavač, chyby z logu) i s API voláním,
+           HTTP stavem a odpovědí — zkopírovat a poslat Claudovi. Tajné hodnoty server vyčistí. -->
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="problemy" id="problemyBtn" type="button" aria-expanded="false">Log problémů <span class="problemy-pocet" id="problemyPocet"></span><i>▾</i></button>
+      <div class="ne-zuzka card jen-full" id="problemyKarta" data-sbal-obsah="problemy">
+        <div class="rezim-hint" id="problemyHint">Načítám…</div>
+        <div class="problemy-seznam" id="problemySeznam"></div>
+        <div class="problemy-btns">
+          <button class="sek-btn" type="button" id="problemyKopirovat" disabled>Zkopírovat vše</button>
+          <button class="sek-btn" type="button" id="problemySmazat" disabled>Smazat vše</button>
+        </div>
+      </div>
 
       <!-- Přepínač je vidět ve všech režimech — jinak by z dětského nebyla cesta zpět -->
       <div class="card">
@@ -15905,6 +15930,79 @@ document.getElementById('bmwPoleKopirovat').addEventListener('click', async () =
   try { await navigator.clipboard.writeText('BMW pole:\n' + bmwPoleText); hint.textContent = 'Zkopírováno — vlož to do chatu.'; }
   catch { hint.textContent = 'Schránka nejde — označ seznam ručně.'; }
 });
+
+// ---- Log/Nastavení: log problémů (server problem() — Tuya, Shelly, vysavač, chyby z logu) ----
+let problemyData = [];
+function problemText(p) {
+  const cas = ms => ms ? new Date(ms).toLocaleString('cs-CZ') : '–';
+  const r = [`[${p.zdroj}] ${p.zprava}`, `  stav: ${p.vyreseno ? 'vyřešeno ' + cas(p.vyreseno) : 'trvá'} · poprvé ${cas(p.od)} · naposledy ${cas(p.kdy)} · ${p.pocet}×`];
+  if (p.api) r.push(`  API: ${p.api}`);
+  if (p.http) r.push(`  HTTP: ${p.http}`);
+  if (p.kod) r.push(`  kód: ${p.kod}`);
+  if (p.odpoved) r.push(`  odpověď: ${p.odpoved}`);
+  return r.join('\n');
+}
+async function problemyVolej(url, body) {
+  const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(body) }
+    : { headers: { 'X-Auth-Token': authToken }, cache: 'no-store' });
+  const j = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new Error('Odemkni ovládání (PIN) a zkus to znovu.');
+  if (!res.ok) throw new Error(j.error || `HTTP ${res.status}`);
+  return j.problemy || [];
+}
+function renderProblemy() {
+  const seznam = document.getElementById('problemySeznam');
+  const hint = document.getElementById('problemyHint');
+  const trva = problemyData.filter(p => !p.vyreseno).length;
+  document.getElementById('problemyPocet').textContent = trva ? String(trva) : '';
+  seznam.textContent = '';
+  const cas = ms => new Date(ms).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+  for (const p of problemyData) {
+    const box = termEl('div', 'problem' + (p.vyreseno ? ' vyreseno' : ''));
+    const hl = termEl('div', 'problem-hlava');
+    hl.append(termEl('b', '', p.zdroj), termEl('span', 'problem-cas', (p.vyreseno ? '✓ ' : '') + cas(p.kdy) + (p.pocet > 1 ? ` · ${p.pocet}×` : '')));
+    box.append(hl, termEl('div', '', p.zprava));
+    const det = [p.api && 'API: ' + p.api, p.http && 'HTTP: ' + p.http, p.kod && 'kód: ' + p.kod, p.odpoved && 'odpověď: ' + p.odpoved].filter(Boolean).join('\n');
+    if (det) box.appendChild(termEl('div', 'problem-det', det));
+    const akce = termEl('div', 'problem-akce');
+    const kop = termEl('button', '', 'Kopírovat');
+    kop.type = 'button';
+    kop.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(problemText(p)); kop.textContent = 'Zkopírováno ✓'; } catch { kop.textContent = 'Schránka nejde'; }
+      setTimeout(() => { kop.textContent = 'Kopírovat'; }, 2500);
+    });
+    const sm = termEl('button', '', 'Smazat');
+    sm.type = 'button';
+    sm.addEventListener('click', async () => {
+      try { problemyData = await problemyVolej('/api/problemy/smazat', { klic: p.klic }); renderProblemy(); } catch (e) { hint.textContent = e.message; }
+    });
+    akce.append(kop, sm);
+    box.appendChild(akce);
+    seznam.appendChild(box);
+  }
+  hint.textContent = problemyData.length ? `${trva ? trva + ' trvá' : 'Nic netrvá'}, celkem ${problemyData.length} (14 dní). Hesla a klíče jsou vyčištěné.`
+    : 'Žádné problémy. 👍';
+  document.getElementById('problemyKopirovat').disabled = !problemyData.length;
+  document.getElementById('problemySmazat').disabled = !problemyData.length;
+}
+async function problemyNacti() {
+  try { problemyData = await problemyVolej('/api/problemy'); renderProblemy(); }
+  catch (e) { document.getElementById('problemyHint').textContent = e.message; }
+}
+document.getElementById('problemyBtn').addEventListener('click', () => { problemyNacti(); });
+document.getElementById('problemyKopirovat').addEventListener('click', async () => {
+  const hint = document.getElementById('problemyHint');
+  const text = 'SMGhome — log problémů (' + new Date().toLocaleString('cs-CZ') + ')\n\n' + problemyData.map(problemText).join('\n\n');
+  try { await navigator.clipboard.writeText(text); hint.textContent = 'Zkopírováno — vlož to do chatu.'; }
+  catch { hint.textContent = 'Schránka nejde.'; }
+});
+document.getElementById('problemySmazat').addEventListener('click', async () => {
+  if (!window.confirm('Smazat celý log problémů?')) return;
+  try { problemyData = await problemyVolej('/api/problemy/smazat', {}); renderProblemy(); }
+  catch (e) { document.getElementById('problemyHint').textContent = e.message; }
+});
+// Počet trvajících problémů na tlačítku — i bez rozbalení
+setTimeout(() => { if (authToken) problemyNacti(); }, 4000);
 
 const TERM_AUTA_NAZEV = { i5: /\bi5\b/i, bmw4: /bmw\s*4|gran\s*coup/i, vw: /\bvw\b|multivan|volkswagen/i, gs: /\bgs\b|r\s*1300/i };
 // id karty → kontejner v kartě vozidla

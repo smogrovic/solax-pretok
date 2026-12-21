@@ -785,7 +785,58 @@ function addLog(msg, level, at, sk) {
   state.log.push(entry);
   pruneHistory();
   broadcast('log', { entry });
+  if (level === 'error' && typeof msg === 'string' && typeof problem === 'function') try {
+    const i = msg.indexOf(': ');
+    problem('log:' + (i > 0 ? msg.slice(0, i) : msg).slice(0, 40), { zdroj: i > 0 ? msg.slice(0, i) : 'Server', zprava: i > 0 ? msg.slice(i + 2) : msg });
+  } catch {}
   return entry;
+}
+
+// ---------- Log problémů (Log/Nastavení → Log problémů) ----------
+// Co nejde (Tuya, Shelly, vysavač, chyby z logu…) i s API voláním, HTTP stavem a
+// odpovědí — ať se to dá z appky zkopírovat a poslat Claudovi. Jeden řádek na
+// problém (klíč), opakování jen zvýší počet. Tajné hodnoty se vždy vyčistí.
+const PROBLEMY_MAX = 60;
+const PROBLEMY_STARI_MS = 14 * 24 * 3600000;
+const PROBLEM_TAJNE_ENV = ['TUYA_ACCESS_SECRET', 'TUYA_ACCESS_ID', 'SHELLY_AUTH_KEY', 'ICLOUD_APPLE_ID', 'ICLOUD_APP_PASSWORD',
+  'DUTY_ICS_URL', 'ANTHBOT_EMAIL', 'ANTHBOT_HESLO', 'HUUM_USER', 'HUUM_PASS', 'ROHLIK_EMAIL', 'ROHLIK_HESLO',
+  'AUTH_SESSION_SECRET', 'AUTO_KLIC', 'ZKRATKY_KLIC', 'JIDELNICEK_KLIC', 'KAMERY_KLIC', 'I5_VIN', 'KAMERY_MISTNI_URL'];
+function problemCisti(v, max = 500) {
+  let s = typeof v === 'string' ? v : (() => { try { return JSON.stringify(v); } catch { return String(v); } })();
+  if (!s) return null;
+  for (const k of PROBLEM_TAJNE_ENV) {
+    const t = String(process.env[k] || '').trim();
+    if (t.length >= 4) s = s.split(t).join('***');
+  }
+  s = s.replace(/((?:auth_key|access_token|refresh_token|token|password|heslo|secret|sign|client_id|ssecurity|serviceToken|userId)["']?\s*[:=]\s*["']?)[^"'&\s,}]+/gi, '$1***')
+    .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '***@***')
+    .replace(/\b[A-HJ-NPR-Z0-9]{17}\b/g, '***VIN***');
+  return s.length > max ? s.slice(0, max) + '…' : s;
+}
+function problem(klic, info = {}, at = Date.now()) {
+  if (!Array.isArray(state.problemy)) state.problemy = [];
+  let p = state.problemy.find(x => x.klic === klic);
+  const zprava = problemCisti(info.zprava, 300) || 'neznámá chyba';
+  if (!p) {
+    p = { klic, zdroj: String(info.zdroj || klic).slice(0, 40), od: at, pocet: 0 };
+    state.problemy.push(p);
+  } else if (p.vyreseno) {
+    // Vrátilo se to → nový výskyt
+    p.od = at; p.pocet = 0; delete p.vyreseno;
+  }
+  p.kdy = at;
+  p.pocet++;
+  p.zprava = zprava;
+  for (const k of ['api', 'http', 'kod', 'odpoved']) {
+    if (info[k] !== undefined && info[k] !== null) p[k] = k === 'http' ? Number(info[k]) || null : problemCisti(info[k], k === 'odpoved' ? 600 : 200);
+  }
+  state.problemy = state.problemy.filter(x => at - (x.kdy || 0) < PROBLEMY_STARI_MS).slice(-PROBLEMY_MAX);
+  return p;
+}
+// Zase to jde → řádek zůstane (ať je vidět, že to bylo), ale označí se jako vyřešený
+function problemOk(klic, at = Date.now()) {
+  const p = Array.isArray(state.problemy) && state.problemy.find(x => x.klic === klic && !x.vyreseno);
+  if (p) p.vyreseno = at;
 }
 
 // Závlaha, sekačka a vysavač hlásí každou změnu stavu a za den by z toho bylo
@@ -1115,6 +1166,11 @@ async function fetchShellyStatus(serverUri, deviceId) {
   }));
 
   if (!response.ok) {
+    if (response.status !== 429) {
+      problem('shelly-stav', { zdroj: 'Shelly cloud', zprava: `Čtení stavu: HTTP ${response.status} (zařízení ${deviceId})`,
+        api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http: response.status,
+        odpoved: await response.text().catch(() => '') });
+    }
     // Pokud máme starší cache, raději vrátíme ji než tvrdou chybu (typicky při rate limitu 429)
     if (cached) return cached.value;
     // 429 propouštíme dál, ať volající ví, že má počkat a zkusit to znovu
@@ -1125,9 +1181,12 @@ async function fetchShellyStatus(serverUri, deviceId) {
   const data = await response.json();
 
   if (!data.isok) {
+    problem('shelly-stav', { zdroj: 'Shelly cloud', zprava: `Čtení stavu: isok=false (zařízení ${deviceId})`,
+      api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http: response.status, odpoved: data.errors || data });
     if (cached) return cached.value;
     throw Object.assign(new Error('Shelly API vrátilo chybu.'), { status: 502 });
   }
+  problemOk('shelly-stav');
 
   const status = data.data?.device_status;
   const online = data.data?.online;
@@ -4657,13 +4716,18 @@ async function setShellyState(serverUri, deviceId, turn) {
       const r = await shellyQueued(() => fetch(urlV2, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: bodyV2, signal: AbortSignal.timeout(10000)
       }));
+      const text = await r.text().catch(() => '');
+      v2Posledni = { http: r.status, odpoved: text };
       if (!r.ok) return false;
       // Tělo bývá prázdné; když je JSON s chybou, je to neúspěch
-      const text = await r.text().catch(() => '');
       if (!text) return true;
       try { const j = JSON.parse(text); return !(j && (j.isok === false || j.error)); } catch { return true; }
-    } catch { return false; }
+    } catch (e) { v2Posledni = { http: null, odpoved: e.message }; return false; }
   };
+  let v2Posledni = null;
+  const zapisProblem = (posl) => problem('shelly-povel', { zdroj: 'Shelly cloud', zprava: `Přepnutí (${turn}) zařízení ${deviceId} selhalo: ${lastErr ? lastErr.message : ''}`,
+    api: `POST ${shellyHost(serverUri)}/v2/devices/api/set/switch {id:${deviceId},channel:0,on:${turn === 'on'}} → v2 HTTP ${v2Posledni ? v2Posledni.http : '?'}; záloha POST /device/relay/control → HTTP ${posl || '?'}`,
+    http: v2Posledni && v2Posledni.http, odpoved: v2Posledni && v2Posledni.odpoved });
 
   // Shelly Cloud občas příkaz přechodně odmítne (401 při throttlu, 429, 5xx).
   // Manuální i asistentův příkaz jdou stejnou cestou — pár pokusů s odstupem
@@ -4673,6 +4737,7 @@ async function setShellyState(serverUri, deviceId, turn) {
   for (let attempt = 0; attempt < 3; attempt++) {
     if (attempt > 0) await delay(1200 * attempt);
     if (await zkusV2()) {
+      problemOk('shelly-povel');
       shellyCache.delete(deviceId);
       return;
     }
@@ -4692,6 +4757,7 @@ async function setShellyState(serverUri, deviceId, turn) {
     if (response.ok) {
       const data = await response.json();
       if (data.isok) {
+        problemOk('shelly-povel');
         // Po úspěšném přepnutí zneplatníme cache, ať se hned ukáže nový stav
         shellyCache.delete(deviceId);
         return;
@@ -4700,9 +4766,10 @@ async function setShellyState(serverUri, deviceId, turn) {
       continue; // isok=false bývá taky přechodné — zkusit znovu
     }
 
-    lastErr = Object.assign(new Error(`Shelly API HTTP ${response.status}`), { status: 502 });
+    lastErr = Object.assign(new Error(`Shelly API HTTP ${response.status}`), { status: 502, http: response.status });
     if (!TRANSIENT.includes(response.status)) break; // trvalá chyba — nemá smysl opakovat
   }
+  zapisProblem(lastErr && lastErr.http);
   throw lastErr;
 }
 
@@ -12601,9 +12668,17 @@ async function tuyaFetch(path, { token = '' } = {}) {
     headers: tuyaHlavicky('GET', path, { token }),
     signal: AbortSignal.timeout(15000)
   });
-  if (!res.ok) throw new Error(`Tuya HTTP ${res.status}`);
+  const api = 'GET ' + TUYA_API_URL.replace(/^https?:\/\//, '') + path;
+  if (!res.ok) {
+    problem('tuya', { zdroj: 'Tuya (bazén)', zprava: `HTTP ${res.status}`, api, http: res.status, odpoved: await res.text().catch(() => '') });
+    throw new Error(`Tuya HTTP ${res.status}`);
+  }
   const data = await res.json();
   // Tuya vrací HTTP 200 i na chybu; pravda je v poli success
+  if (!data.success) {
+    problem('tuya', { zdroj: 'Tuya (bazén)', zprava: data.msg || 'neznámá chyba', api, http: res.status, kod: String(data.code),
+      odpoved: { success: data.success, code: data.code, msg: data.msg } });
+  } else problemOk('tuya');
   // 28841002: vypršela (zkušební) služba IoT Core na iot.tuya.com — prodlužuje se tam, ne tady
   if (!data.success && String(data.code) === '28841002') {
     throw new Error('Tuya: vypršela služba IoT Core — prodluž ji na iot.tuya.com (Cloud → Cloud Services → IoT Core)');
@@ -14114,6 +14189,19 @@ app.post('/api/parkovani/uc', (req, res) => {
 
 if (KAMERY_KLIC) scheduleEvery(() => { parkVyfot(); }, PARK_INTERVAL_MS, 135000);
 
+// ---------- Log problémů: čtení a mazání z appky ----------
+app.get('/api/problemy', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  res.json({ problemy: [...(state.problemy || [])].sort((a, b) => (b.kdy || 0) - (a.kdy || 0)) });
+});
+app.post('/api/problemy/smazat', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const klic = req.body && req.body.klic;
+  state.problemy = typeof klic === 'string' ? (state.problemy || []).filter(p => p.klic !== klic) : [];
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  res.json({ problemy: state.problemy });
+});
+
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na
 // Renderu na něj nevidí. Prostředníkem je skript na NASu (public/nas/zavlaha-most.js).
@@ -14661,6 +14749,17 @@ app.post('/api/vysavac/stav', (req, res) => {
     if (/porucha|vypršelo|selhal/.test(z)) addLog(z); else addLogDen('vysavac', z);
   }
   if (bylTicho && vysavacKdy) addLogDen('vysavac', 'Vysavač: most na NASu se zase ozývá');
+  // Chyba z mostu (např. „/miotspec/prop/get: HTTP 426") → log problémů
+  if (stav.chyba || stav.relaceVyprsela) {
+    const m = /(\/[\w/.-]+)\s*:\s*HTTP\s*(\d{3})/.exec(stav.chyba || '');
+    problem('vysavac', { zdroj: 'Vysavač (Xiaomi, most na NASu)',
+      zprava: (stav.relaceVyprsela ? 'Přihlášení vypršelo — na NASu spusť vysavac-most.js --prihlas. ' : '') + (stav.chyba || ''),
+      api: m ? `POST {region}.api.io.mi.com/app${m[1]}` : null, http: m ? Number(m[2]) : null });
+  } else problemOk('vysavac');
+  if (stav.posledniPovel && stav.posledniPovel.ok === false && !(vysavacStav && vysavacStav.posledniPovel
+      && vysavacStav.posledniPovel.zprava === stav.posledniPovel.zprava)) {
+    problem('vysavac-povel', { zdroj: 'Vysavač — povel', zprava: `${stav.posledniPovel.typ}: ${stav.posledniPovel.zprava || 'selhal'}` });
+  }
   vysavacStav = stav;
   vysavacKdy = Date.now();
   const ukoly = vysavacVyzvedni();
@@ -17005,6 +17104,7 @@ function storeSnapshot() {
     bazenKrytVzorky: state.bazenKrytVzorky || [],
     parkovani: state.parkovani || null,
     parkVzorky: state.parkVzorky || [],
+    problemy: state.problemy || [],
     evPrace100: state.evPrace100 || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
@@ -17132,6 +17232,9 @@ function storeApplyPrimo(p) {
       && ['nic', 'obe', 'vw', 'bmw'].includes(v.stitek) && typeof v.vw === 'boolean' && typeof v.bmw === 'boolean');
   }
   if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
+  if (Array.isArray(p.problemy) && !(state.problemy || []).length) {
+    state.problemy = p.problemy.filter(x => x && typeof x.klic === 'string' && typeof x.zprava === 'string').slice(-60);
+  }
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;

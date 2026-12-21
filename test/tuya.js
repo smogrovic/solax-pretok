@@ -31,7 +31,7 @@ function build({ id = 'cid', secret = 'tajne', devId = 'abc', zapnuto = true,
     'recordPoolTemp', 'poolTempPayload',
     'POLL_INTERVAL_MS', 'TUYA_ACCESS_ID', 'TUYA_ACCESS_SECRET', 'TUYA_API_URL',
     'TUYA_HEATPUMP_ID', 'tuyaEnabled', 'Date',
-    CODE + '\n; return { tuyaSign, tuyaStringToSign, tuyaHlavicky, tuyaAccessToken,'
+    'function problem() {} function problemOk() {}\n' + CODE + '\n; return { tuyaSign, tuyaStringToSign, tuyaHlavicky, tuyaAccessToken,'
          + ' fetchHeatpump, pollHeatpump, heatpumpMap, heatpumpPayload,'
          + ' hpTeplota, hpVoda, hpRezimText, HP_KODY, fetchHeatpumpDiag,'
          + ' HP_DIAG_ZDROJE, get token() { return tuyaToken; } };'
