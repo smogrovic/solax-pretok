@@ -76,4 +76,18 @@ nadpis('5) Hlášky z karet jdou do logu');
   beh(true, null);
   check('když to zase jde, vyřeší se', h.state.problemy.every(p => p.vyreseno), true);
 }
+nadpis('6) Aktualizovat');
+{
+  const A = between('function problemyAktualizuj(', "app.post('/api/problemy/aktualizovat'");
+  const h = build(), T = Date.now(), H = 3600000;
+  h.problem('tuya', { zprava: 'trvá' }, T);
+  h.problem('shelly-povel', { zprava: 'x' }, T); h.problemOk('shelly-povel');
+  h.problem('log:Bojler (relé)', { zprava: 'zase jede' }, T - 5 * H);
+  h.problem('log:Bazén (relé)', { zprava: 'pořád mimo' }, T - 5 * H);
+  h.problem('log:Časovač', { zprava: 'stará jednorázová' }, T - 2 * H);
+  h.problem('log:Sauna', { zprava: 'čerstvá jednorázová' }, T - H / 2);
+  new Function('state', 'problemyZeStavu', 'outageSources', 'problemOk', A + '; problemyAktualizuj();')(h.state, () => {},
+    () => [{ on: true, label: 'Bojler (relé)', badSince: 0 }, { on: true, label: 'Bazén (relé)', badSince: T - 5 * H }], h.problemOk);
+  check('zůstane jen to, co trvá nebo je čerstvé', h.state.problemy.map(p => p.klic).join(), 'tuya,log:Bazén (relé),log:Sauna');
+}
 konec();

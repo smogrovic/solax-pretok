@@ -14534,6 +14534,25 @@ app.get('/api/problemy', (req, res) => {
   if (!requireAuth(req, res)) return;
   res.json({ problemy: [...(state.problemy || [])].sort((a, b) => (b.kdy || 0) - (a.kdy || 0)) });
 });
+// „Aktualizovat": znovu projde stavy a vyřešené řádky zahodí. Jednorázové chyby z logu
+// (nepovedené přepnutí ap.) se samy vyřešit nemůžou — zmizí, když jsou starší než hodina
+// a nejde o výpadek, který pořád trvá.
+function problemyAktualizuj(now = Date.now()) {
+  problemyZeStavu(now);
+  const zdroje = outageSources().filter(s => s.on);
+  const klic = s => ('log:' + s.label).slice(0, 44);
+  for (const s of zdroje) if (!s.badSince) problemOk(klic(s), now);
+  const trva = new Set(zdroje.filter(s => s.badSince).map(klic));
+  if (state.calendar && state.calendar.error) trva.add('log:Kalendář');
+  state.problemy = (state.problemy || []).filter(p => !p.vyreseno
+    && !(p.klic.startsWith('log:') && !trva.has(p.klic) && now - (p.kdy || 0) > 3600000));
+}
+app.post('/api/problemy/aktualizovat', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  problemyAktualizuj();
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  res.json({ problemy: [...state.problemy].sort((a, b) => (b.kdy || 0) - (a.kdy || 0)) });
+});
 app.post('/api/problemy/smazat', (req, res) => {
   if (!requireAuth(req, res)) return;
   const klic = req.body && req.body.klic;

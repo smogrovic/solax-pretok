@@ -2800,8 +2800,9 @@
   .problem-det{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;color:var(--grey-text);margin-top:3px;white-space:pre-wrap;}
   .problem-akce{display:flex;gap:14px;margin-top:4px;}
   .problem-akce button{border:0;background:transparent;color:var(--blue,#2f6fdb);font:inherit;font-size:13px;padding:4px 0;min-height:32px;}
-  .problemy-btns{display:flex;gap:8px;width:100%;margin-top:8px;}
+  .problemy-btns{display:flex;gap:8px;flex-wrap:wrap;width:100%;margin-top:8px;}
   .problemy-btns .sek-btn{flex:1;margin:0;}
+  #problemyAktualizovat{flex:1 0 100%;}
   .auto-doma{display:flex;align-items:center;gap:7px;width:100%;margin:2px 0 8px;font-size:14px;color:var(--grey-text);}
   .auto-doma .traffic-light{width:14px;height:14px;}
   .kam-pod{width:100%;margin:14px 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--grey-text);}
@@ -4270,6 +4271,7 @@
         <div class="rezim-hint" id="problemyHint">Načítám…</div>
         <div class="problemy-seznam" id="problemySeznam"></div>
         <div class="problemy-btns">
+          <button class="sek-btn" type="button" id="problemyAktualizovat">Aktualizovat</button>
           <button class="sek-btn" type="button" id="problemyKopirovat" disabled>Zkopírovat vše</button>
           <button class="sek-btn" type="button" id="problemySmazat" disabled>Smazat vše</button>
         </div>
@@ -16052,6 +16054,20 @@ async function problemyNacti() {
   catch (e) { document.getElementById('problemyHint').textContent = e.message; }
 }
 document.getElementById('problemyBtn').addEventListener('click', () => { problemyNacti(); });
+// Zkontroluje, co ještě nejde, a vyřešené řádky zmizí
+document.getElementById('problemyAktualizovat').addEventListener('click', async e => {
+  const b = e.currentTarget, pred = problemyData.length;
+  b.disabled = true;
+  b.textContent = 'Aktualizuji…';
+  try {
+    problemyData = await problemyVolej('/api/problemy/aktualizovat', {});
+    renderProblemy();
+    const pryc = pred - problemyData.length;
+    if (pryc > 0 && problemyData.length) document.getElementById('problemyHint').textContent += ` Zmizelo vyřešených: ${pryc}.`;
+  } catch (err) { document.getElementById('problemyHint').textContent = err.message; }
+  b.disabled = false;
+  b.textContent = 'Aktualizovat';
+});
 document.getElementById('problemyKopirovat').addEventListener('click', async () => {
   const hint = document.getElementById('problemyHint');
   const text = 'SMGhome — log problémů (' + new Date().toLocaleString('cs-CZ') + ')\n\n' + problemyData.map(problemText).join('\n\n');
