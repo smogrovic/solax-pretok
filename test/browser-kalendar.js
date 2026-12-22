@@ -679,25 +679,43 @@ setTimeout(async () => {
     kalMrizkaEl.classList.remove('kal-den-dopredu', 'kal-den-zpet');
     const rm = document.getElementById('kalMrizka').getBoundingClientRect(), rp = poc.getBoundingClientRect();
     check('  počasí vpravo vedle mřížky, nahoře, nad auty víc než půl', rp.left > rm.right - 1 && Math.abs(rp.top - rm.top) < 2 && rp.height > rm.height / 2, true);
-    // Pod počasím auta vedle sebe (BMW 420d, VW Multivan) — jen ke čtení
+    // Pod počasím auta vedle sebe (BMW i5, VW Multivan) — jen ke čtení
     const auta = document.getElementById('kalAuta');
     const ra = auta.getBoundingClientRect();
     check('  pod počasím box s auty', !auta.hidden && ra.top > rp.bottom - 1 && Math.abs(ra.bottom - rm.bottom) < 2 && Math.abs(ra.left - rp.left) < 2, true);
     const ka = [...auta.querySelectorAll('.kal-auto')];
-    check('  dvě karty: BMW 420d a VW Multivan', ka.map(k => k.querySelector('img').alt).join(','), 'BMW 420d,VW Multivan');
+    check('  dvě karty: BMW i5 a VW Multivan', ka.map(k => k.querySelector('img').alt).join(','), 'BMW i5,VW Multivan');
     check('  bez dat pomlčka', ka.map(k => k.querySelector('.kal-auto-cislo').textContent).join(','), '–,–');
     const r0 = ka[0].getBoundingClientRect(), r1 = ka[1].getBoundingClientRect();
     check('  vedle sebe, stejně velké', Math.abs(r0.top - r1.top) < 2 && r1.left > r0.right && Math.abs(r0.width - r1.width) < 2, true);
-    check('  s fotkami', ka.map(k => k.querySelector('img').getAttribute('src')).join(','), '/bmw.jpg,/vw.jpg');
+    check('  s fotkami', ka.map(k => k.querySelector('img').getAttribute('src')).join(','), '/i5.jpg,/vw.jpg');
     const bmwPuv = bmwData, autoPuv = autoData;
-    renderBmw({ pripojeno: true, stream: true, model: 'BMW 420d', stav: { dojezdKm: 612, palivoPct: 55, km: 48211, zamek: 'zamčeno', otevreno: [] } });
+    renderBmw({ pripojeno: true, stream: true, model: 'BMW 420d', stav: { dojezdKm: 612, palivoPct: 55, km: 48211, zamek: 'zamčeno', otevreno: [] },
+      ev: { stav: { socPct: 46, dojezdKm: 210, nabijeni: 'NOCHARGING' } } });
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 81, dojezdKm: 395 } });
     const ka2 = [...auta.querySelectorAll('.kal-auto')];
     const cisla = ka2.map(k => k.querySelector('.kal-auto-cislo'));
-    check('  pod fotkou jen dojezd / nabití', cisla.map(c => c.textContent).join(' | ') + ' ' + ka2.map(k => k.children.length).join(''), '⛽ 612 km | 🔋 81 %\\n⛽ 395 km 22');
+    check('  pod fotkou jen dojezd / nabití', cisla.map(c => c.textContent).join(' | ') + ' ' + ka2.map(k => k.children.length).join(''), '🔋 46 %\\n🛣️ 210 km | 🔋 81 %\\n⛽ 395 km 22');
     check('  tučně a uprostřed', cisla.every(c => getComputedStyle(c).fontWeight >= 700 && getComputedStyle(c).textAlign === 'center'), true);
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 64, dojezdKm: 300, nabiji: true } });
     check('  VW při nabíjení blesk', auta.querySelectorAll('.kal-auto-cislo')[1].textContent, '⚡ 64 %\\n⛽ 300 km');
+    const txt = i => auta.querySelectorAll('.kal-auto-cislo')[i].textContent.slice(0, 2).trim();
+    renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 64, dojezdKm: 300, nabiji: false } });
+    check('  VW: zásuvka nebere → baterka', txt(1), '🔋');
+    const zasPuv = vwZasData, parkPuv = parkData;
+    vwZasData = { online: true, powerW: 2300 }; renderVwZas();
+    check('  VW: zásuvka bere → blesk', txt(1), '⚡');
+    vwZasData = zasPuv; renderVwZas();
+    renderBmw({ ...bmwData, ev: { stav: { socPct: 46, dojezdKm: 210, nabijeni: 'CHARGINGACTIVE' } } });
+    check('  i5 nabíjí → blesk', txt(0), '⚡');
+    const ram = () => [...auta.querySelectorAll('img')].map(x => x.classList.contains('stoji') ? 'zelený' : x.classList.contains('nestoji') ? 'červený' : 'šedý').join(' ');
+    parkData = { vw: true, bmw: false, kdy: Date.now() }; renderPark();
+    check('  rámeček podle parkování', ram(), 'červený zelený');
+    parkData = { vw: true, bmw: false, kdy: Date.now() - 30 * 60000 }; renderPark();
+    check('  starý snímek → šedý', ram(), 'šedý šedý');
+    const stejna = auta.firstChild; renderKalAuta();
+    check('  beze změny se nepřekresluje', auta.firstChild === stejna, true);
+    parkData = parkPuv; renderPark();
     renderAuto({ kdy: Date.now(), zive: true, stav: { km: 64063, zamek: 'zamčeno' } });
     check('  VW diesel bez dojezdu: aspoň km', auta.querySelectorAll('.kal-auto-cislo')[1].textContent.replace(/\\u00a0/g, ' '), '64 063 km');
     renderAuto({ kdy: Date.now(), zive: true, stav: { palivoPct: 55, dojezdKm: 610 } });

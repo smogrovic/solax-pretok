@@ -342,6 +342,10 @@
   .kal-auto{cursor:pointer;}
   .kal-auto-foto{display:block;width:100%;flex:0 1 auto;min-height:0;aspect-ratio:900/507;object-fit:cover;border-radius:12px;}
   .kal-auto-foto.vw-foto{aspect-ratio:900/507;}
+  /* Rámeček fotky = parkování z kamery: zelený stojí na místě, červený ne, šedý nevíme */
+  .kal-auto-foto{box-shadow:0 0 0 3.5px #cfd6dc;}
+  .kal-auto-foto.stoji{box-shadow:0 0 0 3.5px var(--green);}
+  .kal-auto-foto.nestoji{box-shadow:0 0 0 3.5px var(--red);}
   .kal-auto-cislo{flex:none;margin:6px 0 1px;text-align:center;font-size:20px;font-weight:700;color:var(--navy);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .kal-auto-cislo.stare{opacity:0.6;}
   /* Pod počasím pruh se 4 kamerami (jen rodiče; doma z NASu), pod ním auta na šířku */
@@ -10203,6 +10207,7 @@ if (wbManualBtnsEl) {
 }
 
 function renderWallbox() {
+  bezpecne(renderKalAuta);
   if (wallboxEnabledFlag === false) {
     wbPowerEl.textContent = '–';
     wbStatusValEl.textContent = '–';
@@ -10310,6 +10315,7 @@ function renderVwZas() {
   const d = vwZasData;
   const el = id => document.getElementById(id);
   if (!el('vwZasW')) return;
+  bezpecne(renderKalAuta);
   const zive = d && d.online && typeof d.powerW === 'number';
   el('vwZasW').textContent = zive ? (d.powerW >= 1000 ? (d.powerW / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(d.powerW) + ' W') : '–';
   el('vwZasStav').textContent = !d || !d.fetchedAt ? '–' : !zive ? 'Offline' : d.powerW > 0 ? 'Nabíjí' : 'Nenabíjí';
@@ -10403,11 +10409,16 @@ let parkData = null;
 // Semafor na kartách aut: zelená = stojí doma, červená = není doma, šedá = nevíme
 // (kamera se 20 min neozvala, nebo ji to ještě nikdo nenaučil)
 const PARK_CERSTVE_MS = 20 * 60000;
+// Stojí auto (vw / bmw) na svém místě? true / false / null = nevíme
+function parkStoji(m, now = Date.now()) {
+  const p = parkData;
+  return p && p.kdy && now - p.kdy < PARK_CERSTVE_MS && typeof p[m] === 'boolean' ? p[m] : null;
+}
 function renderDoma() {
   const now = Date.now();
   for (const el of document.querySelectorAll('.auto-doma')) {
     const m = el.dataset.doma, p = parkData;
-    const v = p && p.kdy && now - p.kdy < PARK_CERSTVE_MS ? p[m] : null;
+    const v = parkStoji(m, now);
     const od = p && p['od' + m.toUpperCase()];
     el.querySelector('.traffic-light').className = 'traffic-light' + (v === true ? ' on' : v === false ? ' off' : '');
     el.querySelector('.auto-doma-text').textContent = typeof v !== 'boolean' ? 'Parkování: nevím'
@@ -10415,11 +10426,12 @@ function renderDoma() {
         + (od ? ' od ' + (logDenKlic(od) === logDenKlic(now) ? '' : denNadpis(od) + ' ') + logCas(od) : '');
   }
 }
-setInterval(() => bezpecne(renderDoma), 60000);
+setInterval(() => { bezpecne(renderDoma); bezpecne(renderKalAuta); }, 60000);
 const PARK_TLACITKA = { nic: 'Ani jedno auto', obe: 'Obě auta', vw: 'Jen VW', bmw: 'Jen BMW i5' };
 function renderPark() {
   const p = parkData;
   bezpecne(renderDoma);
+  bezpecne(renderKalAuta);
   if (!document.getElementById('parkInfo')) return;
   const cas = ms => new Date(ms).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
   for (const [m, M] of [['vw', 'VW'], ['bmw', 'BMW']]) {
@@ -15916,38 +15928,55 @@ function renderI5() {
   obal.replaceChildren(...casti);
 }
 
-// Kalendář na iPadu: pod počasím karty BMW a VW vedle sebe — fotka, název a živá
-// data jako na Auta/Wallbox. Jen ke čtení: připojování a termíny zůstávají tam.
+// Kalendář na iPadu: pod počasím karty BMW i5 a VW vedle sebe — fotka v rámečku podle
+// parkování, baterie (při nabíjení blesk místo baterky) a dojezd. Jen ke čtení.
+let kalAutaKlic = '';
 function renderKalAuta() {
   const obal = document.getElementById('kalAuta');
   if (!obal) return;
-  // Jen fotka a pod ní tučně uprostřed dojezd (VW i nabití); bez dat pomlčka
-  const karta = (foto, tridaFoto, nazev, text, stare, kartaId) => {
+  const cislo = v => typeof v === 'number';
+  const km = v => Math.round(v).toLocaleString('cs-CZ') + ' km';
+  // i5: nabíjí podle auta, nebo když bere wallbox (nabíjí jen i5)
+  const s = bmwData && bmwData.pripojeno && bmwData.ev && bmwData.ev.stav;
+  const i5 = [];
+  if (s) {
+    const nabiji = /charging.?active|^charging$/i.test(s.nabijeni || '') || (wbPowerKw() || 0) > 0.3;
+    if (cislo(s.socPct)) i5.push(`${nabiji ? '⚡' : '🔋'} ${Math.round(s.socPct)} %`);
+    if (cislo(s.dojezdKm)) i5.push('🛣️ ' + km(s.dojezdKm));
+  }
+  // VW: nabíjí podle auta, nebo když bere zásuvka (ví to dřív než cloud VW)
+  const a = autoData && autoData.kdy && autoData.stav;
+  const vw = [];
+  const sBaterii = a && cislo(a.soc);
+  if (sBaterii) {
+    const nabiji = a.nabiji || (vwZasData && vwZasData.online && vwZasData.powerW > 0);
+    vw.push(`${nabiji ? '⚡' : '🔋'} ${Math.round(a.soc)} %`);
+  } else if (a && cislo(a.palivoPct)) vw.push(`⛽ ${Math.round(a.palivoPct)} %`);
+  // Dojezd s ikonou paliva; baterie a palivo pod sebou, v široké kartě na jednom řádku
+  if (a && cislo(a.dojezdKm)) vw.push(`${vw.length && !sBaterii ? '' : '⛽ '}${km(a.dojezdKm)}`);
+  // Bez dojezdu aspoň najeté kilometry (portál VW dojezd u dieselu zatím neposílá)
+  if (!vw.length && a && cislo(a.km)) vw.push(km(a.km));
+  const karty = [
+    { foto: '/i5.jpg', trida: '', nazev: 'BMW i5', text: i5.join('\n'), stare: false, id: 'i5Karta', stoji: parkStoji('bmw') },
+    { foto: '/vw.jpg', trida: ' vw-foto', nazev: 'VW Multivan', text: vw.join(sBaterii ? '\n' : ' · '),
+      stare: !!(a && !autoData.zive), id: 'vwKarta', stoji: parkStoji('vw') }
+  ];
+  // Beze změny se nepřekresluje (volá se s každým měřením, fotky by problikávaly)
+  const klic = JSON.stringify(karty);
+  if (klic === kalAutaKlic && obal.children.length) return;
+  kalAutaKlic = klic;
+  obal.replaceChildren(...karty.map(x => {
     const k = termEl('div', 'kal-auto');
     // Klepnutí → stránka Auta/Wallbox s kartou toho auta
     k.setAttribute('role', 'button');
     k.tabIndex = 0;
-    k.addEventListener('click', () => autaOtevri(kartaId));
-    const img = termEl('img', 'kal-auto-foto' + (tridaFoto ? ' ' + tridaFoto : ''));
-    img.src = foto; img.alt = nazev;
+    k.addEventListener('click', () => autaOtevri(x.id));
+    const img = termEl('img', 'kal-auto-foto' + x.trida + (x.stoji === true ? ' stoji' : x.stoji === false ? ' nestoji' : ''));
+    img.src = x.foto; img.alt = x.nazev;
     k.appendChild(img);
-    k.appendChild(termEl('div', 'kal-auto-cislo' + (stare ? ' stare' : ''), text || '–'));
+    k.appendChild(termEl('div', 'kal-auto-cislo' + (x.stare ? ' stare' : ''), x.text || '–'));
     return k;
-  };
-  const s = bmwData && bmwData.pripojeno && bmwData.stav;
-  const bmwText = s && typeof s.dojezdKm === 'number' ? `⛽ ${bmwCislo(s.dojezdKm)} km` : '';
-  const a = autoData && autoData.kdy && autoData.stav;
-  const vw = [];
-  if (a && typeof a.soc === 'number') vw.push(`${a.nabiji ? '⚡' : '🔋'} ${Math.round(a.soc)} %`);
-  else if (a && typeof a.palivoPct === 'number') vw.push(`⛽ ${Math.round(a.palivoPct)} %`);
-  // Dojezd vždy s ikonou paliva jako u BMW; u baterie bez tečky — v úzké kartě
-  // baterie a palivo pod sebou, v široké na jednom řádku (🔋 81 % ⛽ 395 km)
-  const sBaterii = a && typeof a.soc === 'number';
-  if (a && typeof a.dojezdKm === 'number') vw.push(`${vw.length && !sBaterii ? '' : '⛽ '}${Math.round(a.dojezdKm).toLocaleString('cs-CZ')} km`);
-  // Bez dojezdu aspoň najeté kilometry (portál VW dojezd u dieselu zatím neposílá)
-  if (!vw.length && a && typeof a.km === 'number') vw.push(`${Math.round(a.km).toLocaleString('cs-CZ')} km`);
-  obal.replaceChildren(karta('/bmw.jpg', '', 'BMW 420d', bmwText, false, 'bmwKarta'),
-    karta('/vw.jpg', 'vw-foto', 'VW Multivan', vw.join(sBaterii ? '\n' : ' · '), a && !autoData.zive, 'vwKarta'));
+  }));
 }
 function autaOtevri(kartaId) {
   const karta = document.getElementById(kartaId);

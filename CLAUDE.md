@@ -102,6 +102,9 @@
 - **Odchozí data Renderu (Hobby 5 GB/měsíc):** 22. 12. 2026 už 3,5 GB (půl HTTP odpovědi, půl dotazy serveru ven a
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
   skutečné změně, data z BMW se ukládají po 5 min. Nové věci neposílat ani neukládat pravidelně beze změny.
+- **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW (420d tam není). Rámeček fotky = parkování z kamery
+  (zelený stojí, červený ne, šedý nevíme), při nabíjení ⚡ místo 🔋 (i5: auto nebo wallbox; VW: auto nebo zásuvka).
+  Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
 - **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
 - **Semafor „Zaparkované doma“** na kartách VW a i5 (`renderDoma`) z `state.parkovani`; starší než 20 min = nevím.
 - **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →
