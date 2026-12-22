@@ -1158,6 +1158,76 @@ function shellyProblemStavu(serverUri, deviceId, http, odpoved) {
     api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http, odpoved });
 }
 
+// ---- Čtení stavu: staré API + nové v2 ----
+// Po bezpečnostním incidentu Shelly (12/2026) staré /device/status umí o běžícím zařízení
+// tvrdit online:false nebo „device_not_found". Proto se v takovém případě zeptáme ještě
+// API v2 — to vrací až 10 zařízení na jeden dotaz, takže se ptá po dávkách a nejvýš
+// jednou za SHELLY_V2_MS, ať se neucpe fronta.
+const SHELLY_V2_MS = 60000;
+const shellyV2 = new Map();   // server → { ids: Set, t, stavy: Map, chyba, bezi }
+// Po přepnutí je starý stav k ničemu — zahodit z obou pamětí
+function shellyZapomen(deviceId) {
+  shellyCache.delete(deviceId);
+  for (const z of shellyV2.values()) z.t = 0;
+}
+async function shellyStavV2(serverUri, deviceId) {
+  const host = shellyHost(serverUri);
+  let z = shellyV2.get(host);
+  if (!z) {
+    // Rovnou všechna známá zařízení toho serveru, ať první kolo nestojí dotaz na každé zvlášť
+    const znama = [...Object.values(DEVICES), ...Object.values(TEMP_SENSORS)]
+      .filter(d => d.deviceId && d.serverUri && shellyHost(d.serverUri) === host).map(d => d.deviceId);
+    shellyV2.set(host, z = { ids: new Set(znama), t: 0, stavy: new Map(), chyba: null, bezi: null });
+  }
+  const nove = !z.ids.has(deviceId);
+  z.ids.add(deviceId);
+  if (z.bezi) await z.bezi;
+  if (Date.now() - z.t >= SHELLY_V2_MS || (nove && !z.stavy.has(deviceId))) {
+    z.bezi = (async () => {
+      const stavy = new Map();
+      z.chyba = null;
+      const ids = [...z.ids];
+      for (let i = 0; i < ids.length; i += 10) {
+        try {
+          const r = await shellyQueued(() => fetch(`https://${host}/v2/devices/api/get?auth_key=${encodeURIComponent(SHELLY_AUTH_KEY)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ids: ids.slice(i, i + 10), select: ['status'] }), signal: AbortSignal.timeout(10000)
+          }));
+          const text = await r.text();
+          if (!r.ok) { z.chyba = `HTTP ${r.status} ${text.slice(0, 150)}`; continue; }
+          const j = JSON.parse(text);
+          for (const d of (Array.isArray(j) ? j : (j && Array.isArray(j.data) ? j.data : []))) {
+            if (d && d.id) stavy.set(String(d.id), { online: d.online === true || d.online === 1, status: d.status || null });
+          }
+        } catch (e) { z.chyba = String(e.message).slice(0, 150); }
+      }
+      z.stavy = stavy;
+      z.t = Date.now();
+    })();
+    try { await z.bezi; } finally { z.bezi = null; }
+  }
+  return z.stavy.get(deviceId) || null;
+}
+
+// Odpověď starého API → { online, status }; když tvrdí, že zařízení neběží (nebo selhalo),
+// rozhodne v2. Vrací null, když neodpovědělo ani jedno.
+async function shellyDopln(serverUri, deviceId, stare) {
+  if (stare && stare.online) return stare;
+  const nove = await shellyStavV2(serverUri, deviceId).catch(() => null);
+  const v = nove && nove.status && (nove.online || !stare) ? nove : stare;
+  // U relé je offline důležité: do logu problémů napsat, co řekla obě API
+  if (Object.values(DEVICES).some(d => d.deviceId === deviceId)) {
+    if (v && v.online) problemOk('shelly-offline:' + deviceId);
+    else {
+      const z = shellyV2.get(shellyHost(serverUri)) || {};
+      problem('shelly-offline:' + deviceId, { zdroj: 'Shelly cloud', zprava: `${shellyNazev(deviceId)}: cloud tvrdí, že je offline`,
+        api: 'POST /device/status + POST /v2/devices/api/get',
+        odpoved: `staré API: ${stare ? 'online=false' : 'chyba'}; v2: ${nove ? 'online=' + nove.online : z.chyba || 'zařízení nevrátilo'}` });
+    }
+  }
+  return v;
+}
+
 async function fetchShellyStatus(serverUri, deviceId) {
   if (!SHELLY_AUTH_KEY || !serverUri || !deviceId) {
     throw Object.assign(new Error('Server není nakonfigurován pro toto zařízení.'), { status: 500 });
@@ -1175,33 +1245,37 @@ async function fetchShellyStatus(serverUri, deviceId) {
     auth_key: SHELLY_AUTH_KEY
   });
 
-  const response = await shellyQueued(() => fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: body.toString(),
-    signal: AbortSignal.timeout(10000)
-  }));
-
-  if (!response.ok) {
-    if (response.status !== 429) shellyProblemStavu(serverUri, deviceId, response.status, await response.text().catch(() => ''));
-    // Pokud máme starší cache, raději vrátíme ji než tvrdou chybu (typicky při rate limitu 429)
-    if (cached) return cached.value;
-    // 429 propouštíme dál, ať volající ví, že má počkat a zkusit to znovu
-    const status = response.status === 429 ? 429 : 502;
-    throw Object.assign(new Error(`Shelly API HTTP ${response.status}`), { status });
+  let stare = null, chyba = null;
+  try {
+    const response = await shellyQueued(() => fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+      signal: AbortSignal.timeout(10000)
+    }));
+    if (response.status === 429) {
+      // Pokud máme starší cache, raději vrátíme ji než tvrdou chybu
+      if (cached) return cached.value;
+      // 429 propouštíme dál, ať volající ví, že má počkat a zkusit to znovu
+      throw Object.assign(new Error('Shelly API HTTP 429'), { status: 429 });
+    }
+    const text = await response.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch {}
+    if (response.ok && data && data.isok) stare = { online: !!data.data?.online, status: data.data?.device_status };
+    else chyba = { http: response.status, odpoved: text };
+  } catch (err) {
+    if (err.status === 429) throw err;
+    chyba = { http: null, odpoved: String(err.message) };
   }
-
-  const data = await response.json();
-
-  if (!data.isok) {
-    shellyProblemStavu(serverUri, deviceId, response.status, data.errors || data);
+  const stav = await shellyDopln(serverUri, deviceId, stare);
+  if (!stav) {
+    shellyProblemStavu(serverUri, deviceId, chyba.http, chyba.odpoved);
     if (cached) return cached.value;
-    throw Object.assign(new Error('Shelly API vrátilo chybu.'), { status: 502 });
+    throw Object.assign(new Error(chyba.http ? `Shelly API HTTP ${chyba.http}` : chyba.odpoved), { status: 502 });
   }
   problemOk('shelly-stav:' + deviceId);
-
-  const status = data.data?.device_status;
-  const online = data.data?.online;
+  const { status, online } = stav;
 
   // Gen1 relé má klíč "relays": [{ ison: true/false }], Gen2+/Gen3 má "switch:0": { output: true/false }
   let isOn = null;
@@ -1248,10 +1322,11 @@ async function fetchShellyPowerW(deviceId, serverUri = SHELLY_SERVER_URI) {
       body: body.toString(),
       signal: AbortSignal.timeout(10000)
     }));
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (!data.isok) return null;
-    const status = data.data?.device_status;
+    const data = response.ok ? await response.json() : null;
+    const stav = await shellyDopln(serverUri, deviceId, data && data.isok
+      ? { online: data.data?.online !== false, status: data.data?.device_status } : null);
+    if (!stav) return null;
+    const status = stav.status;
     let powerW = null;
     if (typeof status?.['switch:0']?.apower === 'number') powerW = status['switch:0'].apower;
     else if (typeof status?.['pm1:0']?.apower === 'number') powerW = status['pm1:0'].apower;
@@ -1278,13 +1353,14 @@ async function fetchShellyPm(deviceId, serverUri = SHELLY_SERVER_URI) {
       body: body.toString(),
       signal: AbortSignal.timeout(10000)
     }));
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (!data.isok) return null;
-    const pm = data.data?.device_status?.['pm1:0'] || data.data?.device_status?.['switch:0'];
+    const data = response.ok ? await response.json() : null;
+    const stav = await shellyDopln(serverUri, deviceId, data && data.isok
+      ? { online: data.data?.online !== false, status: data.data?.device_status } : null);
+    if (!stav) return null;
+    const pm = stav.status?.['pm1:0'] || stav.status?.['switch:0'];
     if (!pm) return null;
     const cislo = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-    return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: data.data?.online !== false,
+    return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: stav.online,
       // Zásuvka (switch:0) hlásí i to, jestli je sepnutá; měřák (pm1:0) ne
       zapnuto: typeof pm.output === 'boolean' ? pm.output : null };
   } catch {
@@ -4750,7 +4826,7 @@ async function setShellyState(serverUri, deviceId, turn) {
     if (attempt > 0) await delay(1200 * attempt);
     if (await zkusV2()) {
       problemOk('shelly-povel');
-      shellyCache.delete(deviceId);
+      shellyZapomen(deviceId);
       return;
     }
     let response;
@@ -4771,7 +4847,7 @@ async function setShellyState(serverUri, deviceId, turn) {
       if (data.isok) {
         problemOk('shelly-povel');
         // Po úspěšném přepnutí zneplatníme cache, ať se hned ukáže nový stav
-        shellyCache.delete(deviceId);
+        shellyZapomen(deviceId);
         return;
       }
       lastErr = Object.assign(new Error('Shelly API odmítlo příkaz.'), { status: 502 });
@@ -12693,7 +12769,7 @@ async function tuyaFetch(path, { token = '' } = {}) {
   if (!data.success) {
     problem('tuya', { zdroj: 'Tuya (bazén)', zprava: data.msg || 'neznámá chyba', api, http: res.status, kod: String(data.code),
       odpoved: { success: data.success, code: data.code, msg: data.msg } });
-  } else problemOk('tuya');
+  } else if (!path.startsWith('/v1.0/token')) problemOk('tuya');   // přihlášení projde i s vypršelou službou
   // 28841002: vypršela (zkušební) služba IoT Core na iot.tuya.com — prodlužuje se tam, ne tady
   if (!data.success && String(data.code) === '28841002') {
     throw new Error('Tuya: vypršela služba IoT Core — prodluž ji na iot.tuya.com (Cloud → Cloud Services → IoT Core)');
