@@ -80,6 +80,9 @@
   Čtení stavu: napřed staré `/device/status`; když tvrdí offline nebo selže, rozhodne v2
   `/v2/devices/api/get` (`shellyDopln`, dávka 10 zařízení, nejvýš 1× za minutu). Co řekla obě API, je
   v logu problémů (`shelly-offline:<id>`).
+  **Shelly přesunulo účet na jiný server** (22. 12. 2026: 133-eu → 332-eu). Starý server klíč dál bral, ale
+  všechno hlásil offline / `device_not_found`. Když vypadnou všechna relé naráz, napřed porovnat adresu
+  serveru v aplikaci Shelly s `SHELLY_SERVER_URI` na Renderu.
 - **Parkování z kamery** (od 21. 12. 2026, `parkRozpoznej` v `server.js`): kamera s „parkov“ v názvu
   (env `PARK_KAMERA`), každých 5 min snímek → mřížka 32×18 přes celý záběr, dvě místa jako mnohoúhelníky
   (`PARK_MISTA`, env `PARK_VW` / `PARK_BMW` = „x,y,x,y,…“ v podílech záběru): VW vlevo vpředu (červené pole),
