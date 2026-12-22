@@ -90,7 +90,9 @@
   BMW i5 vpravo vzadu (modré). Každé místo zvlášť kNN „stojí / prázdné“. Učení v Log/Nastavení → **Kamery**
   (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek
   `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
-  zásuvky (zatím neřídí). Uživatel pošle další fotky parkování.
+  zásuvky (zatím neřídí). Základní vzorky z fotek uživatele jsou v `data/park-vzorky.json` (jen mřížky, vypnout
+  `PARK_ZAKLAD=0`); noční černobílé snímky se porovnávají jen s nočními (`parkNoc`), jeden naučený stav platí jen při
+  velké podobnosti. **Chybí noční snímky:** BMW na místě, prázdné místo VW, i5 ve dne (zatím 420d) — uživatel pošle/naučí.
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
   a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.

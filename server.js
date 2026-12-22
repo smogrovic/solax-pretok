@@ -14496,18 +14496,35 @@ function parkMrizka(jpeg) {
   return out;
 }
 
+// Základní vzorky ze snímků od uživatele (21.–22. 12. 2026: den, svítání, noc), jen mřížky barev.
+// Přidávají se k naučeným. Kdyby se kamera posunula: PARK_ZAKLAD=0 a naučit znovu.
+const PARK_ZAKLAD = (() => {
+  if (process.env.PARK_ZAKLAD === '0') return [];
+  try { return require('./data/park-vzorky.json'); } catch { return []; }
+})();
+const PARK_PODOBNY = 0.07;    // přísně: radši nevíme (stav zůstane) než špatně
+// V noci kamera svítí infračerveně a obraz je černobílý — s denními vzorky se nedá porovnat
+// (prázdné místo BMW by vyšlo jako obsazené), proto se bere jen stejný druh snímku.
+function parkNoc(mrizka) {
+  const m = krytRozbal(mrizka);
+  return m.reduce((a, b) => a + (Math.max(...b) - Math.min(...b)) / (Math.max(...b) || 1), 0) / m.length < 0.03;
+}
+
 // Jedno místo: { stoji: true/false/null, jistota } podle nejbližších vzorků
 function parkMisto(misto, zn, vzorky) {
   const pol = PARK_POLICKA[misto];
   const d = v => { const vz = krytZnaky(v.m); return pol.reduce((a, i) => a + krytVzdal(zn[i], vz[i]), 0) / pol.length; };
   const s = vzorky.filter(v => v[misto]).map(d), p = vzorky.filter(v => !v[misto]).map(d);
-  if (!s.length || !p.length || !pol.length) return { stoji: null, jistota: 0 };
+  if (!pol.length || (!s.length && !p.length)) return { stoji: null, jistota: 0 };
+  // Pro tohle světlo je naučený jen jeden stav: platí, jen když je snímek hodně podobný, jinak nevíme
+  if (!s.length || !p.length) return Math.min(...s, ...p) < PARK_PODOBNY ? { stoji: !!s.length, jistota: 0.5 } : { stoji: null, jistota: 0 };
   const dS = Math.min(...s), dP = Math.min(...p);
   const pomer = Math.max(dS, dP) / Math.max(1e-6, Math.min(dS, dP));
   return { stoji: pomer < KRYT_NEJISTE_POMER ? null : dS < dP, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
 }
-function parkRozpoznej(mrizka, vzorky = state.parkVzorky) {
-  const zn = krytZnaky(mrizka);
+function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
+  const zn = krytZnaky(mrizka), noc = parkNoc(mrizka);
+  vzorky = vzorky.filter(v => parkNoc(v.m) === noc);
   return { vw: parkMisto('vw', zn, vzorky), bmw: parkMisto('bmw', zn, vzorky) };
 }
 

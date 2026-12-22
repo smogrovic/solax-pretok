@@ -106,4 +106,20 @@ nadpis('3) Endpoint: učení, omyl, smazání');
   check('smazat vše', h.state.parkVzorky.length, 0);
 }
 
+nadpis('4) Skutečné snímky (data/park-vzorky.json): den a noc zvlášť');
+{
+  const h = build(), V = require('../data/park-vzorky.json');
+  const stav = (i, vz) => { const r = h.api.parkRozpoznej(V[i].m, vz); return r.vw.stoji + ' ' + r.bmw.stoji; };
+  const bez = i => V.filter((_, j) => j !== i);
+  check('odpoledne jen VW', stav(2, bez(2)), 'true false');
+  check('noc jen VW, naučeno ze svítání (BMW radši nevíme)', stav(4, bez(4)), 'true null');
+  check('svítání jen VW, naučeno z noci', stav(3, bez(3)), 'true null')
+  check('  se všemi vzorky jistě', stav(4, V), 'true false');
+  check('noc bez nočních vzorků → nevíme (dřív „BMW stojí")', stav(4, V.slice(0, 3)), 'null null');
+  // Prázdné místo VW v noci: kapota zmizí, zbyde tmavá dlažba
+  const m = Buffer.from(V[4].m, 'base64'), prazdno = [];
+  for (let k = 0; k < 576; k++) { const r = Math.floor(k / 32), s = k % 32; const v = r > 2 && s > 2 && s < 26 ? 45 : m[k * 3]; prazdno.push([v, v, v]); }
+  check('noc: jiný obraz než naučený → VW nevíme, ne „stojí"', h.api.parkRozpoznej(prazdno, V).vw.stoji, 'null');
+}
+
 konec();
