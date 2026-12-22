@@ -23,14 +23,14 @@ function snimek(vw, bmw, svetlo = 1) {
 }
 
 function build() {
-  const h = { state: { bazenDnes: null }, log: [], routy: {}, zajem: new Map(), vysila: [] };
+  const h = { state: { bazenDnes: null }, log: [], routy: {}, zajem: new Map(), vysila: [], ulozeno: 0 };
   let ted = Date.UTC(2026, 11, 21, 10, 0);
   h.api = new Function('state', 'kamerySeznam', 'kameryZive', 'kameryZajem', 'kameryPoradi', 'kameryProbud',
     'addLog', 'broadcast', 'bazenPayload', 'storeUlozBrzy', 'pragueDateString', 'app', 'requireAuth', 'scheduleEvery',
     'KAMERY_KLIC', 'require', 'Buffer',
     CODE + '\n; return { parkMrizka, parkRozpoznej, parkSnimek, parkVyfot, parkPayload, PARK_POLICKA, parkKameraId };'
   )(h.state, [{ id: '4', nazev: 'Zahrada' }, { id: '7', nazev: 'Parkování' }], () => true, h.zajem, 0, () => {},
-    t => h.log.push(t), (typ, d) => h.vysila.push(typ), () => ({}), () => {},
+    t => h.log.push(t), (typ, d) => h.vysila.push(typ), () => ({}), () => { h.ulozeno++; },
     t => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }).format(t),
     { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, () => {}, '', require, Buffer);
   h.ted = () => ted;
@@ -64,12 +64,26 @@ nadpis('2) Učení čtyřmi tlačítky a rozpoznání');
   check('vzorky', JSON.stringify(h.api.parkPayload().vzorky), '{"nic":1,"obe":1,"vw":0,"bmw":0}');
   check('  snímek se neukládá', JSON.stringify(h.state.parkVzorky).includes('ffd8'), false);
   check('  po „obě auta" stojí obě', [h.state.parkovani.vw, h.state.parkovani.bmw].join(), 'true,true');
-  h.posun(5 * 60000);
+  h.posun(60000);
+  h.vysila.length = 0; h.ulozeno = 0;
+  h.foto(true, true);
+  check('beze změny: neukládá se ani nevysílá', h.ulozeno + ' ' + h.vysila.length, '0 0');
+  h.posun(60000);
   h.foto(true, false, 0.7);
+  check('jeden jiný snímek stav nepřepne', h.state.parkovani.bmw, true);
+  h.foto(true, true);
+  h.foto(true, false, 0.7);
+  check('  ani když se to mezitím vrátí', h.state.parkovani.bmw + ' ' + h.ulozeno, 'true 0');
+  h.posun(60000);
+  h.foto(true, false, 0.7);
+  check('druhý stejný za sebou ano → uloží a vyšle', h.state.parkovani.bmw + ' ' + h.ulozeno + ' ' + h.vysila.length, 'false 1 1');
+  for (let i = 0; i < 10; i++) { h.posun(60000); h.foto(true, false, 0.7); }
+  check('10 min beze změny: 2× vyslat, 0× uložit', (h.vysila.length - 1) + ' ' + (h.ulozeno - 1), '2 0');
   check('jen VW (zataženo, nenaučené) → VW stojí', h.state.parkovani.vw, true);
   check('  … BMW není', h.state.parkovani.bmw, false);
   check('  odjezd BMW v logu', h.log.some(t => /BMW i5 odjelo/.test(t)), true);
   h.posun(5 * 60000);
+  h.foto(false, true, 1.2);
   h.foto(false, true, 1.2);
   check('jen BMW (slunce) → VW není', h.state.parkovani.vw, false);
   check('  … BMW stojí', h.state.parkovani.bmw, true);

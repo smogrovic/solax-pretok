@@ -84,7 +84,8 @@
   všechno hlásil offline / `device_not_found`. Když vypadnou všechna relé naráz, napřed porovnat adresu
   serveru v aplikaci Shelly s `SHELLY_SERVER_URI` na Renderu.
 - **Parkování z kamery** (od 21. 12. 2026, `parkRozpoznej` v `server.js`): kamera s „parkov“ v názvu
-  (env `PARK_KAMERA`), každých 5 min snímek → mřížka 32×18 přes celý záběr, dvě místa jako mnohoúhelníky
+  (env `PARK_KAMERA`), každou 1 min snímek (změna platí po 2 stejných za sebou; appce a do Upstashe
+  se posílá hned jen změna — šetří limity: Render Hobby 5 GB odchozích dat/měsíc, Upstash 10 GB a 500 tis. příkazů) → mřížka 32×18 přes celý záběr, dvě místa jako mnohoúhelníky
   (`PARK_MISTA`, env `PARK_VW` / `PARK_BMW` = „x,y,x,y,…“ v podílech záběru): VW vlevo vpředu (červené pole),
   BMW i5 vpravo vzadu (modré). Každé místo zvlášť kNN „stojí / prázdné“. Učení v Log/Nastavení → **Kamery**
   (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek

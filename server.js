@@ -5425,7 +5425,7 @@ function analyzaNavod() {
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
-    'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, každých 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
+    'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 22. 12. 2026 každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
 function analyzaPayload(now = Date.now()) {
@@ -14266,7 +14266,13 @@ function krytRozpoznej(mrizka, vzorky = state.bazenKrytVzorky) {
   return { stav: pomer < KRYT_NEJISTE_POMER ? null : stav, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
 }
 
-// Výsledek rozpoznání: změna stavu a minuty otevřeno do dneška
+// Rozpoznání beze změny se appce posílá nejvýš jednou za 5 min (ať ví, že je čerstvé) a do
+// Upstashe hned neukládá — stačí pravidelná záloha po 10 min. Šetří to limity Renderu
+// (odchozí data) i Upstashe.
+const ROZPOZNANI_VYSILAT_MS = 5 * 60000 - 5000;
+let krytVyslano = 0, parkVyslano = 0;
+
+// Výsledek rozpoznání: změna stavu a minuty otevřeno do dneška. Vrací, jestli se stav změnil.
 function krytZapis(vysledek, now = Date.now()) {
   const k = state.bazenKryt;
   const dt = k.kdy ? Math.min(now - k.kdy, 2 * KRYT_INTERVAL_MS) : 0;
@@ -14283,7 +14289,9 @@ function krytZapis(vysledek, now = Date.now()) {
     if (k.stav) addLog(`Bazén: zastřešení ${vysledek.stav === 'otevreno' ? 'otevřené' : 'zavřené'} (z kamery)`);
     k.stav = vysledek.stav;
     k.od = now;
+    return true;
   }
+  return false;
 }
 
 // Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
@@ -14306,6 +14314,7 @@ function krytSnimek(id, jpeg, now = Date.now()) {
   let mrizka;
   try { mrizka = krytMrizka(jpeg); } catch (err) { state.bazenKryt.chyba = 'snímek nejde přečíst'; return true; }
   state.bazenKryt.chyba = null;
+  let zmena = !!stitek;
   if (stitek) {
     state.bazenKrytVzorky.push({ stav: stitek, t: now, m: krytZabal(mrizka), v: KRYT_VERZE });
     const tyhle = state.bazenKrytVzorky.filter(v => v.stav === stitek);
@@ -14313,10 +14322,13 @@ function krytSnimek(id, jpeg, now = Date.now()) {
     addLog(`Bazén: naučeno „${stitek === 'otevreno' ? 'otevřeno' : 'zavřeno'}" (${tyhle.length}. vzorek)`);
     krytZapis({ stav: stitek, jistota: 1 }, now);
   } else {
-    krytZapis(krytRozpoznej(mrizka), now);
+    zmena = krytZapis(krytRozpoznej(mrizka), now);
   }
-  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
-  broadcast('bazen', bazenPayload());
+  if (zmena && typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  if (zmena || now - krytVyslano >= ROZPOZNANI_VYSILAT_MS) {
+    krytVyslano = now;
+    broadcast('bazen', bazenPayload());
+  }
   return true;
 }
 
@@ -14396,7 +14408,7 @@ if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);
 // Učení: tlačítka „Ani jedno auto" / „Obě auta" / „Jen VW" / „Jen BMW i5".
 // Výsledek (state.parkovani.vw / .bmw) poslouží k řízení nabíjení VW ze zásuvky.
 const PARK_KAMERA = (process.env.PARK_KAMERA || 'parkov').trim().toLowerCase();
-const PARK_INTERVAL_MS = 5 * 60000;
+const PARK_INTERVAL_MS = 60000;          // snímek ~100 kB z NASu, server ho hned zahodí
 const PARK_SLOUPCU = 32, PARK_RADKU = 18;
 const PARK_VZORKU_MAX = 12;              // na každou kombinaci (4 kombinace × ~1,7 kB)
 const PARK_VERZE = 1;
@@ -14479,17 +14491,25 @@ function parkRozpoznej(mrizka, vzorky = state.parkVzorky) {
   return { vw: parkMisto('vw', zn, vzorky), bmw: parkMisto('bmw', zn, vzorky) };
 }
 
-function parkZapis(vysledek, now = Date.now()) {
+// Změna platí až po dvou stejných snímcích za sebou (~1 min) — projíždějící auto, člověk nebo
+// světla v jednom snímku stav nepřepnou. Učení a první rozpoznání platí hned.
+const parkKandidat = { vw: null, bmw: null };
+function parkZapis(vysledek, now = Date.now(), hned = false) {
   const p = state.parkovani;
+  let zmena = false;
   p.kdy = now;
   for (const m of ['vw', 'bmw']) {
     const r = vysledek[m];
     p['jistota' + m.toUpperCase()] = r.jistota;
-    if (r.stoji === null || r.stoji === p[m]) continue;
+    if (r.stoji === null || r.stoji === p[m]) { parkKandidat[m] = null; continue; }
+    if (!hned && typeof p[m] === 'boolean' && parkKandidat[m] !== r.stoji) { parkKandidat[m] = r.stoji; continue; }
+    parkKandidat[m] = null;
+    zmena = true;
     if (p[m] !== null) addLog(`Parkování: ${m === 'vw' ? 'VW' : 'BMW i5'} ${r.stoji ? 'přijelo' : 'odjelo'} (z kamery)`);
     p[m] = r.stoji;
     p['od' + m.toUpperCase()] = now;
   }
+  return zmena;
 }
 
 // Snímek z mostu, na který se čekalo — volá se z /api/kamery/most/snimek
@@ -14507,18 +14527,22 @@ function parkSnimek(id, jpeg, now = Date.now()) {
   let mrizka;
   try { mrizka = parkMrizka(jpeg); } catch { state.parkovani.chyba = 'snímek nejde přečíst'; return true; }
   state.parkovani.chyba = null;
+  let zmena = !!stitek;
   if (stitek) {
     const st = PARK_STITKY[stitek];
     state.parkVzorky.push({ stitek, ...st, t: now, m: krytZabal(mrizka), v: PARK_VERZE });
     const tyhle = state.parkVzorky.filter(v => v.stitek === stitek);
     if (tyhle.length > PARK_VZORKU_MAX) state.parkVzorky.splice(state.parkVzorky.indexOf(tyhle[0]), 1);
     addLog(`Parkování: naučeno „${PARK_NAZVY[stitek]}" (${Math.min(tyhle.length, PARK_VZORKU_MAX)}. vzorek)`);
-    parkZapis({ vw: { stoji: st.vw, jistota: 1 }, bmw: { stoji: st.bmw, jistota: 1 } }, now);
+    parkZapis({ vw: { stoji: st.vw, jistota: 1 }, bmw: { stoji: st.bmw, jistota: 1 } }, now, true);
   } else {
-    parkZapis(parkRozpoznej(mrizka), now);
+    zmena = parkZapis(parkRozpoznej(mrizka), now);
   }
-  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
-  broadcast('parkovani', parkPayload());
+  if (zmena && typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  if (zmena || now - parkVyslano >= ROZPOZNANI_VYSILAT_MS) {
+    parkVyslano = now;
+    broadcast('parkovani', parkPayload());
+  }
   return true;
 }
 const PARK_NAZVY = { nic: 'ani jedno auto', obe: 'obě auta', vw: 'jen VW', bmw: 'jen BMW i5' };
