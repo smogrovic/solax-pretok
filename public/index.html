@@ -1249,6 +1249,7 @@
   .bmw-radek{font-size:13px;color:var(--navy);margin-top:6px;overflow-wrap:anywhere;}
   .bmw-radek.pozor{color:var(--red);font-weight:600;}
   .i5-nacti{margin-top:10px;}
+  .kam-uceni-btn{width:100%;margin-top:18px;}
   .bmw-meta{font-size:12px;color:var(--grey-text);margin-top:6px;}
   /* Data auta (BMW i VW stejně): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
   .bmw-blok:has(> .auto-panel){background:none;padding:0;}
@@ -4389,6 +4390,13 @@
             <button class="sek-btn" type="button" data-park="bmw">Jen BMW i5</button>
           </div>
           <button class="kryt-zpet" type="button" id="parkZpet">Omyl — smazat poslední vzorek</button>
+        </div>
+
+        <!-- Naučené snímky obou kamer (jen mřížky barev) pro úpravu rozpoznávání -->
+        <div class="jen-full" id="kamUceniKarta">
+          <button class="sek-btn kam-uceni-btn" type="button" id="kamUceniKopir">Zkopírovat data k úpravě rozpoznávání</button>
+          <div class="rezim-hint" id="kamUceniStav"></div>
+          <textarea class="pin-input" id="kamUceniText" rows="3" readonly hidden></textarea>
         </div>
       </div>
 
@@ -12091,6 +12099,35 @@ async function analyzaZkopiruj() {
   }
 }
 if (analyzaKopirBtnEl) analyzaKopirBtnEl.addEventListener('click', analyzaZkopiruj);
+
+// Kamery: naučené snímky do schránky (stejný postup jako data k analýze)
+async function kamUceniZkopiruj() {
+  const stavEl = document.getElementById('kamUceniStav');
+  const textEl = document.getElementById('kamUceniText');
+  stavEl.textContent = 'Stahuji…';
+  textEl.hidden = true;
+  let zamceno = false, pocet = 0, v;
+  try {
+    v = await doSchranky(async () => {
+      const r = await fetch('/api/kamery/uceni', { headers: { 'X-Auth-Token': authToken } });
+      if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const d = await r.json();
+      pocet = d.parkovani.snimky.length + d.zastreseni.snimky.length;
+      return JSON.stringify(d);
+    });
+  } catch {
+    if (zamceno) setLocked(true);
+    stavEl.textContent = zamceno ? 'Zamčeno.' : 'Nestáhlo se, zkus to znovu.';
+    return;
+  }
+  stavEl.textContent = v.ok ? `Zkopírováno: snímků ${pocet}, ${Math.max(1, Math.round(v.text.length / 1024))} kB` : 'Označ text a zkopíruj ho.';
+  if (!v.ok) { textEl.hidden = false; textEl.value = v.text; textEl.focus(); textEl.select(); }
+}
+{
+  const b = document.getElementById('kamUceniKopir');
+  if (b) b.addEventListener('click', kamUceniZkopiruj);
+}
 
 // Pračka a sušička po dnech (Wh z počítadla v měřáku)
 let prackyData = null;

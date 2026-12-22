@@ -92,7 +92,8 @@
   `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
   zásuvky (zatím neřídí). Základní vzorky z fotek uživatele jsou v `data/park-vzorky.json` (jen mřížky, vypnout
   `PARK_ZAKLAD=0`); noční černobílé snímky se porovnávají jen s nočními (`parkNoc`), jeden naučený stav platí jen při
-  velké podobnosti. **Chybí noční snímky:** BMW na místě, prázdné místo VW, i5 ve dne (zatím 420d) — uživatel pošle/naučí.
+  velké podobnosti. Data z učení obou kamer kopíruje tlačítko v kartě Kamery (`/api/kamery/uceni`, formát je
+  v poli `navod`): až je uživatel pošle, navrhnout a natvrdo nastavit rozpoznávání. **Chybí noční snímky:** BMW na místě, prázdné místo VW, i5 ve dne (zatím 420d) — uživatel pošle/naučí.
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
   a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.

@@ -122,4 +122,23 @@ nadpis('4) Skutečné snímky (data/park-vzorky.json): den a noc zvlášť');
   check('noc: jiný obraz než naučený → VW nevíme, ne „stojí"', h.api.parkRozpoznej(prazdno, V).vw.stoji, 'null');
 }
 
+nadpis('5) Export k úpravě rozpoznávání');
+{
+  const h = build();
+  h.foto(false, false, 1, 'nic'); h.foto(true, true, 1, 'obe');
+  h.foto(true, false); h.foto(true, false);                 // BMW odjelo → změna do historie
+  let o = null;
+  h.routy['/api/kamery/uceni']({}, { json: x => { o = JSON.parse(JSON.stringify(x)); } });
+  const p = o.parkovani;
+  check('2 naučené + 1 změna', p.snimky.map(x => x.stitek || x.historie).join(','), 'nic,obe,zmena');
+  // Rozbalení podle návodu v exportu
+  const b = require('zlib').inflateSync(Buffer.from(p.mrizky, 'base64')), N = p.sirka * p.vyska;
+  check('  mřížka ke každému snímku', b.length, N * 3 * 3);
+  const rozbal = i => { const r = [0, 1, 2].map(c => { let v = 0; return [...b.subarray((i * 3 + c) * N, (i * 3 + c + 1) * N)].map(x => (v = (v + x) & 255)); });
+    return r[0].map((g, k) => [(r[1][k] + g) & 255, g, (r[2][k] + g) & 255]); };
+  const puv = Buffer.from(h.state.parkVzorky[1].m, 'base64');
+  check('  po rozbalení sedí na ±2', rozbal(1).every((x, k) => x.every((v, c) => Math.abs(v - puv[k * 3 + c]) <= 2)), true);
+  check('  zastřešení prázdné', o.zastreseni.snimky.length, 0);
+}
+
 konec();

@@ -97,6 +97,17 @@ setTimeout(async () => {
   check('  zavolá server a ukáže baterii', volano + ' ' + i5.querySelector('.i5-mrizka b').textContent, '/api/bmw/nacti 61 %');
   check('  s baterií tlačítko zmizí', i5.querySelectorAll('button').length, 0);
   window.fetch = stary;
+
+  R.push('\\n5) Kamery: data z učení');
+    {
+      const f = window.fetch; let url = '', do_ = '';
+      window.fetch = async u => { url = u; return { ok: true, status: 200, json: async () => ({ parkovani: { snimky: [1, 2] }, zastreseni: { snimky: [3] } }) }; };
+      const ds = doSchranky; doSchranky = async z => { do_ = await z(); return { text: do_, ok: true }; };
+      document.getElementById('kamUceniKopir').click();
+      await new Promise(ok => setTimeout(ok, 50));
+      check('data z učení kamer do schránky', url + ' ' + do_.includes('zastreseni') + ' ' + document.getElementById('kamUceniStav').textContent, '/api/kamery/uceni true Zkopírováno: snímků 3, 1 kB');
+      window.fetch = f; doSchranky = ds;
+    }
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;

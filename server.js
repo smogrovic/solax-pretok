@@ -14292,6 +14292,70 @@ function krytRozpoznej(mrizka, vzorky = state.bazenKrytVzorky) {
 const ROZPOZNANI_VYSILAT_MS = 5 * 60000 - 5000;
 let krytVyslano = 0, parkVyslano = 0;
 
+// ---- Data k úpravě rozpoznávání (Log/Nastavení → Kamery → Zkopírovat) ----
+// Poslední změny stavu a nejisté snímky (nejisté nejvýš jednou za půl hodiny): jen mřížka
+// barev a co appka řekla. Drží se v paměti, po nasazení začíná prázdná.
+const ROZPOZNANI_HISTORIE = 16, ROZPOZNANI_NEJISTE_MS = 30 * 60000;
+const rozpoznaniHistorie = [], rozpoznaniNejiste = {};
+function rozpoznaniPoznamenej(co, mrizka, vysledek, zmena, nejiste, now) {
+  if (!zmena && !(nejiste && now - (rozpoznaniNejiste[co] || 0) >= ROZPOZNANI_NEJISTE_MS)) return;
+  if (!zmena) rozpoznaniNejiste[co] = now;
+  rozpoznaniHistorie.push({ co, t: now, proc: zmena ? 'zmena' : 'nejiste', vysledek, m: krytZabal(mrizka) });
+  if (rozpoznaniHistorie.length > ROZPOZNANI_HISTORIE) rozpoznaniHistorie.shift();
+}
+
+// Mřížky zabalené pro zkopírování do chatu (~0,8 kB na snímek místo 2,3 kB): barvy
+// zaokrouhlené na 4, tři roviny G, R−G, B−G, v rovině rozdíl od předchozího políčka,
+// všechny za sebou a zlib.
+function mrizkyZabal(mrizky) {
+  const casti = mrizky.map(m => {
+    const p = krytRozbal(m), out = Buffer.alloc(p.length * 3), q = x => Math.round(x / 4) * 4;
+    for (let c = 0; c < 3; c++) {
+      let pred = 0;
+      p.forEach((b, i) => {
+        const g = q(b[1]), v = (c === 0 ? g : q(b[c === 1 ? 0 : 2]) - g) & 255;
+        out[c * p.length + i] = (v - pred) & 255;
+        pred = v;
+      });
+    }
+    return out;
+  });
+  return require('zlib').deflateSync(Buffer.concat(casti), { level: 9 }).toString('base64');
+}
+
+function rozpoznaniExport(now = Date.now()) {
+  const kryt = state.bazenKrytVzorky, park = state.parkVzorky;
+  const hist = co => rozpoznaniHistorie.filter(x => x.co === co);
+  // Co by appka řekla na každý naučený snímek, kdyby ho sama neznala
+  const bez = (pole, i) => pole.filter((_, j) => j !== i);
+  const st = p => ({ vw: p.vw.stoji, bmw: p.bmw.stoji });
+  return {
+    navod: 'Data z učení kamer v appce SMGhome: podle nich uprav rozpoznávání (parkRozpoznej, krytRozpoznej na serveru). '
+      + 'snimky = seznam ve stejném pořadí jako mřížky v poli mrizky; stitek zadal člověk (pravda), appka = co by řekla bez toho snímku; '
+      + 'historie nemá štítek, jen co appka řekla. mrizky = base64(zlib(snímky za sebou)); snímek = 3 roviny po sirka×vyska bajtech: G, R−G, B−G (mod 256), '
+      + 'v každé rovině je bajt rozdíl od předchozího políčka (mod 256), po řádcích shora.',
+    vytvoreno: new Date(now).toISOString(),
+    parkovani: {
+      sirka: PARK_SLOUPCU, vyska: PARK_RADKU, mista: PARK_MISTA, zakladnich: PARK_ZAKLAD.length,
+      ted: { vw: state.parkovani.vw, bmw: state.parkovani.bmw, kdy: state.parkovani.kdy || null },
+      snimky: [...park.map((v, i) => ({ t: v.t, stitek: v.stitek, noc: parkNoc(v.m), appka: st(parkRozpoznej(krytRozbal(v.m), [...PARK_ZAKLAD, ...bez(park, i)])) })),
+        ...hist('park').map(x => ({ t: x.t, historie: x.proc, noc: parkNoc(x.m), appka: x.vysledek }))],
+      mrizky: mrizkyZabal([...park, ...hist('park')].map(v => v.m))
+    },
+    zastreseni: {
+      sirka: KRYT_SLOUPCU, vyska: KRYT_RADKU, vyrez: KRYT_VYREZ,
+      ted: { stav: state.bazenKryt.stav, kdy: state.bazenKryt.kdy || null },
+      snimky: [...kryt.map((v, i) => ({ t: v.t, stitek: v.stav, appka: krytRozpoznej(krytRozbal(v.m), bez(kryt, i)).stav })),
+        ...hist('kryt').map(x => ({ t: x.t, historie: x.proc, appka: x.vysledek }))],
+      mrizky: mrizkyZabal([...kryt, ...hist('kryt')].map(v => v.m))
+    }
+  };
+}
+app.get('/api/kamery/uceni', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  res.json(rozpoznaniExport());
+});
+
 // Výsledek rozpoznání: změna stavu a minuty otevřeno do dneška. Vrací, jestli se stav změnil.
 function krytZapis(vysledek, now = Date.now()) {
   const k = state.bazenKryt;
@@ -14342,7 +14406,9 @@ function krytSnimek(id, jpeg, now = Date.now()) {
     addLog(`Bazén: naučeno „${stitek === 'otevreno' ? 'otevřeno' : 'zavřeno'}" (${tyhle.length}. vzorek)`);
     krytZapis({ stav: stitek, jistota: 1 }, now);
   } else {
-    zmena = krytZapis(krytRozpoznej(mrizka), now);
+    const v = krytRozpoznej(mrizka);
+    zmena = krytZapis(v, now);
+    rozpoznaniPoznamenej('kryt', mrizka, v.stav, zmena, v.stav === null && state.bazenKrytVzorky.length > 0, now);
   }
   if (zmena && typeof storeUlozBrzy === 'function') storeUlozBrzy();
   if (zmena || now - krytVyslano >= ROZPOZNANI_VYSILAT_MS) {
@@ -14573,7 +14639,9 @@ function parkSnimek(id, jpeg, now = Date.now()) {
     addLog(`Parkování: naučeno „${PARK_NAZVY[stitek]}" (${Math.min(tyhle.length, PARK_VZORKU_MAX)}. vzorek)`);
     parkZapis({ vw: { stoji: st.vw, jistota: 1 }, bmw: { stoji: st.bmw, jistota: 1 } }, now, true);
   } else {
-    zmena = parkZapis(parkRozpoznej(mrizka), now);
+    const v = parkRozpoznej(mrizka);
+    zmena = parkZapis(v, now);
+    rozpoznaniPoznamenej('park', mrizka, { vw: v.vw.stoji, bmw: v.bmw.stoji }, zmena, v.vw.stoji === null || v.bmw.stoji === null, now);
   }
   if (zmena && typeof storeUlozBrzy === 'function') storeUlozBrzy();
   if (zmena || now - parkVyslano >= ROZPOZNANI_VYSILAT_MS) {
