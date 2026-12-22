@@ -46,7 +46,7 @@
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),
-  VW (`timeline.vwZas`) a Režim. Stará logika wallboxu (okna podle dne) v kódu zůstala, nepoužívá se.
+  VW (`timeline.vwZas` = stojí doma podle kamery, nebo zásuvka bere) a Režim. Stará logika wallboxu (okna podle dne) v kódu zůstala, nepoužívá se.
   VIN i5 jen v Render env `I5_VIN` → údaje karty v Termínech.
   Názvy polí baterie (`BMW_EV_SOC`) ověřit, až auto přijede. Fotku i5 pošle uživatel.
 - **Režim aplikace:** **Lukáš**, **Zuzka**, Miky, Elenka (na zařízení, `localStorage.rezimApky`).

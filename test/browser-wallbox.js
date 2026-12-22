@@ -123,6 +123,12 @@ function stav(d) {
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  proužek: nabíjení a cesta', !!document.querySelector('#wbEvPruh .nab') + ' ' + !!document.querySelector('#wbEvPruh .cesta'), 'true true');
+  {
+    const r = document.getElementById('wbEvPruh').getBoundingClientRect(), c = document.getElementById('wbChart').getBoundingClientRect();
+    const osaX = [Math.abs(r.left - (c.left + PAN_PAD_L)) < 1.5, Math.abs(r.right - (c.right - PAN_PAD_R)) < 1.5];
+    check('  proužek má stejnou osu X jako graf Výkon a režimy', r.width > 100 ? osaX.join(' ') : 'skryté ' + [r.left, r.right, c.left, c.right].join(' '), 'true true');
+    check('  značky po 6 h jako v grafu', [4, 5].includes(document.querySelectorAll('#wbEvOsa span').length), true);
+  }
   check('  na Přehledu žádný štítek', document.getElementById('wbRucneStitek').hidden, true);
   poslano = null;
   document.getElementById('wbEvPrace100').click();
@@ -150,6 +156,9 @@ function stav(d) {
   const radky = wbLaneRows({ now: Date.now() }).map(r => r.label).join(',');
   check('pruhy: BMW a VW nad sebou, pak Režim', radky, 'BMW,VW,Režim');
   check('  barvy: BMW modrá, VW oranžová', WB_MODE_COLORS.bmw + ' ' + WB_MODE_COLORS.vw, '#2f6fdb #f5933d');
+  renderWbModeLegend();
+  check('  legenda: jen režimy', [...document.querySelectorAll('#wbModeLegend span')].map(x => x.textContent).join(','), WB_MODE_LEGEND.map(x => x[1]).join(','));
+  check('  bez BMW a VW', /BMW|VW/.test(document.getElementById('wbModeLegend').textContent), false);
   const T0 = Date.now() - 3 * 3600000;
   wallboxHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 7000 }));
   vwZasHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 2300 }));

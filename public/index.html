@@ -2563,12 +2563,14 @@
   .wb-ev-plan{font-size:13px;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(47,111,219,.10);}
   .wb-ev-plan.rucne{background:rgba(217,130,43,.14);border:1px solid rgba(217,130,43,.45);}
   .wb-ev-plan b{display:block;font-size:14px;margin-bottom:2px;}
-  .wb-ev-pruh{position:relative;height:22px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12);}
+  /* Okraje = PAN_PAD_L/R grafu minus 4 px (karta má padding 16, karta grafu 12) */
+  .wb-ev-pruh{position:relative;margin:0 4px 0 30px;height:22px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12);}
   .wb-ev-pruh span{position:absolute;top:0;bottom:0;}
   .wb-ev-pruh .vt{background:rgba(127,127,127,.28);}
   .wb-ev-pruh .nab{top:4px;bottom:4px;border-radius:4px;background:#2e9d57;}
   .wb-ev-pruh .cesta{border-left:2px solid #2f6fdb;background:repeating-linear-gradient(135deg,rgba(47,111,219,.45) 0 4px,rgba(47,111,219,.12) 4px 8px);}
-  .wb-ev-osa{display:flex;justify-content:space-between;font-size:11px;color:var(--grey-text);margin-top:-6px;}
+  .wb-ev-osa{position:relative;height:14px;margin:-6px 4px 0 30px;font-size:10px;color:var(--grey-text);}
+  .wb-ev-osa span{position:absolute;transform:translateX(-50%);white-space:nowrap;}
   .wb-ev-btns{display:flex;gap:8px;}
   .wb-ev-btns button{flex:1;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;background:transparent;}
   #wbEvPrace100{border:1px solid #2f6fdb;color:#2f6fdb;}
@@ -9996,11 +9998,13 @@ function wbEvKdy(ms) {
     : d.toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
   return `${den} ${wbEvCas(ms)}`;
 }
-// Proužek příštích 12 h: VT šedě, plán nabíjení zeleně, cesta do práce modře šrafovaně
+// Proužek příštích 24 h: VT šedě, plán nabíjení zeleně, cesta do práce modře šrafovaně.
+// Stejná osa X jako graf „Výkon a režimy" pod ním (24 h, okraje PAN_PAD_*, značky po 6 h):
+// stejná hodina je v obou na stejném místě
 function wbEvPruh(ev) {
   const pruh = document.getElementById('wbEvPruh'), osa = document.getElementById('wbEvOsa');
   if (!pruh || !osa) return;
-  const od = Math.floor(Date.now() / 3600000) * 3600000, delka = 12 * 3600000;
+  const od = Date.now(), delka = PAN_WINDOW_MS;
   const kus = (trida, a, b) => {
     const x = Math.max(a, od), y = Math.min(b, od + delka);
     if (y <= x) return null;
@@ -10012,18 +10016,21 @@ function wbEvPruh(ev) {
   };
   const kusy = [];
   const nt = Array.isArray(ev.hdoNt) ? ev.hdoNt : [];
-  for (let t = od; t < od + delka; t += 3600000) {
+  for (let t = Math.floor(od / 3600000) * 3600000; t < od + delka; t += 3600000) {
     const h = new Date(t).getHours();
     if (nt.length && !nt.some(([a, b]) => h >= a && h < b)) kusy.push(kus('vt', t, t + 3600000));
   }
   if (ev.plan) kusy.push(kus('nab', ev.plan.od, ev.plan.do));
   if (ev.cesta) kusy.push(kus('cesta', ev.cesta, ev.cesta + 90 * 60000));
   pruh.replaceChildren(...kusy.filter(Boolean));
-  osa.replaceChildren(...[0, 3, 6, 9, 12].map(h => {
-    const s = document.createElement('span');
-    s.textContent = new Date(od + h * 3600000).getHours() + ':00';
-    return s;
-  }));
+  const znacky = [];
+  for (let t = panNextTick(od); t <= od + delka; t += 6 * 3600000) {
+    const el = document.createElement('span'), h = new Date(t).getHours();
+    el.textContent = h === 0 ? 'zítra' : h + ':00';
+    el.style.left = ((t - od) / delka * 100) + '%';
+    znacky.push(el);
+  }
+  osa.replaceChildren(...znacky);
 }
 function renderWbEv() {
   if (!wbEvBoxEl) return;
@@ -10806,7 +10813,8 @@ function wbLaneRows(g) {
       color: WB_MODE_COLORS[hist[i].mode] || WB_MODE_COLORS.stop
     });
   }
-  // Kabel: dvě linky nad sebou — BMW (kabel ve wallboxu) a VW (nabíječka v zásuvce bere)
+  // Dvě linky nad sebou — BMW (kabel ve wallboxu) a VW (stojí doma podle kamery, tehdy
+  // má nejspíš kabel; samotné nabíjení je vidět na křivce výkonu)
   const kabel = ((timelineData && timelineData.wbPlugged) || [])
     .map(sg => ({ from: sg.from, to: sg.to, color: WB_MODE_COLORS.bmw }));
   const vwSegs = ((timelineData && timelineData.vwZas) || [])
@@ -10889,11 +10897,8 @@ async function maybeRestoreWbModeHistoryToServer(serverHist, localHist) {
   } catch {}
 }
 
-// Co je v grafu vidět za barvy: „Připojeno" je horní dráha (kdy visel kabel),
-// zbytek jsou režimy v jednom pruhu pod ní.
+// Legenda: jen režimy wallboxu. Pruhy BMW a VW mají popisek přímo u sebe.
 const WB_MODE_LEGEND = [
-  ['bmw', 'BMW kabel'],
-  ['vw', 'VW nabíjí'],
   ['fast', 'FAST'],
   ['eco', 'ECO'],
   ['green', 'GREEN'],

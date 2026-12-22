@@ -393,6 +393,28 @@ function mergeSegments(segs) {
   return out;
 }
 
+// VW na svém místě podle kamery (čerstvé rozpoznání, snímek je každých 5 min)
+function vwStojiDoma(now = Date.now()) {
+  const p = state.parkovani;
+  return !!(p && p.vw === true && now - (p.kdy || 0) <= 15 * 60000);
+}
+
+// Po startu: pruh VW zpětně z hodinových záznamů (vwStoji = podíl hodiny, od 21. 12. 2026).
+// Neúplná hodina se přilepí k sousední, kde auto stálo; osamocená se vynechá.
+function vwPruhDopln() {
+  const H = 3600000;
+  const hod = new Map(((state.topeni && state.topeni.zaznamy) || [])
+    .filter(z => typeof z.vwStoji === 'number').map(z => [z.t, z.vwStoji]));
+  const cela = t => hod.get(t) >= 0.95;
+  const segs = [];
+  for (const [t, podil] of hod) {
+    if (cela(t)) segs.push({ from: t, to: t + H });
+    else if (podil > 0 && cela(t - H)) segs.push({ from: t, to: Math.round(t + podil * H) });
+    else if (podil > 0 && cela(t + H)) segs.push({ from: Math.round(t + H - podil * H), to: t + H });
+  }
+  if (segs.length) state.timeline.vwZas = mergeSegments((state.timeline.vwZas || []).concat(segs));
+}
+
 // Data starší než tohle už neúčtujeme — zmrzlá hodnota z mrtvého zdroje by jinak
 // „vyráběla" kilowatthodiny a hodiny běhu dál (stejná mez, jakou má runAutomation).
 const DATA_MAX_AGE_MS = 10 * 60 * 1000;
@@ -4711,8 +4733,9 @@ function updateRuntimes() {
   const zasW = typeof vwZasuvkaW === 'function' ? (vwZasuvkaW() ?? 0) : 0;
   const autoW = Math.max(0, wbW) + zasW;
   wh.wb += autoW * dtH;
-  // Pruh „VW" v grafu Wallboxu: kdy nabíječka v zásuvce brala (nad klidových 10 W)
-  if (zasW > 0) {
+  // Pruh „VW" v grafu Wallboxu: kdy VW stojí doma (kamera Parkování) — tehdy má nejspíš
+  // zastrčený kabel. Když nabíječka bere, doma je určitě, i kdyby kamera nešla.
+  if (zasW > 0 || vwStojiDoma(now)) {
     if (!state.timeline.vwZas) state.timeline.vwZas = [];
     const segs = state.timeline.vwZas;
     const last = segs[segs.length - 1];
@@ -18082,6 +18105,7 @@ const server = app.listen(PORT, async () => {
   // spuštění bez úložiště by nebylo poznat, že se rozvrh vzal z předvyplnění
   rozvrhVychoziPoStartu();
   vyrobaOprava();
+  vwPruhDopln();
   spotrebaPoStartu();
   // BMW: token, stream a občasný dotaz (po obnově zálohy, ať jsou tokeny)
   scheduleEvery(() => bmwTik().catch(() => {}), BMW_TIK_MS, 15000);
