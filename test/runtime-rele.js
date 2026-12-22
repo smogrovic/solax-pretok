@@ -76,7 +76,7 @@ require(tmp);
 
 const spanek = ms => new Promise(r => setTimeout(r, ms));
 const snap = async () => {
-  const res = await puvodni('http://127.0.0.1:3994/api/stream', { headers: { Accept: 'text/event-stream' } });
+  const res = await puvodni('http://127.0.0.1:3994/api/stream?gz=0', { headers: { Accept: 'text/event-stream' } });
   const reader = res.body.getReader();
   const { value } = await reader.read();
   reader.cancel();

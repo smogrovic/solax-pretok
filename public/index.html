@@ -14532,10 +14532,24 @@ function applySnapshot(snap) {
   if (snap.lockEnabled === false) setLocked(false);
 }
 
+// Stream chodí zabalený gzipem. Kdyby ho něco po cestě (proxy, starší Safari) zadrželo
+// a do 20 s po otevření nepřišel stav, řekne si appka o nezabalený.
+let streamBezGz = false, streamHlidac = null;
 function connectStream() {
   if (es) es.close();
-  es = new EventSource('/api/stream');
+  clearTimeout(streamHlidac);
+  const tenhle = es = new EventSource('/api/stream' + (streamBezGz ? '?gz=0' : ''));
+  let prisel = false;
+  es.addEventListener('open', () => {
+    if (streamBezGz || prisel) return;
+    clearTimeout(streamHlidac);
+    streamHlidac = setTimeout(() => {
+      if (es === tenhle && !prisel && tenhle.readyState === 1) { streamBezGz = true; connectStream(); }
+    }, 20000);
+  });
   es.addEventListener('snapshot', e => {
+    prisel = true;
+    clearTimeout(streamHlidac);
     applySnapshot(JSON.parse(e.data));
     errorEl.classList.remove('show');
   });

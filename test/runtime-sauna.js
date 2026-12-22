@@ -91,7 +91,7 @@ const proId = (id, turn, od = 0) => povely.filter(p => p.id === id && p.turn ===
   ok('během sauny nechodí udržovací ON', onPovely.length === 0);
 
   const snap = async () => {
-    const res = await puvodni('http://127.0.0.1:3996/api/stream', { headers: { Accept: 'text/event-stream' } });
+    const res = await puvodni('http://127.0.0.1:3996/api/stream?gz=0', { headers: { Accept: 'text/event-stream' } });
     const reader = res.body.getReader();
     const { value } = await reader.read();
     reader.cancel();

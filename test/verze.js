@@ -14,7 +14,7 @@ const otisk = crypto.createHash('sha256').update(html).digest('hex').slice(0, 12
 const volej = cesta => {
   const r = { h: {}, telo: null, typ: null };
   const res = { setHeader: (k, v) => { r.h[k] = v; }, type: t => { r.typ = t; return res; }, send: t => { r.telo = t; }, json: t => { r.telo = t; } };
-  routy[cesta]({}, res, () => { r.dal = true; });
+  routy[cesta]({ get: () => undefined }, res, () => { r.dal = true; });
   return r;
 };
 const v = volej('/version.json');

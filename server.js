@@ -648,7 +648,13 @@ app.get(['/', '/index.html'], (req, res, next) => {
   res.setHeader('ETag', `"${appVerze.build}"`);
   // Podle téhle hlavičky service worker pozná stránku appky (přihlašovací stránku neukládá)
   res.setHeader('X-Appka-Build', appVerze.build);
-  res.type('html').send(appVerze.html);
+  res.type('html');
+  // Zabalená předem (930 kB → ~250 kB); 304 beze změny vyřeší send() podle ETagu
+  res.setHeader('Vary', 'Accept-Encoding');
+  if (!/\bgzip\b/.test(req.get('Accept-Encoding') || '')) return res.send(appVerze.html);
+  if (!appVerze.gz) appVerze.gz = require('zlib').gzipSync(appVerze.html, { level: 9 });
+  res.setHeader('Content-Encoding', 'gzip');
+  res.send(appVerze.gz);
 });
 app.get('/version.json', (req, res) => {
   res.setHeader('Cache-Control', BEZ_CACHE);
@@ -1028,16 +1034,30 @@ function snapshot() {
 }
 
 app.get('/api/stream', (req, res) => {
+  // Zabalené gzipem: odchozí data Renderu mají strop 5 GB za měsíc a celý stav má stovky kB.
+  // ?gz=0 = nezabalené (appka si o něj řekne, když zabalený stream nepřijde).
+  const gz = (req.query || {}).gz !== '0' && /\bgzip\b/.test(req.get('Accept-Encoding') || '');
   res.set({
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
-    Connection: 'keep-alive'
+    Connection: 'keep-alive',
+    ...(gz ? { 'Content-Encoding': 'gzip', Vary: 'Accept-Encoding' } : {})
   });
   res.flushHeaders();
-  res.write(`event: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
-  sseClients.add(res);
-  req.on('close', () => sseClients.delete(res));
+  const klient = gz ? sseGzip(res) : res;
+  klient.write(`event: snapshot\ndata: ${JSON.stringify(snapshot())}\n\n`);
+  sseClients.add(klient);
+  req.on('close', () => { sseClients.delete(klient); if (gz) klient.konec(); });
 });
+
+// Klient streamu s gzipem: každá zpráva se hned vyprázdní (sync flush), nečeká na další
+function sseGzip(res) {
+  const zl = require('zlib');
+  const g = zl.createGzip({ level: 6, flush: zl.constants.Z_SYNC_FLUSH });
+  g.on('error', () => {});
+  g.pipe(res);
+  return { write: msg => g.write(msg), konec: () => { g.unpipe(res); g.destroy(); } };
+}
 
 // Heartbeat, ať spojení nezabije proxy kvůli nečinnosti
 setInterval(() => {
@@ -15462,7 +15482,7 @@ function bmwPrijmi(data, now = Date.now(), vin = null) {
     cil[k] = { v: bmwHodnota(x.value), u: typeof x.unit === 'string' ? x.unit.slice(0, 12) : null, t: kdy };
     n++;
   }
-  if (typeof storeUlozBrzy === 'function' && Object.keys(data).length) storeUlozBrzy();
+  if (typeof storeUlozBrzy === 'function' && Object.keys(data).length) storeUlozBrzy(5 * 60000);   // za jízdy chodí zprávy pořád → jedno uložení po 5 min
   if (n) broadcast('bmw', { bmw: bmwPayload() });
   return n;
 }
@@ -17974,9 +17994,14 @@ async function storeLoad(port) {
 // Po důležité změně (jídelníček, naučené výrobky) uložit hned, ne až za 10 min: Render
 // při nasazení pustí novou instanci dřív, než stará stihne uložit, a ta by si načetla
 // starší zálohu. Víc změn za sebou = jedno uložení.
-let storeBrzyTimer = null;
+let storeBrzyTimer = null, storeBrzyKdy = 0;
 function storeUlozBrzy(zpozdeniMs = 5000) {
-  if (!storeEnabled || storeBrzyTimer) return false;
+  if (!storeEnabled) return false;
+  // Naplánované pozdější uložení (data z auta) nesmí zdržet důležitou změnu
+  const kdy = Date.now() + zpozdeniMs;
+  if (storeBrzyTimer && storeBrzyKdy <= kdy) return false;
+  clearTimeout(storeBrzyTimer);
+  storeBrzyKdy = kdy;
   storeBrzyTimer = setTimeout(() => { storeBrzyTimer = null; storeSave().catch(() => {}); }, zpozdeniMs);
   return true;
 }
