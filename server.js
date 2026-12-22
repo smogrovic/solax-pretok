@@ -1141,6 +1141,23 @@ async function pollSolax() {
 
 // ---------- Shelly ----------
 
+// Jméno zařízení do logu problémů („Čidlo miky (9070…)"), ať se nemusí hledat podle ID
+function shellyNazev(deviceId) {
+  const rele = Object.keys(DEVICES).find(k => DEVICES[k].deviceId === deviceId);
+  if (rele) return `${DEVICE_LABELS[rele]} (${deviceId})`;
+  const pokoj = Object.keys(TEMP_SENSORS).find(k => TEMP_SENSORS[k].deviceId === deviceId);
+  return pokoj ? `teplotní čidlo ${pokoj} (${deviceId})` : `zařízení ${deviceId}`;
+}
+function shellyProblemStavu(serverUri, deviceId, http, odpoved) {
+  const text = typeof odpoved === 'string' ? odpoved : JSON.stringify(odpoved);
+  // Každé zařízení má vlastní řádek: jinak by ho hned „vyřešilo" povedené čtení jiného
+  problem('shelly-stav:' + deviceId, { zdroj: 'Shelly cloud',
+    zprava: `${shellyNazev(deviceId)}: ` + (/device_not_found/.test(text || '')
+      ? 'není připojené ke cloudu Shelly — zkontroluj baterii / Wi-Fi a v aplikaci Shelly zapnutý cloud'
+      : `stav nejde přečíst (HTTP ${http})`),
+    api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http, odpoved });
+}
+
 async function fetchShellyStatus(serverUri, deviceId) {
   if (!SHELLY_AUTH_KEY || !serverUri || !deviceId) {
     throw Object.assign(new Error('Server není nakonfigurován pro toto zařízení.'), { status: 500 });
@@ -1166,11 +1183,7 @@ async function fetchShellyStatus(serverUri, deviceId) {
   }));
 
   if (!response.ok) {
-    if (response.status !== 429) {
-      problem('shelly-stav', { zdroj: 'Shelly cloud', zprava: `Čtení stavu: HTTP ${response.status} (zařízení ${deviceId})`,
-        api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http: response.status,
-        odpoved: await response.text().catch(() => '') });
-    }
+    if (response.status !== 429) shellyProblemStavu(serverUri, deviceId, response.status, await response.text().catch(() => ''));
     // Pokud máme starší cache, raději vrátíme ji než tvrdou chybu (typicky při rate limitu 429)
     if (cached) return cached.value;
     // 429 propouštíme dál, ať volající ví, že má počkat a zkusit to znovu
@@ -1181,12 +1194,11 @@ async function fetchShellyStatus(serverUri, deviceId) {
   const data = await response.json();
 
   if (!data.isok) {
-    problem('shelly-stav', { zdroj: 'Shelly cloud', zprava: `Čtení stavu: isok=false (zařízení ${deviceId})`,
-      api: `POST ${shellyHost(serverUri)}/device/status (id=${deviceId}, auth_key)`, http: response.status, odpoved: data.errors || data });
+    shellyProblemStavu(serverUri, deviceId, response.status, data.errors || data);
     if (cached) return cached.value;
     throw Object.assign(new Error('Shelly API vrátilo chybu.'), { status: 502 });
   }
-  problemOk('shelly-stav');
+  problemOk('shelly-stav:' + deviceId);
 
   const status = data.data?.device_status;
   const online = data.data?.online;
@@ -5864,6 +5876,9 @@ function checkSources() {
   for (const s of outageSources()) {
     if (!s.on) continue;
     const mimo = s.badSince > 0 && now - s.badSince >= OUTAGE_MS;
+    // Zdroj zase odpovídá → vyřešit i v logu problémů. Nezávisle na outageLog, ten
+    // restart serveru nepřežije a řádek by tam svítil „trvá" napořád.
+    if (!s.badSince && typeof problemOk === 'function') problemOk(('log:' + s.label).slice(0, 44));
     if (mimo) {
       if (outageLog[s.key]) {
         // Výpadek pokračuje — jen posuneme konec rozsahu, nový řádek nepřibývá
@@ -17442,7 +17457,8 @@ function storeApplyPrimo(p) {
   if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
   if (p.cestySmazane && typeof p.cestySmazane === 'object') state.cestySmazane = { ...p.cestySmazane, ...(state.cestySmazane || {}) };
   if (Array.isArray(p.problemy) && !(state.problemy || []).length) {
-    state.problemy = p.problemy.filter(x => x && typeof x.klic === 'string' && typeof x.zprava === 'string').slice(-60);
+    state.problemy = p.problemy.filter(x => x && typeof x.klic === 'string' && typeof x.zprava === 'string'
+      && x.klic !== 'shelly-stav').slice(-60);   // starý společný řádek, teď má každé zařízení svůj
   }
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;

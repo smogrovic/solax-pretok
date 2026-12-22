@@ -40,4 +40,26 @@ nadpis('3) Chyby z logu');
   h.addLog('Bazén: zapnuto');
   check('jen chybové', h.state.problemy.map(p => p.zdroj + '|' + p.zprava).join(), 'Klima|přihlášení selhalo');
 }
+nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře');
+{
+  const problemy = [], ok = [];
+  const SH = between('function shellyNazev(deviceId) {', 'async function fetchShellyStatus(');
+  const f = new Function('DEVICES', 'DEVICE_LABELS', 'TEMP_SENSORS', 'shellyHost', 'problem', SH + '; return shellyProblemStavu;')(
+    { bojler: { deviceId: 'b1' } }, { bojler: 'Bojler' }, { miky: { deviceId: 'm1' } }, u => u, (k, i) => problemy.push([k, i.zprava]));
+  f('h', 'm1', 400, '{"errors":{"device_not_found":"x"}}');
+  f('h', 'b1', 401, '');
+  check('různé klíče', problemy.map(p => p[0]).join(), 'shelly-stav:m1,shelly-stav:b1');
+  check('čidlo jménem a co s tím', /čidlo miky.*není připojené ke cloudu/.test(problemy[0][1]), true);
+  check('relé jménem', problemy[1][1], 'Bojler (b1): stav nejde přečíst (HTTP 401)');
+  const CS = between('function checkSources() {', '// ---------- Udržovací ON');
+  const label = 'Noční světlo koupelna s hodně dlouhým názvem (relé)';
+  const h = build();
+  h.addLog(label + ': neodpovídá', 'error');
+  const spust = bad => new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'problemOk', 'addLog', CS + '; checkSources();')(
+    0, 1000, () => [{ key: 'x', label, on: true, badSince: bad }], {}, () => {}, false, h.problemOk, () => ({}));
+  spust(Date.now() - 5000);
+  check('dokud neodpovídá, trvá', !!h.state.problemy[0].vyreseno, false);
+  spust(0);
+  check('zase odpovídá (i po restartu) → vyřešeno', !!h.state.problemy[0].vyreseno, true);
+}
 konec();
