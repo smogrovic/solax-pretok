@@ -84,6 +84,19 @@ setTimeout(async () => {
   inp.focus(); inp.value = 'rozepsane';
   renderBmw({ pripojeno: false, chyba: 'něco' });
   check('příchozí stav ho nesmaže', document.getElementById('bmwClientId').value, 'rozepsane');
+
+  R.push('\\n4) i5: Načíst teď');
+  renderBmw({ pripojeno: true, stav: null, ev: null });
+  const i5 = document.getElementById('i5Obsah'), stary = window.fetch;
+  check('bez i5 je tlačítko', i5.querySelector('button').textContent, 'Načíst teď');
+  let volano = '';
+  window.fetch = async url => { volano = url; return { ok: true, status: 200, json: async () => ({ ok: true, text: 'Načteno, baterie 61 %.', bmw: { pripojeno: true, ev: { stav: { socPct: 61, dojezdKm: 300 } } } }) }; };
+  i5.querySelector('button').click();
+  check('  hned ukáže, že načítá', i5.querySelector('button').textContent + ' ' + i5.querySelector('button').disabled, 'Načítám… true');
+  await new Promise(ok => setTimeout(ok, 60));
+  check('  zavolá server a ukáže baterii', volano + ' ' + i5.querySelector('.i5-mrizka b').textContent, '/api/bmw/nacti 61 %');
+  check('  s baterií tlačítko zmizí', i5.querySelectorAll('button').length, 0);
+  window.fetch = stary;
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;

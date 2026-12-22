@@ -15394,7 +15394,7 @@ const BMW_KONTEJNER_PLNY = [...BMW_KONTEJNER_OVERENE,
 // (jiné BMW v účtu není). Hodnoty i5 jdou zvlášť do state.bmwHodnotyEv, ať se
 // karty nepletou. Názvy polí pro baterii jsou z komunitních integrací — až auto
 // přijede, ověří se v „BMW — co auto posílá" a případně doplní.
-const BMW_EV_HLEDEJ_MS = 24 * 3600 * 1000;    // seznam aut v účtu jednou denně, dokud i5 chybí
+const BMW_EV_HLEDEJ_MS = 6 * 3600 * 1000;     // seznam aut v účtu po 6 h, dokud i5 chybí
 const BMW_EV_SOC = ['vehicle.drivetrain.batteryManagement.header', 'vehicle.drivetrain.electricEngine.charging.level',
   'vehicle.powertrain.electric.battery.stateOfCharge.displayed'];
 const BMW_EV_DOJEZD = ['vehicle.drivetrain.electricEngine.kombiRemainingElectricRange',
@@ -15406,6 +15406,10 @@ const BMW_KONTEJNER_EV = [...BMW_EV_SOC, 'vehicle.drivetrain.electricEngine.komb
   'vehicle.vehicle.travelledDistance', 'vehicle.cabin.door.lock.status', 'vehicle.status.conditionBasedServices',
   'vehicle.chassis.axle.row1.wheel.left.tire.pressure', 'vehicle.chassis.axle.row1.wheel.right.tire.pressure',
   'vehicle.chassis.axle.row2.wheel.left.tire.pressure', 'vehicle.chassis.axle.row2.wheel.right.tire.pressure'];
+// Kdyby BMW neznalo některý název z plného seznamu: baterie, dojezd a nabíjení bez zbytku.
+// Poslední záchrana (OVERENE) baterii nemá.
+const BMW_KONTEJNER_EV_BATERIE = ['vehicle.drivetrain.batteryManagement.header', 'vehicle.drivetrain.electricEngine.charging.status',
+  'vehicle.drivetrain.electricEngine.kombiRemainingElectricRange', 'vehicle.vehicle.travelledDistance'];
 const BMW_KONTEJNER_EV_OVERENE = ['vehicle.vehicle.travelledDistance', 'vehicle.cabin.door.lock.status',
   'vehicle.status.conditionBasedServices', 'vehicle.electricalSystem.battery.stateOfCharge'];
 if (!state.bmwHodnotyEv) state.bmwHodnotyEv = {};
@@ -15733,7 +15737,7 @@ async function bmwApi(cesta, init = {}) {
 
 // VIN a model (jednou), kontejner (jednou), pak telematika
 // Seznam aut v účtu: 420d (o.vin) a elektrické i5 (o.vinEv). Ptá se, dokud chybí
-// 420d, a jednou denně, dokud chybí i5 — přibude, až ho přidáš do My BMW.
+// 420d, a po 6 h, dokud chybí i5 — přibude, až ho přidáš do My BMW. Vrací počet aut.
 async function bmwAuta(now) {
   const o = state.bmwOauth;
   const r = await bmwApi('/customers/vehicles/mappings');
@@ -15748,7 +15752,8 @@ async function bmwAuta(now) {
     if (o.vin && o.vinEv) break;
     const b = await bmwApi(`/customers/vehicles/${encodeURIComponent(vin)}/basicData`);
     const model = b.j ? String(b.j.modelName || b.j.series || b.j.brand || '').slice(0, 60) || null : null;
-    if (bmwJeEv(b.j)) {
+    // Když BMW údaje o autě nevydá, je druhé auto vedle 420d i5 (jiné v účtu není; stejně jako u streamu)
+    if (bmwJeEv(b.j) || (o.vin && b.status >= 300)) {
       if (!o.vinEv) {
         o.vinEv = vin; o.modelEv = model;
         addLog(`BMW: v účtu je elektrické auto${model ? ` (${model})` : ''} — napojeno na wallbox`);
@@ -15756,6 +15761,7 @@ async function bmwAuta(now) {
     } else if (!o.vin) { o.vin = vin; o.model = model; }
   }
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  return seznam.length;
 }
 
 // Kontejner (jednou) a telematika jednoho auta
@@ -15789,7 +15795,7 @@ async function bmwDotaz(now = Date.now()) {
     catch (e) { chyba = e; }
   }
   if (o.vinEv) {
-    try { await bmwDotazAuto(o.vinEv, 'kontejnerEv', [BMW_KONTEJNER_EV, BMW_KONTEJNER_EV_OVERENE], now); }
+    try { await bmwDotazAuto(o.vinEv, 'kontejnerEv', [BMW_KONTEJNER_EV, BMW_KONTEJNER_EV_BATERIE, BMW_KONTEJNER_EV_OVERENE], now); }
     catch (e) { chyba = chyba || e; }
   }
   if (chyba) throw chyba;
@@ -15854,7 +15860,42 @@ async function bmwTik(now = Date.now()) {
     bmwNastavChybu(`spojení s BMW selhalo (${String(e.message).slice(0, 100)}).`);
   } finally { bmwBezi = false; }
 }
-async function bmwSpust() { await bmwTik(); }
+// Po přihlášení: zeptat se hned, ne až za 3 h od posledního dotazu
+async function bmwSpust() { bmwPosledniDotaz = 0; state.bmwPosledniDotaz = 0; await bmwTik(); }
+
+// Tlačítko „Načíst teď" na kartě i5: najít auto v účtu a stáhnout data hned. Nejvýš
+// jednou za minutu — BMW dovolí 50 dotazů za den na celý účet.
+const BMW_RUCNE_MS = 60000;
+let bmwRucneKdy = 0;
+app.post('/api/bmw/nacti', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const now = Date.now();
+  if (!bmwPrihlasen()) return res.status(409).json({ error: 'BMW není připojené — připoj ho v kartě 420d.' });
+  if (bmwBezi || now - bmwRucneKdy < BMW_RUCNE_MS) return res.status(429).json({ error: 'Právě se to zkoušelo, zkus to za minutu.' });
+  bmwRucneKdy = now;
+  bmwBezi = true;
+  let text;
+  try {
+    if (!(await bmwObnovToken(now))) throw new Error('přihlášení k BMW nejde obnovit — připoj BMW znovu v kartě 420d');
+    const o = state.bmwOauth;
+    let aut = null, chyba = null;
+    if (!o.vinEv) aut = await bmwAuta(now);
+    try { await bmwDotaz(now); } catch (e) { chyba = String(e.message).slice(0, 160); }
+    const soc = evSoc();
+    text = !o.vinEv ? `BMW pod tímhle přihlášením vrací aut: ${aut}, i5 mezi nimi není.`
+      : soc ? `Načteno, baterie ${Math.round(soc.pct)} %.`
+        : 'i5 je napojené, ale stav baterie zatím neposlalo.';
+    addLog('BMW i5 – ruční načtení: ' + text + (chyba ? ` (${chyba})` : ''));
+    if (chyba !== bmwChyba) bmwNastavChybu(chyba);
+  } catch (e) {
+    bmwNastavChybu(String(e.message).slice(0, 160));
+    bmwBezi = false;
+    return res.status(502).json({ error: String(e.message).slice(0, 160), bmw: bmwPayload() });
+  }
+  bmwBezi = false;
+  broadcast('bmw', { bmw: bmwPayload() });
+  res.json({ ok: true, text, bmw: bmwPayload() });
+});
 
 app.post('/api/bmw/pripojit', async (req, res) => {
   if (!requireAuth(req, res)) return;

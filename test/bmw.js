@@ -255,6 +255,31 @@ nadpis('4b) Elektrické i5 vedle 420d');
   check('  420d nic nedostala', Object.keys(h.state.bmwHodnoty).length, 0);
 }
 
+nadpis('4c) Načíst teď');
+{
+  const h = build(), now = Date.now(), ts = new Date(now).toISOString();
+  check('nepřipojené → 409', (await h.volej('/api/bmw/nacti', {})).s, 409);
+  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, vin: 'WBA420', kontejner: 'C1', evHledano: now };
+  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
+  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }, { vin: 'WBAI5', mappingType: 'PRIMARY' }] },
+    { status: 403, j: {} },                       // údaje o autě BMW nevydalo → druhé auto je i5
+    { status: 200, j: { telematicData: {} } },
+    { status: 400, j: {} }, { status: 201, j: { containerId: 'CEV' } },   // plný seznam odmítlo, baterii vzalo
+    { status: 200, j: { telematicData: { 'vehicle.drivetrain.batteryManagement.header': { value: '61', timestamp: ts } } } });
+  const o = await h.volej('/api/bmw/nacti', {});
+  check('najde i5 hned, i když se dnes už hledalo', o.s + ' ' + o.text + ' ' + o.bmw.ev.stav.socPct, '200 Načteno, baterie 61 %. 61');
+  check('  záložní kontejner má baterii', h.dotazy.filter(d => /containers$/.test(d.url))[1].telo.technicalDescriptors.includes('vehicle.drivetrain.batteryManagement.header'), true);
+  check('  VIN v odpovědi není', JSON.stringify(o).includes('WBAI5'), false);
+  check('hned podruhé ne (limit 50/den)', (await h.volej('/api/bmw/nacti', {})).s, 429);
+}
+{
+  const h = build(), now = Date.now();
+  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, vin: 'WBA420', kontejner: 'C1', evHledano: now };
+  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
+  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }] }, { status: 200, j: { telematicData: {} } });
+  check('i5 v účtu není → řekne to', (await h.volej('/api/bmw/nacti', {})).text, 'BMW pod tímhle přihlášením vrací aut: 1, i5 mezi nimi není.');
+}
+
 nadpis('5) Tik: limit dotazů a stream');
 {
   const h = build();

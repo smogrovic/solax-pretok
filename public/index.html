@@ -1248,6 +1248,7 @@
   .bmw-male{font-size:13px;color:var(--navy);}
   .bmw-radek{font-size:13px;color:var(--navy);margin-top:6px;overflow-wrap:anywhere;}
   .bmw-radek.pozor{color:var(--red);font-weight:600;}
+  .i5-nacti{margin-top:10px;}
   .bmw-meta{font-size:12px;color:var(--grey-text);margin-top:6px;}
   /* Data auta (BMW i VW stejně): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
   .bmw-blok:has(> .auto-panel){background:none;padding:0;}
@@ -15907,9 +15908,10 @@ function renderI5() {
   const d = bmwData;
   const meta = t => termEl('div', 'bmw-meta', t);
   if (!d || !d.pripojeno) { obal.replaceChildren(meta('Napojí se přes BMW CarData — nejdřív připoj BMW v kartě 420d.')); return; }
-  if (!d.ev) { obal.replaceChildren(meta('Čeká, až bude i5 v účtu My BMW. Pak se napojí samo (BMW se ptá jednou denně) a wallbox ho začne řídit.')); return; }
+  const nacti = i5NactiEl();
+  if (!d.ev) { obal.replaceChildren(meta('i5 zatím není napojené.'), nacti); return; }
   const s = d.ev.stav;
-  if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.')); return; }
+  if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.'), nacti); return; }
   const mriz = termEl('div', 'i5-mrizka');
   const pole = (nazev, hodnota) => {
     const x = document.createElement('div');
@@ -15925,7 +15927,35 @@ function renderI5() {
   if (s.zamek) casti.push(meta(`Zámek: ${s.zamek}${s.otevreno && s.otevreno.length ? ' · otevřené: ' + s.otevreno.join(', ') : ''}`));
   if (s.pneu) casti.push(meta(`Pneu: ${['lp', 'pp', 'lz', 'pz'].map(k => s.pneu[k] === null ? '–' : String(s.pneu[k]).replace('.', ',')).join(' / ')} bar`));
   if (s.kdy) casti.push(meta(`Údaje z ${new Date(s.kdy).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' })}`));
+  // Dokud chybí baterie, jde data popohnat
+  if (typeof s.socPct !== 'number') casti.push(nacti);
   obal.replaceChildren(...casti);
+}
+
+// Tlačítko „Načíst teď" + výsledek posledního pokusu
+let i5Hlaska = '', i5Nacita = false;
+function i5NactiEl() {
+  const b = termEl('div', 'i5-nacti');
+  const t = termEl('button', 'bmw-tl hlavni', i5Nacita ? 'Načítám…' : 'Načíst teď');
+  t.type = 'button';
+  t.disabled = i5Nacita;
+  t.addEventListener('click', i5Nacti);
+  b.appendChild(t);
+  if (i5Hlaska) b.appendChild(termEl('div', 'bmw-meta', i5Hlaska));
+  return b;
+}
+async function i5Nacti() {
+  if (i5Nacita) return;
+  i5Nacita = true; i5Hlaska = '';
+  renderI5();
+  try {
+    const res = await fetch('/api/bmw/nacti', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: '{}' });
+    const j = await res.json().catch(() => ({}));
+    i5Hlaska = j.text || j.error || `Nepovedlo se (HTTP ${res.status}).`;
+    if (j.bmw) bmwData = j.bmw;
+  } catch { i5Hlaska = 'Server neodpovídá.'; }
+  i5Nacita = false;
+  renderBmw();
 }
 
 // Kalendář na iPadu: pod počasím karty BMW i5 a VW vedle sebe — fotka v rámečku podle
