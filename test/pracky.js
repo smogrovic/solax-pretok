@@ -43,6 +43,8 @@ nadpis('Příkon teď');
   state.pracky.pracka = { powerW: 1900, fetchedAt: new Date().toISOString() };
   state.pracky.susicka = { powerW: 700, fetchedAt: new Date(Date.now() - 3600000).toISOString() };
   check('jen čerstvé čtení', api.prackyW(), 1900);
+  state.pracky.pracka.online = false;
+  check('offline měřák = nevíme (cloud drží poslední hodnotu)', api.prackyW(), 'null');
 }
 
 konec();

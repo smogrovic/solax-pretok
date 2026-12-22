@@ -1097,7 +1097,7 @@ async function fetchSolax() {
     wallboxKw: wallboxW / 1000,
     batterySoc,
     batPowerKw: batPower / 1000,
-    yieldToday: typeof r.yieldtoday === 'number' ? r.yieldtoday : null, // skutečná výroba FVE za dnešek (kWh)
+    yieldToday: vyrobaDnes(typeof r.yieldtoday === 'number' ? r.yieldtoday : null), // skutečná výroba FVE za dnešek (kWh)
     // Počítadla elektroměru (kWh celkem): odběr ze sítě a přetok — pro měsíční tabulku
     citace: typeof r.consumeenergy === 'number' && typeof r.feedinenergy === 'number'
       ? { imp: r.consumeenergy, feed: r.feedinenergy } : null,
@@ -1467,7 +1467,8 @@ function prackyW() {
   let sum = 0, nekde = false;
   for (const klic of Object.keys(PRACKY)) {
     const p = state.pracky && state.pracky[klic];
-    if (p && typeof p.powerW === 'number' && cerstve(p.fetchedAt)) { sum += Math.max(0, p.powerW); nekde = true; }
+    // Offline měřák: Shelly cloud vrací poslední známý příkon (22. 12. 2026 „674 W" celou noc)
+    if (p && p.online !== false && typeof p.powerW === 'number' && cerstve(p.fetchedAt)) { sum += Math.max(0, p.powerW); nekde = true; }
   }
   return nekde ? sum : null;
 }
@@ -1594,6 +1595,45 @@ async function pollShelly() {
 // Zapisuje se PRŮBĚŽNĚ, ne až o půlnoci — kdyby se server v noci restartoval,
 // dokončený den je už uložený.
 const PV_DAYS_MAX = 14;
+
+// Střídač po půlnoci chvíli drží včerejší `yieldtoday`. Protože se u dne bere maximum,
+// zůstal by včerejšek v novém dni napořád. Do čtyř ráno nesvítí → 0; potom se nebere
+// hodnota, která je pořád přesně ta včerejší poslední (střídač ještě nevynuloval).
+let vyrobaCteni = { d: null, v: null }, vyrobaVcera = null;
+function vyrobaDnes(kwh, now = Date.now()) {
+  if (kwh === null) return null;
+  const d = pragueDateString(now);
+  if (vyrobaCteni.d && vyrobaCteni.d !== d) vyrobaVcera = vyrobaCteni.v;
+  vyrobaCteni = { d, v: kwh };
+  if (vyrobaVcera !== null && kwh !== vyrobaVcera) vyrobaVcera = null;
+  return pragueTime(now).hour < 4 || vyrobaVcera !== null ? 0 : kwh;
+}
+
+// Oprava dnů do 22. 12. 2026, kam se dostala včerejší výroba: skutečnost se vezme z hodinových
+// záznamů (jen dny s celým denním světlem). `opr` = opravený den, záloha ho nesmí zase zvednout.
+const PV_OPRAVA_DO = '2026-12-22';
+function vyrobaOprava() {
+  const dny = new Map();
+  for (const z of (state.topeni && state.topeni.zaznamy) || []) {
+    const d = pragueDateString(z.t);
+    if (d > PV_OPRAVA_DO || typeof z.fveW !== 'number') continue;
+    const r = dny.get(d) || { wh: 0, h: new Set() };
+    r.wh += z.fveW; r.h.add(pragueTime(z.t).hour);
+    dny.set(d, r);
+  }
+  const dnes = pragueDateString();
+  let oprav = 0;
+  for (const [d, r] of dny) {
+    if (d !== dnes && [7, 8, 9, 10, 11, 12, 13, 14, 15, 16].some(h => !r.h.has(h))) continue;
+    const kwh = Math.round(r.wh / 100) / 10;
+    const moc = v => typeof v === 'number' && v > kwh * 1.3 + 0.7;
+    const den = state.pvDays.find(x => x.d === d);
+    if (den && moc(den.actual)) { den.actual = kwh; den.opr = true; oprav++; }
+    const mes = state.spotreba && state.spotreba.pv && state.spotreba.pv[d.slice(0, 7)];
+    if (mes && moc(mes[d.slice(8)])) { mes[d.slice(8)] = kwh; oprav++; }
+  }
+  return oprav;
+}
 
 function recordPvDay() {
   const d = pragueDateString();
@@ -5162,7 +5202,9 @@ app.post('/api/pvdays/restore', (req, res) => {
     if (!rec) { rec = { d: inc.d, fcAm: null, fcPm: null, actual: null }; state.pvDays.push(rec); changed = true; }
     if (rec.fcAm === null && am !== null) { rec.fcAm = am; changed = true; }
     if (rec.fcPm === null && pm !== null) { rec.fcPm = pm; changed = true; }
-    if (ac !== null && ac > (rec.actual || 0)) { rec.actual = ac; changed = true; }
+    // Opravený den (vyrobaOprava) starší záloha z telefonu nezvedne
+    if (inc.opr === true && !rec.opr) { rec.opr = true; rec.actual = ac; changed = true; }
+    else if (!rec.opr && ac !== null && ac > (rec.actual || 0)) { rec.actual = ac; changed = true; }
   }
   if (changed) {
     state.pvDays.sort((a, b) => a.d.localeCompare(b.d));
@@ -5207,6 +5249,25 @@ function denniRestore(pole, strop) {
 // u celého domu je mez vyšší, 500 kWh je 20 kW nepřetržitě.
 app.post('/api/wbdays/restore', denniRestore('wbDays', 300000));
 
+// Podrobnosti k analýze (auto, proč, křivka, baterie…) musí přežít nasazení — dřív je
+// obnova ze zálohy zahodila
+function nabijeniPodrobnosti(x) {
+  const out = {};
+  const cislo = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e6;
+  for (const k of ['socOd', 'socDo', 'min', 'tSum', 'tH', 'bSum', 'bH']) if (cislo(x[k])) out[k] = x[k];
+  if (x.auto === 'i5' || x.auto === 'vw') out.auto = x.auto;
+  if (typeof x.proc === 'string') out.proc = x.proc.slice(0, 200);
+  if (x.rez && typeof x.rez === 'object' && !Array.isArray(x.rez)) {
+    const rez = Object.entries(x.rez).filter(([k, v]) => k.length <= 30 && cislo(v)).slice(0, 10);
+    if (rez.length) out.rez = Object.fromEntries(rez);
+  }
+  if (Array.isArray(x.krivka)) {
+    const k = x.krivka.filter(b => Array.isArray(b) && b.length === 3 && cislo(b[0]) && cislo(b[1]) && (b[2] === null || cislo(b[2])));
+    if (k.length) out.krivka = k.slice(0, 300).map(b => b.slice());
+  }
+  return out;
+}
+
 // Obnova nabíjení ze zálohy (Upstash) — slučuje se podle začátku, bere se delší záznam
 app.post('/api/wb-nabijeni/restore', (req, res) => {
   const pole = req.body && Array.isArray(req.body.nabijeni) ? req.body.nabijeni : null;
@@ -5227,7 +5288,7 @@ app.post('/api/wb-nabijeni/restore', (req, res) => {
         if (/^\d{1,2}$/.test(h) && +h < 24 && Array.isArray(v) && v.length === 3 && v.every(y => num(y) !== null)) hod[h] = v.slice();
       }
     }
-    const rec = { od, do: doo, pv, nt, vt, maxW: num(x.maxW) || 0, hod };
+    const rec = { od, do: doo, pv, nt, vt, maxW: num(x.maxW) || 0, hod, ...nabijeniPodrobnosti(x) };
     const i = state.wbNabijeni.findIndex(n => n.od === od);
     const suma = n => n.pv + n.nt + n.vt;
     if (i < 0) { state.wbNabijeni.push(rec); changed = true; }
@@ -18020,6 +18081,7 @@ const server = app.listen(PORT, async () => {
   // Až po obnově: kdyby se nasadilo dřív, záloha by ho jen přepsala a při prvním
   // spuštění bez úložiště by nebylo poznat, že se rozvrh vzal z předvyplnění
   rozvrhVychoziPoStartu();
+  vyrobaOprava();
   spotrebaPoStartu();
   // BMW: token, stream a občasný dotaz (po obnově zálohy, ať jsou tokeny)
   scheduleEvery(() => bmwTik().catch(() => {}), BMW_TIK_MS, 15000);

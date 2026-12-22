@@ -95,6 +95,9 @@
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.
   **Hlášky o chybách nepatří na karty** (přání uživatele 22. 12. 2026): karta ukáže jen stav („offline“),
   důvod jde do Logu problémů — nové napojení přidej do `problemyZeStavu`. Ani vysvětlivky pod karty nepsat.
+- **Sběr dat – chyby opravené 22. 12. 2026:** střídač po půlnoci drží včerejší `yieldtoday` (`vyrobaDnes`; staré dny
+  opravuje `vyrobaOprava` z hodinových `fveW`), offline pračka hlásila poslední příkon (21. 12. 20 h – 22. 12. 5 h je
+  v `zaznamy` falešných 674 W → `topeniW` nízké), podrobnosti nabíjení se při nasazení ztrácely (v exportu až od 22. 12.).
 - **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
 - **Semafor „Zaparkované doma“** na kartách VW a i5 (`renderDoma`) z `state.parkovani`; starší než 20 min = nevím.
 - **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →
