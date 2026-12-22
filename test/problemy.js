@@ -62,4 +62,18 @@ nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře')
   spust(0);
   check('zase odpovídá (i po restartu) → vyřešeno', !!h.state.problemy[0].vyreseno, true);
 }
+nadpis('5) Hlášky z karet jdou do logu');
+{
+  const Z = between('function problemyZeStavu(', 'scheduleEvery(() => { problemyZeStavu');
+  const h = build();
+  const beh = (zive, chyba) => {
+    h.state.wallbox = { error: chyba }; h.state.heatpump = { error: 'Tuya: vypršela' }; h.state.sekacka = { potiz: chyba };
+    new Function('state', 'problem', 'problemOk', 'wallboxEnabled', 'bmwPrihlasen', 'bmwChyba', 'autoStav', 'vysavacKdy', 'vysavacZive', 'zavlahaKdy', 'zavlahaZive',
+      'autoKdy', 'autoZive', 'kameryMostKdy', 'kameryZive', Z + '; problemyZeStavu();')(h.state, h.problem, h.problemOk, true, () => true, null, null, 1, () => zive, 0, () => false, 1, () => true, 1, () => true);
+  };
+  beh(false, 'HTTP 500');
+  check('wallbox, sekačka, mlčící most (Tuya má svůj řádek)', h.state.problemy.map(p => p.klic).join(), 'stav:wallbox,stav:sekacka,most:vysavac');
+  beh(true, null);
+  check('když to zase jde, vyřeší se', h.state.problemy.every(p => p.vyreseno), true);
+}
 konec();

@@ -110,7 +110,24 @@ setTimeout(() => {
   check('odkud auto bralo se načetlo', wbDaysData.length, 1);
   check('karta nabíjení: ceník VT/NT/FVE', document.getElementById('nabCenik').textContent, '4,33 Kčvysoký tarif (VT)3,42 Kčnízký tarif (NT)0,00 Kčze slunce (FVE)');
   check('  nabíjení s kWh a cenou', /20,0 kWh · 50 Kč/.test(document.getElementById('nabList').textContent), true);
-  check('  VT časy v poznámce', /8–9, 12–13, 15–16, 19–20 h/.test(document.getElementById('nabPozn').textContent), true);
+  {
+    // Součty po dnech: dvě nabíjení v jednom dni = jeden řádek, přes půlnoc se dělí podle hodin
+    const T = Date.UTC(2026, 11, 20, 10);          // 11:00 v Praze
+    const H = 3600000;
+    const dny = nabPoDnech([
+      { od: T, do: T + H, pvWh: 1000, ntWh: 0, vtWh: 0, cenaKc: 0, hod: { 11: [1000, 0, 0] } },
+      { od: T + 11 * H, do: T + 15 * H, pvWh: 0, ntWh: 8000, vtWh: 0, cenaKc: 24, hod: { 22: [0, 2000, 0], 23: [0, 2000, 0], 0: [0, 2000, 0], 1: [0, 2000, 0] } }
+    ], { nt: 3, vt: 4 });
+    check('  součty po dnech, přes půlnoc rozdělené', dny.map(x => [x.d, x.pv, x.nt, x.kc].join(' ')).join(' | '), '2026-12-21 0 4000 12 | 2026-12-20 1000 4000 12');
+    check('  poznámka pod kartou není', document.getElementById('nabPozn'), null);
+    // Stojí auto doma?
+    const doma = m => { const e = document.querySelector('.auto-doma[data-doma="' + m + '"]'); return e.querySelector('.traffic-light').className + '|' + e.textContent.trim().replace(/ od .*/, ''); };
+    parkData = { vw: true, bmw: false, odVW: Date.now() - 60000, odBMW: null, kdy: Date.now(), kamera: true };
+    renderPark();
+    check('  VW doma zeleně, i5 pryč červeně', doma('vw') + ' ' + doma('bmw'), 'traffic-light on|Zaparkované doma traffic-light off|Není doma');
+    parkData.kdy -= 30 * 60000; renderDoma();
+    check('  stará data z kamery = nevím', doma('vw'), 'traffic-light|Parkování: nevím');
+  }
   check('odkud šla spotřeba se načetla', usageDaysData.length, 1);
   check('doba běhu se načetla', runtimeData && runtimeData.date === SNAP.runtime.date, true);
 

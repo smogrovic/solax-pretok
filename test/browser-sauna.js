@@ -136,8 +136,8 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('teplota je pomlčka', huumTemp.textContent, '– °C');
   check('hláška řekne, co doplnit', /HUUM_USER a HUUM_PASS/.test(huumHint.textContent), 'true');
   // Náhled: ukazují se VŠECHNY řádky, ať je co ladit
-  const vsechny = ['door', 'end', 'left', 'light'];
-  check('všechny 4 řádky jsou vidět', vsechny.filter(vidi).length, 4);
+  const vsechny = ['door', 'light'];
+  check('oba řádky jsou vidět', vsechny.filter(vidi).length, 2);
   // Vlhkost jednotka hlásí (39 %), ale bez parního vyvíječe s ní nejde nic dělat
   // a na kartě jen mátla. Číslo zůstává v diagnostice.
   check('vlhkost je z karty pryč', !!radek('humidity'), 'false');
@@ -163,7 +163,7 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('stav slovy', huumState.textContent, 'topí');
   check('teplota v sauně', huumTemp.textContent, '78 °C');
   check('dveře zavřené', huumDoor.textContent, 'zavřené');
-  check('zbývá se dopočítá', huumLeft.textContent, '1:20');
+  check('jen dveře a světlo', [...document.querySelectorAll('#huumStatusCard [data-huum]')].map(x => x.dataset.huum).join(), 'door,light');
   check('světlo', huumLightState.textContent, 'zapnuto');
   // „Osazeno: světlo" se nemění a nic neříká — hint nese jen to, co je špatně
   check('hláška o vybavení je pryč', /Osazeno/.test(huumHint.textContent), 'false');
@@ -210,7 +210,6 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('semafor zhasne', huumLight.className, 'traffic-light off');
   check('netopí → tlačítko vypnuté s poznámkou', document.getElementById('huumVypnoutBtn').disabled + ' ' + document.getElementById('huumVypnoutPozn').hidden
     + ' ' + document.getElementById('huumVypnoutPozn').textContent, 'true false Jde nastavit, když kamna topí.');
-  check('prázdné řádky se po připojení schovají', vidi('end'), 'false');
   check('  ale dveře zůstanou', vidi('door'), 'true');
   huumData = { ...huumData, doorClosed: false };
   renderHuum();
@@ -220,7 +219,7 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   check('stará data = nedostupná', huumState.textContent, 'nedostupná');
   huumData = { enabled: true, error: 'HUUM: neplatné jméno nebo heslo.' };
   renderHuum();
-  check('chyba se ukáže', /neplatné jméno/.test(huumHint.textContent), 'true');
+  check('chyba na kartě není (je v Logu problémů)', huumHint.textContent, '');
 
   OUT.push('\\n8b) Pod teplotou nic navíc');
   // „Zapnuto v" ani „Naposledy" se neukazují — zastaralá data řekne stav „nedostupná"

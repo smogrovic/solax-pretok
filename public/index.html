@@ -2760,11 +2760,6 @@
     background:rgba(63,185,80,0.12);font-size:12px;font-weight:600;color:var(--navy);
   }
   .zavlaha-beh[hidden]{display:none;}
-  .zavlaha-skryt{
-    width:26px;height:26px;border-radius:50%;border:none;flex-shrink:0;
-    background:rgba(44,62,80,0.08);color:var(--grey-text);font-size:13px;font-weight:700;
-  }
-  .zavlaha-skryt:disabled{opacity:0.45;}
   .zavlaha-schovane{width:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;}
   .zavlaha-schovane:empty{display:none;}
   .zavlaha-schovane-popis{font-size:11px;color:var(--grey-text);}
@@ -2807,6 +2802,8 @@
   .problem-akce button{border:0;background:transparent;color:var(--blue,#2f6fdb);font:inherit;font-size:13px;padding:4px 0;min-height:32px;}
   .problemy-btns{display:flex;gap:8px;width:100%;margin-top:8px;}
   .problemy-btns .sek-btn{flex:1;margin:0;}
+  .auto-doma{display:flex;align-items:center;gap:7px;width:100%;margin:2px 0 8px;font-size:14px;color:var(--grey-text);}
+  .auto-doma .traffic-light{width:14px;height:14px;}
   .kam-pod{width:100%;margin:14px 0 6px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--grey-text);}
   #kameryInfoKarta > .kam-pod:first-child{margin-top:0;}
   .park-stav{display:flex;flex-wrap:wrap;gap:8px 18px;width:100%;font-size:16px;}
@@ -3820,12 +3817,11 @@
         <div class="timeline-legend" id="wbModeLegend"></div>
       </div>
 
-      <!-- Jednotlivá nabíjení: kdy, z FVE / sítě v NT / ve VT a cena (server recordNabijeni) -->
+      <!-- Nabíjení po dnech: součet všech nabíjení dne, z FVE / sítě v NT / ve VT a cena (server recordNabijeni) -->
       <div class="card stats-card" id="nabKarta">
         <div class="graph-title">Nabíjení auta · cena za 1 kWh</div>
         <div class="nab-cenik" id="nabCenik"></div>
         <div class="wbsrc-list" id="nabList"></div>
-        <div class="wbsrc-note" id="nabPozn"></div>
       </div>
 
       <!-- BMW: stav auta z BMW CarData (server drží přihlášení a stream) -->
@@ -3844,6 +3840,8 @@
       <div class="card bmw-karta" id="i5Karta">
         <img class="bmw-foto" src="/i5.jpg" alt="BMW i5 eDrive40" loading="lazy">
         <div class="graph-title bmw-titulek">BMW i5 eDrive40</div>
+        <!-- Stojí auto doma? Z kamery Parkování (server parkRozpoznej) -->
+        <div class="auto-doma" data-doma="bmw"><span class="traffic-light"></span><span class="auto-doma-text">–</span></div>
         <div id="i5Obsah"></div>
         <div class="auto-blizko" data-blizko-auta="i5"></div>
         <button class="sbal-btn auto-sbal" data-sbal="auto-i5" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
@@ -3854,6 +3852,7 @@
       <div class="card bmw-karta" id="vwKarta">
         <img class="bmw-foto vw-foto" src="/vw.jpg" alt="VW Multivan" loading="lazy">
         <div class="graph-title bmw-titulek">VW Multivan</div>
+        <div class="auto-doma" data-doma="vw"><span class="traffic-light"></span><span class="auto-doma-text">–</span></div>
         <div id="wbAuto" hidden></div>
         <div class="bmw-meta" id="vwBezDat"></div>
         <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní; BMW olej podle km), zbytek sbalený -->
@@ -3872,12 +3871,6 @@
         <div class="auto-terminy" id="gsTerminy" data-karta-auta="gs" data-sbal-obsah="auto-gs"></div>
       </div>
 
-      <button class="sbal-btn" data-sbal="wallbox" type="button" aria-expanded="false">Přehled spotřeby<i>▾</i></button>
-      <div class="card stats-card" data-sbal-obsah="wallbox">
-        <div class="graph-title">Odkud auto bralo (7 dní)</div>
-        <div class="wbsrc-list" id="wbSrcList"></div>
-        <div class="wbsrc-note">Odhad ze vzorků po 2 min: ze sítě se počítá to menší z odběru ze sítě a výkonu nabíječky, zbytek jako FVE (i když zrovna teklo z baterky).</div>
-      </div>
     </div>
   </div>
 
@@ -4099,8 +4092,6 @@
       <div class="card stats-card" id="huumStatusCard">
         <div class="graph-title">Stav jednotky</div>
         <div class="stat-row" data-huum="door"><span>Dveře</span><span class="stat-val" id="huumDoor">–</span></div>
-        <div class="stat-row" data-huum="end"><span>Topí do</span><span class="stat-val" id="huumEnd">–</span></div>
-        <div class="stat-row" data-huum="left"><span>Zbývá</span><span class="stat-val" id="huumLeft">–</span></div>
         <div class="stat-row" data-huum="light"><span>Světlo</span><span class="stat-val" id="huumLightState">–</span></div>
       </div>
 
@@ -5963,7 +5954,7 @@ async function maybeRestoreLogToServer(serverLog, localLog) {
 }
 
 // Log drží týden, takže samotné HH:MM nestačí — každý den dostane nadpis.
-// Týž popisek používá i přehled „Odkud auto bralo", ať to appka nemá dvakrát jinak.
+// Týž popisek používá i „Nabíjení auta", ať to appka nemá dvakrát jinak.
 function logDenKlic(ms) {
   const d = new Date(ms);
   return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
@@ -9443,7 +9434,7 @@ function renderAircon() {
   }
   if (!airconData.devices.length) {
     blindsMessage(airconListEl, airconData.error
-      ? 'Připojení k Panasonic selhalo: ' + airconData.error
+      ? 'Klimatizace teď neodpovídá.'
       : 'Načítám klimatizace…');
     return;
   }
@@ -10217,7 +10208,7 @@ function renderWallbox() {
   // Spotřeba wallboxu (aktuální výkon) i na první stránce (dlaždice)
   if (wallboxValueEl) wallboxValueEl.textContent = kwStr;
   wbStatusValEl.textContent = (typeof w.status === 'number' && WB_STATUS_LABELS_UI[w.status]) || '–';
-  wbHintEl.textContent = w.error || '';
+  wbHintEl.textContent = '';    // chyby jsou v Logu problémů
   // Zvýraznění aktuálního režimu na ručních tlačítkách. Nabíječka svůj režim hlásí
   // se zpožděním (a po deployi vůbec) — než dorazí, svítí cíl automatiky.
   const rezim = w.mode || wbMorningData.target;
@@ -10283,10 +10274,9 @@ function integrateWbKwh(pts) {
   return kwh;
 }
 
-// ---------- Odkud auto bralo: ze sítě vs. z FVE (7 dní) ----------
+// ---------- Odkud šla spotřeba: ze sítě vs. z FVE (7 dní) ----------
 // Data počítá server ve stejném cyklu jako denní kWh; tady je jen zobrazujeme.
 // Lokální záloha přežije deploy stejně jako u odhadu výroby.
-const wbSrcListEl = document.getElementById('wbSrcList');
 const poolSrcListEl = document.getElementById('poolSrcList');
 const usageSrcListEl = document.getElementById('usageSrcList');
 const WB_SRC_DNU = 7;
@@ -10401,9 +10391,26 @@ if (document.getElementById('bazenKrytZpet')) {
 }
 // ---- Parkování: která auta stojí (kamera Parkování, server parkRozpoznej) ----
 let parkData = null;
+// Semafor na kartách aut: zelená = stojí doma, červená = není doma, šedá = nevíme
+// (kamera se 20 min neozvala, nebo ji to ještě nikdo nenaučil)
+const PARK_CERSTVE_MS = 20 * 60000;
+function renderDoma() {
+  const now = Date.now();
+  for (const el of document.querySelectorAll('.auto-doma')) {
+    const m = el.dataset.doma, p = parkData;
+    const v = p && p.kdy && now - p.kdy < PARK_CERSTVE_MS ? p[m] : null;
+    const od = p && p['od' + m.toUpperCase()];
+    el.querySelector('.traffic-light').className = 'traffic-light' + (v === true ? ' on' : v === false ? ' off' : '');
+    el.querySelector('.auto-doma-text').textContent = typeof v !== 'boolean' ? 'Parkování: nevím'
+      : (v ? 'Zaparkované doma' : 'Není doma')
+        + (od ? ' od ' + (logDenKlic(od) === logDenKlic(now) ? '' : denNadpis(od) + ' ') + logCas(od) : '');
+  }
+}
+setInterval(() => bezpecne(renderDoma), 60000);
 const PARK_TLACITKA = { nic: 'Ani jedno auto', obe: 'Obě auta', vw: 'Jen VW', bmw: 'Jen BMW i5' };
 function renderPark() {
   const p = parkData;
+  bezpecne(renderDoma);
   if (!document.getElementById('parkInfo')) return;
   const cas = ms => new Date(ms).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
   for (const [m, M] of [['vw', 'VW'], ['bmw', 'BMW']]) {
@@ -10699,11 +10706,6 @@ for (const b of document.querySelectorAll('.prehled-list')) b.addEventListener('
   prehledList(v);
 }
 
-function renderWbSrc() {
-  renderSrcKarta(wbSrcListEl, wbDaysData,
-    { prazdno: 'nenabíjelo se', prazdnoCelkem: 'zatím se nenabíjelo' });
-}
-
 function renderPoolSrc() {
   renderSrcKarta(poolSrcListEl, poolDaysData,
     { prazdno: 'nic nejelo', prazdnoCelkem: 'zatím nic nejelo' });
@@ -10907,7 +10909,7 @@ const WB_MODE_LEGEND = [
 // vidět, co přijde. Po připojení se řádky naplní a prázdné se schovají.
 const huumEls = {};
 for (const id of ['huumLight', 'huumState', 'huumTemp', 'huumHint',
-  'huumStatusCard', 'huumDoor', 'huumEnd', 'huumLeft', 'huumHumidity',
+  'huumStatusCard', 'huumDoor', 'huumHumidity',
   'huumLightState']) {
   huumEls[id] = document.getElementById(id);
 }
@@ -10947,9 +10949,6 @@ function renderHuum() {
   const p = zname;   // připojeno a čerstvé → prázdné řádky se schovají
   huumSet('huumDoor', 'door',
     p && typeof d.doorClosed === 'boolean' ? (d.doorClosed ? 'zavřené' : 'otevřené') : null, p);
-  huumSet('huumEnd', 'end', p && d.endDate ? fmtSolTime(d.endDate * 1000) : null, p);
-  huumSet('huumLeft', 'left',
-    p && d.endDate && d.endDate * 1000 > Date.now() ? fmtSolDur(d.endDate * 1000 - Date.now()) : null, p);
   huumSet('huumHumidity', 'humidity', p && typeof d.humidity === 'number'
     ? d.humidity + ' %' + (typeof d.targetHumidity === 'number' ? ` (cíl ${d.targetHumidity} %)` : '')
     : null, p);
@@ -10960,7 +10959,7 @@ function renderHuum() {
     ? 'Zatím jen náhled. Doplň na serveru HUUM_USER a HUUM_PASS (účet z appky HUUM) a začne se to plnit.'
     // Co má jednotka osazené se nemění a na kartě to nikomu nic neříká —
     // zůstává jen to, co je špatně
-    : (d.error || (zname ? '' : 'Z HUUM nechodí data.'));
+    : '';                       // co nejde, je v Logu problémů
 
   renderHuumSvetlo(d, zname);
   renderHuumTopeni(d, zname);
@@ -11595,8 +11594,8 @@ function renderHeatpump() {
     hpTempEl.textContent = hpStupne(pt && pt.c) || '– °C';
     // „Nechodí data" znamenalo čtyři různé věci naráz a při ladění se pak jen hádalo.
     // Každá z nich chce jinou reakci, tak ať je poznat, o kterou jde.
-    hpMetaEl.textContent = d.error ? d.error
-      : !d.fetchedAt ? ''
+    // Chyba Tuyi je v Logu problémů
+    hpMetaEl.textContent = !d.fetchedAt ? ''
       : d.online === false ? `Poslední data v ${fmtSolTime(new Date(d.fetchedAt).getTime())}.`
       : `Data zestárla, poslední v ${fmtSolTime(new Date(d.fetchedAt).getTime())}.`;
     hpDiagnostika(d);
@@ -11670,7 +11669,7 @@ function renderSauna() {
     saunaLightEl.className = 'traffic-light';
     saunaStateEl.textContent = 'nedostupná';
     saunaPowerEl.textContent = '–';
-    saunaHintEl.textContent = d.error || 'Z měřáku sauny nechodí data.';
+    saunaHintEl.textContent = '';   // co nejde, je v Logu problémů
     renderSaunaMeta();
     return;
   }
@@ -12098,12 +12097,37 @@ function renderPracky() {
 }
 
 // ---------- Nabíjení auta: ceník VT/NT a jednotlivá nabíjení ----------
-// Data sbírá server (recordNabijeni); tady jen posledních 10, celé jsou v Datech k analýze (Log/Nastavení).
+// Data sbírá server (recordNabijeni); tady součty po dnech, celé jsou v Datech k analýze (Log/Nastavení).
 const nabCenikEl = document.getElementById('nabCenik');
 const nabListEl = document.getElementById('nabList');
-const nabPoznEl = document.getElementById('nabPozn');
 let nabData = null;
-const NAB_NA_KARTE = 10;
+const NAB_DNU = 7;               // posledních 7 dnů, kdy se nabíjelo
+const prahaDen = ms => new Date(ms).toLocaleDateString('en-CA', { timeZone: 'Europe/Prague' });
+const prahaHod = ms => Number(new Date(ms).toLocaleTimeString('en-GB', { timeZone: 'Europe/Prague' }).slice(0, 2));
+
+// Nabíjení → součty po dnech (nejnovější první). Nabíjení přes půlnoc se rozdělí
+// podle hodin (n.hod); bez nich nebo přes víc dní patří celé ke dni začátku.
+function nabPoDnech(nabijeni, cen) {
+  const dny = new Map();
+  const pridej = (ms, pv, nt, vt, kc) => {
+    const d = prahaDen(ms);
+    const x = dny.get(d) || { d, ms, pv: 0, nt: 0, vt: 0, kc: 0 };
+    x.pv += pv; x.nt += nt; x.vt += vt; x.kc += kc;
+    dny.set(d, x);
+  };
+  for (const n of nabijeni || []) {
+    const hod = Object.entries(n.hod || {});
+    if (prahaDen(n.od) === prahaDen(n.do) || !hod.length || n.do - n.od >= 23 * 3600000) {
+      pridej(n.od, n.pvWh, n.ntWh, n.vtWh, n.cenaKc || 0);
+      continue;
+    }
+    const zac = prahaHod(n.od);
+    for (const [h, [pv, nt, vt]] of hod) {
+      pridej(Number(h) >= zac ? n.od : n.do, pv, nt, vt, nt / 1000 * (cen.nt || 0) + vt / 1000 * (cen.vt || 0));
+    }
+  }
+  return [...dny.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
+}
 
 function renderNabijeni() {
   if (!nabCenikEl || !nabData) return;
@@ -12118,14 +12142,9 @@ function renderNabijeni() {
     d.appendChild(b); d.appendChild(s);
     nabCenikEl.appendChild(d);
   }
-  const vt = nahrevVtText(cen.hdoNt);
-  if (nabPoznEl) nabPoznEl.textContent = 'Ze sítě včetně distribuce a DPH, bez stálých plateb' + (cen.nazev ? ` (${cen.nazev})` : '') + '. '
-    + (vt ? `Vysoký tarif je jen ${vt} h, jinak platí nízký. ` : '')
-    + 'Ze sítě se autu počítá jen to, co zrovna šlo ze sítě (zbytek je ze slunce nebo z baterky). Nabíjení se zapisují od 13. 12. 2026, všechna jsou v Log/Nastavení → Data k analýze.';
   if (!nabListEl) return;
   const frag = document.createDocumentFragment();
-  const posl = (nabData.nabijeni || []).slice(-NAB_NA_KARTE).reverse();
-  const cas = ms => new Date(ms).toLocaleTimeString('cs-CZ', { hour: '2-digit', minute: '2-digit' });
+  const posl = nabPoDnech(nabData.nabijeni, cen).slice(0, NAB_DNU);
   const kwh = wh => (wh / 1000).toFixed(1).replace('.', ',');
   for (const n of posl) {
     const row = document.createElement('div');
@@ -12134,16 +12153,16 @@ function renderNabijeni() {
     head.className = 'wbsrc-head';
     const den = document.createElement('span');
     den.className = 'wbsrc-day';
-    den.textContent = `${denNadpis(n.od)} ${cas(n.od)}–${cas(n.do)}`;
+    den.textContent = denNadpis(n.ms);
     const soucet = document.createElement('span');
-    soucet.textContent = `${kwh(n.pvWh + n.ntWh + n.vtWh)} kWh · ${Math.round(n.cenaKc)} Kč`;
+    soucet.textContent = `${kwh(n.pv + n.nt + n.vt)} kWh · ${Math.round(n.kc)} Kč`;
     head.appendChild(den); head.appendChild(soucet);
     row.appendChild(head);
-    const celk = n.pvWh + n.ntWh + n.vtWh;
+    const celk = n.pv + n.nt + n.vt;
     if (celk > 0) {
       const bar = document.createElement('div');
       bar.className = 'wbsrc-bar';
-      for (const [cls, wh] of [['wbsrc-pv', n.pvWh], ['wbsrc-nt', n.ntWh], ['wbsrc-grid', n.vtWh]]) {
+      for (const [cls, wh] of [['wbsrc-pv', n.pv], ['wbsrc-nt', n.nt], ['wbsrc-grid', n.vt]]) {
         if (!(wh > 0)) continue;
         const i = document.createElement('i');
         i.className = cls; i.style.width = (wh / celk * 100) + '%';
@@ -12152,7 +12171,7 @@ function renderNabijeni() {
       row.appendChild(bar);
       const leg = document.createElement('div');
       leg.className = 'wbsrc-legend';
-      for (const [cls, popis, wh] of [['p', 'FVE', n.pvWh], ['n', 'NT', n.ntWh], ['g', 'VT', n.vtWh]]) {
+      for (const [cls, popis, wh] of [['p', 'FVE', n.pv], ['n', 'NT', n.nt], ['g', 'VT', n.vt]]) {
         const s = document.createElement('span');
         s.className = cls;
         const b = document.createElement('b'); b.textContent = kwh(wh);
@@ -12914,7 +12933,6 @@ function autoShrnuti(a) {
     if (olej) sv.push(`Olej ${olej}`);
   }
   if (sv.length) radky.push({ popis: 'Servis', hodnota: sv.join('\n') });
-  if (s.chyba) radky.push({ popis: 'Pozor', pozor: true, hodnota: s.chyba });
   const meta = [];
   if (s.zmerenoV) meta.push(`auto hlásilo ${fmtSolTime(Date.parse(s.zmerenoV))}`);
   if (a.zive && a.kdy) meta.push(`portál zkontrolován ${fmtSolTime(a.kdy)}`);
@@ -13695,10 +13713,9 @@ function zavlahaVyberMinut(zona, zive) {
 // Kroky řady v pořadí, v jakém jsou zóny v seznamu — to pořadí dává smysl
 // (napřed trávník, pak kapková závlaha) a člověk ho vidí před sebou.
 function zavlahaKrokyRady() {
-  const stav = zavlahaData.stav;
   const skryte = zavlahaData.skryte || [];
   const kroky = [];
-  for (const zona of ((stav && stav.zony) || [])) {
+  for (const zona of zavlahaZony()) {
     if (skryte.includes(zona)) continue;
     const minut = zavlahaZvoleneMinuty(zona);
     if (minut > 0) kroky.push({ zona, minut });
@@ -13726,6 +13743,10 @@ function zavlahaRenderSerie() {
   }
 }
 
+// Zóna 8 není v ovladači zapojená — appka ji nikde neukazuje
+const ZAVLAHA_NEZAPOJENE = [8];
+const zavlahaZony = () => ((zavlahaData.stav && zavlahaData.stav.zony) || []).filter(z => !ZAVLAHA_NEZAPOJENE.includes(z));
+
 function zavlahaMetaRadky() {
   const stav = zavlahaData.stav;
   if (!zavlahaData.zive || !stav) {
@@ -13733,7 +13754,7 @@ function zavlahaMetaRadky() {
       ? 'Most na NASu mlčí od ' + logCas(zavlahaData.kdy)
       : 'Most na NASu se zatím neozval.'];
   }
-  const radky = [`Ovladač ${stav.model || '?'}, zón ${(stav.zony || []).length}`];
+  const radky = [];
   radky.push('Zavlažování ' + (stav.zavlazuje ? 'zapnuté' : 'vypnuté')
     + ' · dešťové čidlo ' + (stav.destak ? 'hlásí déšť' : 'suché'));
   if (stav.odklad) radky.push(`Odklad kvůli dešti: ${stav.odklad} ${stav.odklad === 1 ? 'den' : 'dnů'}`);
@@ -13776,11 +13797,10 @@ function zavlahaCas(ms) {
 function zavlahaHistorieKarta(el, soucty) {
   if (!el) return;
   el.textContent = '';
-  const stav = zavlahaData.stav;
   const skryte = zavlahaData.skryte || [];
   // Viditelné zóny vždycky (ať je vidět i nula), schované jen když něco naběhaly —
   // rozvrh je v ovladači a ten o schování neví
-  const zony = ((stav && stav.zony) || []).filter(z => !skryte.includes(z) || soucty[z] > 0);
+  const zony = zavlahaZony().filter(z => !skryte.includes(z) || soucty[z] > 0);
   if (!zony.length) {
     const prazdno = document.createElement('div');
     prazdno.className = 'wbsrc-empty';
@@ -13827,7 +13847,7 @@ function renderZavlaha(d) {
   const stav = zavlahaData.stav;
   const zive = !!zavlahaData.zive;
   const bezi = (stav && stav.bezi) || [];
-  const skryte = zavlahaData.skryte || [];
+  const skryte = (zavlahaData.skryte || []).filter(z => !ZAVLAHA_NEZAPOJENE.includes(z));
 
   if (zavlahaLightEl) {
     zavlahaLightEl.classList.toggle('on', zive && bezi.length > 0);
@@ -13850,7 +13870,7 @@ function renderZavlaha(d) {
 
   if (zavlahaZonyEl) {
     zavlahaZonyEl.textContent = '';
-    const zony = ((stav && stav.zony) || []).filter(z => !skryte.includes(z));
+    const zony = zavlahaZony().filter(z => !skryte.includes(z));
     for (const zona of zony) {
       const radek = document.createElement('div');
       radek.className = 'zavlaha-radek' + (bezi.includes(zona) ? ' bezi' : '');
@@ -13872,15 +13892,6 @@ function renderZavlaha(d) {
       pustit.disabled = !zive;
       pustit.addEventListener('click', () => zavlahaSpust(zona, pustit));
       radek.appendChild(pustit);
-
-      const skryt = document.createElement('button');
-      skryt.type = 'button';
-      skryt.className = 'zavlaha-skryt';
-      skryt.textContent = '✕';
-      skryt.title = 'Schovat zónu';
-      skryt.disabled = !zive;
-      skryt.addEventListener('click', () => zavlahaSchovej(zona, true, skryt));
-      radek.appendChild(skryt);
 
       zavlahaZonyEl.appendChild(radek);
     }
@@ -13910,10 +13921,10 @@ function renderZavlaha(d) {
   zavlahaHistorieKarta(zavlahaTydenEl, zavlahaSoucty(ZAVLAHA_TYDEN_DNU));
   if (zavlahaHintEl) {
     zavlahaHintEl.textContent = !zive
-      ? 'Most běží na NASu (zavlaha-most.js). Dokud se neozve, appka závlahu jen neví — ovladač Rain Bird jede podle svého rozvrhu dál.'
+      ? ''
       : zavlahaData.ceka
         ? 'Povel čeká, než si pro něj most přijde.'
-        : 'Zóny s vybranými minutami se zalijí jedna po druhé. Klepnutím na jméno zónu přejmenuješ, křížkem schováš.';
+        : '';
   }
 }
 
@@ -14019,13 +14030,10 @@ function sekackaKdyPosekano(ts) {
 function sekackaMetaRadky() {
   const d = sekackaData;
   if (!d.zapnuto) return ['Sekačka není nastavená — chybí přihlášení k Anthbotu v Renderu.'];
-  if (d.potiz) return [`Cloud Anthbotu se neozval: ${d.potiz}`];
+  if (d.potiz) return [];       // proč, je v Logu problémů
   if (!d.kdy) return ['Zatím nic nepřišlo — první čtení proběhne do minuty.'];
-  // Ukazuje se jen to, na co se člověk dívá pokaždé. Dvě hlášky navíc tu jsou
-  // schválně: „není na příjmu" a chybový kód nejsou údaje, ale stavy —
-  // objeví se, jen když něco není v pořádku, a zrovna ty se schovávat nemají.
+  // Jen to, na co se člověk dívá pokaždé. Že není na příjmu, říká „offline" nahoře.
   const r = [];
-  if (d.online === false) r.push('Sekačka není na příjmu — hodnoty níž jsou poslední známé, ne aktuální.');
   // Co to číslo znamená, se nikde dohledat nedá, tak se nepřekládá
   if (d.chyba) r.push(`Chyba č. ${d.chyba} (kód přímo od sekačky)`);
   if (d.vyska !== null && d.vyska !== undefined) r.push(`Výška sečení: ${d.vyska} mm`);
@@ -14073,9 +14081,7 @@ function renderSekacka(d) {
   if (sekHintEl) {
     sekHintEl.textContent = naPrijmu
       ? 'Sekačka jede podle svého rozvrhu v appce Anthbot. Tohle je ruční zásah navíc.'
-      : odpojena
-        ? 'Sekačka není na příjmu. Povel by se schoval do fronty a provedla by ho, až se probudí — klidně v noci. Proto ovládat nejde.'
-        : 'Dokud se cloud Anthbotu neozve, ovládat nejde — povel by spadl do prázdna.';
+      : '';
   }
 }
 
@@ -14175,24 +14181,8 @@ function renderVysavac(d) {
   }
   for (const b of [e.uklid, e.stop, e.dok]) if (b) b.disabled = !naPrijmu;
   const p = s && s.posledniPovel;
-  e.hint.textContent = !vysavacData || !vysavacData.kdy
-    ? 'Vysavač ovládá most na NASu (vysavac-most.js). Zatím se neozval.'
-    : !zive ? 'Most na NASu se neozývá — vysavač teď ovládat nejde.'
-    : vyprselo || (s && s.chyba) ? (s.chyba || 'Přihlášení vypršelo — na NASu spusť vysavac-most.js --prihlas.')
-    : p && p.ok === false ? `Poslední povel se nepovedl: ${p.zprava || '?'}${vysavacKodVysvetli(p.zprava)}`
-    : '';
-}
-
-// Chybové kódy cloudu Xiaomi (MIoT) — most posílá jen číslo, tady se přeloží.
-// Klíče s tečkami po třech číslicích (devět číslic za sebou by vypadalo jako telefon).
-const VYSAVAC_KODY = {
-  '-704.042.011': 'cloud Xiaomi se k vysavači nedovolal. Mi Home může jet přímo po domácí Wi-Fi, cloud ne. Zkus to znovu; když to trvá, vysavač vypni a zapni.',
-  '-704.083.036': 'vysavač neodpověděl včas — zkus to za chvíli znovu.'
-};
-function vysavacKodVysvetli(zprava) {
-  const m = /kód (-?)(\d+)/.exec(String(zprava || ''));
-  const klic = m ? m[1] + m[2].replace(/\B(?=(\d{3})+$)/g, '.') : '';
-  return VYSAVAC_KODY[klic] ? ' — ' + VYSAVAC_KODY[klic] : '';
+  // Co přesně nejde, je v Logu problémů (server problem('vysavac'…)); tady jen stav nahoře
+  e.hint.textContent = zive && p && p.ok === false ? 'Poslední povel se nepovedl.' : '';
 }
 
 async function vysavacPovel(typ, btn) {
@@ -14433,7 +14423,6 @@ function applySnapshot(snap) {
   const serverWbDays = snap.wbDays || [];
   const localWbDays = loadWbDaysLocal();
   wbDaysData = mergeWbDays(serverWbDays, localWbDays);
-  bezpecne(renderWbSrc);
   if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
   if (snap.bazen) { bazenData = snap.bazen; bezpecne(renderBazenZapisy); }
   if (snap.vwZasuvka) { vwZasData = snap.vwZasuvka; bezpecne(renderVwZas); }
@@ -14736,7 +14725,6 @@ function connectStream() {
   });
   es.addEventListener('wbDays', e => {
     wbDaysData = mergeWbDays(JSON.parse(e.data).wbDays || [], wbDaysData);
-    renderWbSrc();
     renderUsageSrc();       // celý dům na FVE auto zahrnuje
     saveWbDaysLocal();
   });
@@ -14913,7 +14901,6 @@ function connectStream() {
 
 // Než dorazí snapshot, ukážeme aspoň to, co má telefon uložené z minula
 wbDaysData = loadWbDaysLocal();
-renderWbSrc();
 poolDaysData = loadPoolDaysLocal();
 renderPoolSrc();
 
@@ -15788,7 +15775,8 @@ function bmwBlokEl() {
     });
     b.appendChild(autoPanelEl(s ? bmwDlazdice(s) : [], s ? bmwRadky(s) : [], meta.join(' · '), odp));
   }
-  if (d && d.chyba) b.appendChild(termEl('div', 'bmw-radek pozor', d.chyba));
+  // Při připojování chybu ukázat hned; pak patří do Logu problémů
+  if (d && d.chyba && !d.pripojeno) b.appendChild(termEl('div', 'bmw-radek pozor', d.chyba));
   if (bmwHlaska) b.appendChild(termEl('div', 'bmw-meta', bmwHlaska));
   return b;
 }
@@ -17377,7 +17365,6 @@ function renderJidelnicek() {
     + (j.vytvoreno ? ' · vytvořeno ' + new Date(j.vytvoreno).toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' }) : '');
   // Nový jídelníček čeká na výběr: ✕ smaže jídlo, náhradní jdou aktivovat, pak „Přidat na nákupní seznam"
   const vyber = j.nakupPotvrzeno === false;
-  if (vyber) jidEl('div', 'jid-napoveda', obsah, 'Uprav výběr: ✕ smaže jídlo, náhradní jde aktivovat. Pak přidej na nákupní seznam.');
   const radek = (r, index, rodic) => {
     const det = jidEl('details', 'jid-recept' + (r.hotovo ? ' hotovo' : '') + (r.nahradni ? ' nahradni' : ''), rodic);
     det.dataset.index = index;
@@ -18913,7 +18900,7 @@ function renderKalendar(data) {
   if (kalMetaEl) {
     kalMetaEl.textContent = !d.enabled
       ? 'Zatím nenastavený — chybí Apple ID a heslo pro aplikaci na serveru.'
-      : d.error ? d.error
+      : d.error && !d.fetchedAt ? 'Kalendář se teď nedaří načíst.'
       : d.fetchedAt ? 'Načteno v ' + fmtSolTime(new Date(d.fetchedAt).getTime())
       : 'Čeká se na první stažení z iCloudu.';
   }

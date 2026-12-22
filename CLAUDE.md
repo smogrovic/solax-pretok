@@ -93,6 +93,10 @@
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
   a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.
+  **Hlášky o chybách nepatří na karty** (přání uživatele 22. 12. 2026): karta ukáže jen stav („offline“),
+  důvod jde do Logu problémů — nové napojení přidej do `problemyZeStavu`. Ani vysvětlivky pod karty nepsat.
+- **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
+- **Semafor „Zaparkované doma“** na kartách VW a i5 (`renderDoma`) z `state.parkovani`; starší než 20 min = nevím.
 - **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →
   `POST /api/calendar/udalost`, z detailu události `POST /api/calendar/smazat` (`rozsah` tato = EXDATE,
   vsechny = celý soubor). Zapisuje rovnou do iCloudu (CalDAV), časy z formuláře jsou pražské. Děti

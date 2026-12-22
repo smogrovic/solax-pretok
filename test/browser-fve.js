@@ -120,12 +120,8 @@ setTimeout(() => {
   check('  i rozpad', mm[0].dumGrid + '/' + mm[0].dumPv, '100000/200000');
   check('měsíční karta domu je pryč (měsíce jsou na Spotřebě)', document.getElementById('dumMonths'), null);
 
-  // 5) karta wallboxu zůstala nedotčená
-  wbDaysData = [{ d: den(0), grid: 1000, pv: 3000 }];
-  renderWbSrc();
-  check('wallbox má svoji kartu dál',
-    document.querySelectorAll('#wbSrcList .wbsrc-row').length, 8);
-  check('  s vlastní hláškou', /nenabíjelo se/.test(document.getElementById('wbSrcList').textContent), true);
+  // 5) „Odkud auto bralo" zrušeno — totéž ukazuje Nabíjení auta po dnech
+  check('box Odkud auto bralo je pryč', document.getElementById('wbSrcList'), null);
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;

@@ -61,7 +61,7 @@ setTimeout(async () => {
   renderBmw({ ...bmwData, stav: { ...bmwData.stav, zamek: 'odemčeno', otevreno: ['okno řidič'] } });
   check('odemčené a otevřené okno červeně', rad()[0] + ' ' + blok().querySelector('.auto-radek').classList.contains('pozor'), 'Zámek🔓 odemčeno · otevřené: okno řidič true');
   renderBmw({ pripojeno: true, stream: false, stav: null, chyba: 'přihlášení k BMW vypršelo — připoj auto znovu.' });
-  check('bez dat a s chybou', /čekám na první data/.test(blok().textContent) + ' ' + /stream odpojený/.test(blok().textContent) + ' ' + /vypršelo/.test(blok().textContent), 'true true true');
+  check('bez dat: čeká; chyba připojeného auta je v Logu problémů', /čekám na první data/.test(blok().textContent) + ' ' + /stream odpojený/.test(blok().textContent) + ' ' + /vypršelo/.test(blok().textContent), 'true true false');
   check('nic nepřetéká', blok().scrollWidth <= blok().clientWidth + 1, true);
 
   R.push('\\n2b) Co auto posílá');

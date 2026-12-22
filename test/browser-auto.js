@@ -32,7 +32,7 @@ setTimeout(() => {
   check('mlčící most: zešedne a řekne to', el.classList.contains('stare') + ' ' + /most na NASu mlčí/.test(meta()), 'true true');
   check('  nenabíjí', radky()[0], 'Nabíjenínenabíjí');
   renderAuto({ zive: true, kdy: T, stav: { soc: null, chyba: 'VW odmítl přihlášení — zkontroluj heslo v auto.config.json.' } });
-  check('chyba bez čísel se ukáže červeně', /VW odmítl/.test(radky().join()) + ' ' + !!el.querySelector('.auto-radek.pozor') + ' ' + el.querySelectorAll('.auto-dl').length, 'true true 0');
+  check('chyba na kartě není (je v Logu problémů)', /VW odmítl/.test(radky().join()) + ' ' + !!el.querySelector('.auto-radek.pozor') + ' ' + el.querySelectorAll('.auto-dl').length, 'false false 0');
   // Diesel z portálu EU Data Act: km, zámek, ruční brzda, servis (dojezd zatím ne)
   renderAuto({ zive: true, kdy: T, stav: { km: 64063, zamek: 'zamčeno', rucniBrzda: true,
     servisKm: 17800, servisDatum: '2028-05-19T16:14:33.000Z', olejKm: 17800, olejDatum: '2028-05-19T16:14:33.000Z', zmerenoV: new Date(T).toISOString() } });

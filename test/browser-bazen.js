@@ -83,8 +83,7 @@ setTimeout(() => {
   check('  a nehlásí se to jako výpadek', /offline|zestárla/.test(hpMeta.textContent), 'false');
 
   ukaz(zaklad({ online: false, error: 'Tuya: sign invalid (1004)' }));
-  check('chyba z Tuyi má přednost', /sign invalid/.test(hpMeta.textContent), 'true');
-  check('  a nepřekryje ji obecná hláška', /Poslední data/.test(hpMeta.textContent), 'false');
+  check('chyba z Tuyi na kartě není (je v Logu problémů)', /sign invalid/.test(hpMeta.textContent), 'false');
 
   // I u nedostupného čerpadla jsou poslední známé kódy k něčemu
   ukaz(zaklad({ online: false, tempC: null, poolTemp: bezTeploty, dp: [{ code: 'inlet_temp', value: 29 }] }));

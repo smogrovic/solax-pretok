@@ -308,8 +308,8 @@ setTimeout(async () => {
   check('před prvním stažením to taky řekne',
     /Čeká se na první stažení/.test(document.getElementById('kalMeta').textContent), true);
   renderKalendar({ enabled: true, dnu: 7, days: dny(7), fetchedAt: new Date().toISOString(), error: 'iCloud odmítl přihlášení (je to heslo pro aplikaci?)' });
-  check('chyba se ukáže tak, jak přišla',
-    /heslo pro aplikaci/.test(document.getElementById('kalMeta').textContent), true);
+  check('chyba v patě není (je v Logu problémů), jen čas načtení',
+    /^Načteno v /.test(document.getElementById('kalMeta').textContent), true);
   // Poslední známý týden zůstane — výpadek iCloudu nemá vygumovat obrazovku
   check('  a dny zůstanou vykreslené', document.querySelectorAll('#kalDny .kal-den').length, 7);
 

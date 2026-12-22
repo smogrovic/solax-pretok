@@ -108,7 +108,7 @@ setTimeout(async () => {
   check('stav to přizná', stavEl.textContent, 'offline');
   check('kontrolka je červená', svetlo.classList.contains('off'), true);
   check('  a nesvítí zeleně', svetlo.classList.contains('on'), false);
-  check('řekne se, že jsou hodnoty staré', metaEl.textContent.includes('poslední známé'), true);
+  check('bez vysvětlivky', metaEl.textContent.includes('poslední známé'), false);
   check('  ale pořád jsou vidět', batEl.textContent, '57 %');
   check('chybový kód se ukáže', metaEl.textContent.includes('Chyba č. 2133'), true);
   // Povel by se schoval do fronty a sekačka by ho provedla, až se probudí —
@@ -118,7 +118,7 @@ setTimeout(async () => {
   sekat.click();
   await pockej();
   check('klik nic nepošle', POSLANO.length, 0);
-  check('a vysvětlí se proč', document.getElementById('sekHint').textContent.includes('fronty'), true);
+  check('  bez vysvětlivky', document.getElementById('sekHint').textContent, '');
   // Nejčastější případ: sekačka jela a spojení se ztratilo. Poslední známý
   // stav je „seká" — kontrolka ale nesmí tvrdit, že jede právě teď.
   zive({ online: false, stav: 'globalmowing', popis: 'seká' });
@@ -132,7 +132,7 @@ setTimeout(async () => {
   zive({ potiz: 'stav: HTTP 500 — rozbité' });
   check('stav to přizná', stavEl.textContent, 'neozývá se');
   check('kontrolka je červená', svetlo.classList.contains('off'), true);
-  check('  a řekne se proč', metaEl.textContent.includes('HTTP 500'), true);
+  check('  důvod na kartě není (je v Logu problémů)', metaEl.textContent.includes('HTTP 500'), false);
   check('tlačítka zhasnou', [sekat, stop, dok].every(b => b.disabled), true);
   check('baterie se neukazuje', batEl.textContent, '– %');
   POSLANO.length = 0;
@@ -209,7 +209,6 @@ setTimeout(async () => {
   renderVysavac(null);
   check('bez mostu: nepřipojený', vys('vysStav').textContent, 'nepřipojený');
   check('  tlačítka zhasnutá', vys('vysUklidBtn').disabled && vys('vysDokBtn').disabled, true);
-  check('  a řekne, že ovládá most na NASu', /most na NASu/.test(vys('vysHint').textContent), true);
   const VS = { status: { kod: 13, popis: 'Charging Completed' }, porucha: { kod: 0, popis: 'No Error' },
     uloha: { kod: 0, popis: 'Idle' }, baterie: 100, nabiji: true, uklidMin: 0, uklidM2: 0,
     kartac: 24, filtr: 37, mop: 20, mistnosti: [], posledniPovel: null, relaceVyprsela: false, chyba: null };
@@ -252,10 +251,10 @@ setTimeout(async () => {
   check('  tlačítka zhasnutá', vys('vysDokBtn').disabled, true);
   renderVysavac({ stav: { relaceVyprsela: true, chyba: 'Přihlášení vypršelo — na NASu spusť vysavac-most.js --prihlas', mistnosti: [] }, kdy: Date.now() });
   check('vypršelé přihlášení: nepřihlášený', vys('vysStav').textContent, 'nepřihlášený');
-  check('  s radou', /--prihlas/.test(vys('vysHint').textContent), true);
+  check('  bez hlášky na kartě', vys('vysHint').textContent, '');
   check('  a červeně', vys('vysLight').className, 'traffic-light off');
   renderVysavac({ stav: { ...VS, posledniPovel: { typ: 'dok', ok: false, zprava: 'vysavač odmítl (kód -704)' } }, kdy: Date.now() });
-  check('neúspěšný povel se ukáže', /-704/.test(vys('vysHint').textContent), true);
+  check('neúspěšný povel jen stručně', vys('vysHint').textContent, 'Poslední povel se nepovedl.');
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;

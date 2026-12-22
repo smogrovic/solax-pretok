@@ -62,7 +62,7 @@ setTimeout(async () => {
 
   R.push('\\n1b) Výběr před nákupem');
   jidelnicekData = { ...JSON.parse(JSON.stringify(VZOR)), nakupPotvrzeno: false }; renderJidelnicek();
-  check('nápověda nahoře', karta.querySelector('#jidObsah').firstElementChild.classList.contains('jid-napoveda'), true);
+  check('bez nápovědy nahoře', karta.querySelector('.jid-napoveda'), null);
   check('✕ u aktivních (9), náhradní sekce se 4', karta.querySelectorAll('.jid-smazat').length + ' ' + karta.querySelectorAll('details.nahradni').length, '9 4');
   check('  náhradní dole, šedé, s Aktivovat', [...karta.querySelectorAll('.jid-sekce')].pop().textContent + ' ' + getComputedStyle(karta.querySelector('details.nahradni .jid-hlava')).opacity + ' ' + karta.querySelectorAll('.jid-aktivovat').length, 'Náhradní jídla 0.5 4');
   check('  náhradní bez odškrtávání', karta.querySelector('details.nahradni .nakup-odskrt'), null);

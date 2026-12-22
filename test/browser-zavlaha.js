@@ -83,21 +83,18 @@ setTimeout(async () => {
   check('zastavení nejde zmáčknout', stopBtn.disabled, true);
   check('řada nejde spustit', serieBtn.disabled, true);
   check('žádné zóny se nekreslí', radky().length, 0);
-  check('řekne se, kde most běží',
-    document.getElementById('zavlahaHint').textContent.includes('zavlaha-most.js'), true);
 
   R.push('\\n2) Zóny se berou z hlášení mostu');
   zive();
-  check('kreslí se osm zón', radky().length, 8);
+  check('kreslí se sedm zón (osmá není zapojená)', radky().length, 7);
+  check('  bez křížků', document.querySelectorAll('.zavlaha-skryt').length, 0);
   check('pojmenovaná zóna má jméno', jmena()[0], 'Trávník dole');
   check('  i ta sedmá', jmena()[6], 'Dopouštění retenčky');
   // Zóna, kterou nikdo nepojmenoval, se nesmí vydávat za jinou
   check('nepojmenovaná je Zóna N', jmena()[2], 'Zóna 3');
-  check('osmá taky', jmena()[7], 'Zóna 8');
   check('kontrolka není červená', svetlo.classList.contains('off'), false);
   check('stav říká, že nic neběží', stavEl.textContent, 'nic neběží');
-  check('meta zná ovladač', metaEl.textContent.includes('ESP-TM2'), true);
-  check('  i počet zón', metaEl.textContent.includes('zón 8'), true);
+  check('  bez typu ovladače a počtu zón', /ESP|zón/.test(metaEl.textContent), false);
   check('  i čidlo', metaEl.textContent.includes('dešťové čidlo suché'), true);
   check('tlačítka jdou mačkat', radky()[0].querySelector('.zavlaha-pustit').disabled, false);
 
@@ -105,7 +102,7 @@ setTimeout(async () => {
   // vykreslené — a právě tehdy nesmí jít zmáčknout, jinak povel spadne do prázdna.
   R.push('\\n2b) Most ztichl, zóny zůstaly');
   zive({ zive: false, kdy: Date.now() - 600000 });
-  check('zóny se pořád kreslí', radky().length, 8);
+  check('zóny se pořád kreslí', radky().length, 7);
   check('ale pustit nejdou', radky().every(r => r.querySelector('.zavlaha-pustit').disabled), true);
   check('ani vybrat minuty', vybery().every(v => v.disabled), true);
   check('ani zastavit', stopBtn.disabled, true);
@@ -171,15 +168,15 @@ setTimeout(async () => {
   R.push('\\n6) Přejmenování zóny');
   POSLANO.length = 0;
   ZADANO = 'Záhon u plotu';
-  radky()[7].querySelector('.zavlaha-jmeno').click();
+  radky()[6].querySelector('.zavlaha-jmeno').click();
   await pockej();
   check('jde to na jména', POSLANO[0].url, '/api/zavlaha/nazvy');
-  check('  se zónou jako klíčem', Object.keys(POSLANO[0].telo.nazvy)[0], '8');
-  check('  a novým jménem', POSLANO[0].telo.nazvy['8'], 'Záhon u plotu');
+  check('  se zónou jako klíčem', Object.keys(POSLANO[0].telo.nazvy)[0], '7');
+  check('  a novým jménem', POSLANO[0].telo.nazvy['7'], 'Záhon u plotu');
   // Zrušené okénko nesmí zónu přejmenovat na prázdno
   POSLANO.length = 0;
   ZADANO = null;
-  radky()[7].querySelector('.zavlaha-jmeno').click();
+  radky()[6].querySelector('.zavlaha-jmeno').click();
   await pockej();
   check('zrušené okénko nic nepošle', POSLANO.length, 0);
   ZADANO = 'Nové jméno';
@@ -250,42 +247,13 @@ setTimeout(async () => {
 
   R.push('\\n7b) Schování zóny');
   zive({ skryte: [8] });
-  check('schovaná se nekreslí', radky().length, 7);
-  check('  a v seznamu chybí', jmena().includes('Zóna 8'), false);
-  check('dole je chip', chipy().length, 1);
-  check('  se jménem zóny', chipy()[0].textContent, 'Zóna 8');
-  check('nápověda mluví o křížku',
-    document.getElementById('zavlahaHint').textContent.includes('křížkem schováš'), true);
-
-  POSLANO.length = 0;
-  radky()[2].querySelector('.zavlaha-skryt').click();
-  await pockej();
-  check('křížek jde na schování', POSLANO[0].url, '/api/zavlaha/skryt');
-  check('  se správnou zónou', POSLANO[0].telo.zona, 3);
-  check('  a schovat znamená true', POSLANO[0].telo.skryt, true);
-
+  check('nezapojená osmička není ani ve schovaných', chipy().length, 0);
+  zive({ skryte: [3] });
+  check('dřív schovaná zóna jde vrátit', radky().length + ' ' + chipy().map(c => c.textContent).join(), '6 Zóna 3');
   POSLANO.length = 0;
   chipy()[0].click();
   await pockej();
-  check('chip zónu vrací', POSLANO[0].telo.skryt, false);
-  check('  a je to ta schovaná', POSLANO[0].telo.zona, 8);
-  check('vracení se na nic neptá', POSLANO.length, 1);
-
-  // Schovat omylem by šlo snadno, křížek je malý
-  POTVRZENO = false;
-  POSLANO.length = 0;
-  radky()[0].querySelector('.zavlaha-skryt').click();
-  await pockej();
-  check('bez potvrzení se neschovává', POSLANO.length, 0);
-  POTVRZENO = true;
-
-  // Rozvrh je v ovladači a ten o schování neví — když schovaná zóna běží, musí být vidět
-  zive({ skryte: [8], stav: { model: 'ESP-TM2', zony: ZONY, bezi: [8], zavlazuje: true, destak: false, odklad: 0 } });
-  check('běžící schovaná je pořád ve stavu', stavEl.textContent, 'Zóna 8');
-
-  zive({ skryte: [8], zive: false, kdy: Date.now() - 600000 });
-  check('bez mostu nejde schovat', radky()[0].querySelector('.zavlaha-skryt').disabled, true);
-  check('  ani vrátit', chipy()[0].disabled, true);
+  check('chip zónu vrací', POSLANO[0].telo.zona + ' ' + POSLANO[0].telo.skryt, '3 false');
 
   R.push('\\n7c) Historie běhu');
   const DNY = [
@@ -294,23 +262,20 @@ setTimeout(async () => {
   ];
   zive({ dny: DNY });
   const dnes = karta('zavlahaDnes');
-  check('dnešní karta má řádek na zónu a součet', dnes.length, 9);
+  check('dnešní karta má řádek na zónu a součet', dnes.length, 8);
   check('minuty se sčítají', dnes[0], 'Trávník dole = 10 min');
   // Krátké ruční puštění nesmí zmizet v zaokrouhlení na nulu
   check('dvacet vteřin je <1 min', dnes[2], 'Zóna 3 = <1 min');
   check('zóna, co neběžela, má pomlčku', dnes[1], 'Trávník nahoře A = –');
-  check('dole je součet', dnes[8], 'Celkem = 10 min');
+  check('dole je součet', dnes[7], 'Celkem = 10 min');
 
   const tyden = karta('zavlahaTyden');
   // Včerejšek se počítá jen do sedmidenní karty, ne do dnešní
   check('týden sečte i včerejšek', tyden[0], 'Trávník dole = 30 min');
-  check('  a součet s ním', tyden[8], 'Celkem = 30 min');
+  check('  a součet s ním', tyden[7], 'Celkem = 30 min');
 
-  // Schovaná zóna se ukáže jen tehdy, když nějaký čas má
-  zive({ skryte: [8], dny: DNY });
-  check('schovaná bez času v historii není', karta('zavlahaDnes').length, 8);
   zive({ skryte: [8], dny: [{ d: dnesni(), zony: { 8: 300000 } }] });
-  check('schovaná s časem se ukáže', karta('zavlahaDnes').some(r => r.startsWith('Zóna 8')), true);
+  check('osmička není ani v historii', karta('zavlahaDnes').some(r => r.startsWith('Zóna 8')), false);
 
   zive({ dny: [] });
   check('bez dat je všude pomlčka', karta('zavlahaDnes')[0], 'Trávník dole = –');

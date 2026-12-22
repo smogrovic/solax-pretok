@@ -3593,9 +3593,9 @@ function terminyVychozi() {
 // od registrace, pak po 2. Data doplní uživatel v appce (VIN do repozitáře nepatří).
 function terminyKartaI5() {
   return { id: 'i5', nazev: 'BMW i5', ikona: '🚗',
-    udaje: 'Elektro — bez oleje a bez dálniční známky',
+    udaje: 'Pojišťovna: Direct\nElektro — bez oleje a bez dálniční známky',
     terminy: [{ ...terminStk('i5', null), pozn: 'první po 4 letech od registrace, pak každé 2 roky' },
-      { id: 'i5-poj', nazev: 'Pojištění', datum: null, opakovani: 0, pozn: '' }] };
+      { id: 'i5-poj', nazev: 'Pojištění', datum: '2027-12-22', opakovani: 0, pozn: 'Direct' }] };
 }
 const TERMINY_OSOBY = ['Lukáš', 'Zuzka', 'Miky', 'Elenka'];
 // Olej: po roce (nebo po kilometrech — ty hlídá člověk). Hotovo zapíše do údajů
@@ -3642,6 +3642,16 @@ const TERMINY_MIGRACE = {
     if (t.karty.some(k => k.id === 'i5' || /\bi5\b/i.test(k.nazev || ''))) return;
     const i = t.karty.findIndex(k => k.id === 'vw');
     t.karty.splice(i >= 0 ? i + 1 : t.karty.length, 0, terminyKartaI5());
+  },
+  // Pojištění i5: Direct do 22. 12. 2027 (uživatel 22. 12. 2026)
+  i5pojisteni(t) {
+    const k = t.karty.find(x => x.id === 'i5');
+    if (!k) return;
+    let x = k.terminy.find(y => y.id === 'i5-poj' || /^pojištění$/i.test(y.nazev));
+    if (!x) k.terminy.push(x = { id: 'i5-poj', nazev: 'Pojištění', opakovani: 0 });
+    x.datum = '2027-12-22';
+    x.pozn = 'Direct';
+    k.udaje = terminyUdajNastav(k.udaje, 'Pojišťovna', 'Direct');
   },
 };
 // STK jako opakovaný termín (2 roky auta, 4 motorka) se zápisem „Poslední STK“
@@ -3698,7 +3708,8 @@ function terminyData() {
   }
   // VIN i5 z Render → Environment (I5_VIN) do údajů karty, ať jde kopírovat jako
   // u ostatních aut. Do repozitáře VIN nepatří (je veřejný). Jen když tam ještě není.
-  const vinI5 = (process.env.I5_VIN || '').trim().toUpperCase();
+  // Bez proměnné se vezme VIN, který BMW CarData vrátilo k napojenému i5.
+  const vinI5 = String(process.env.I5_VIN || (state.bmwOauth && state.bmwOauth.vinEv) || '').trim().toUpperCase();
   const i5 = /^[A-HJ-NPR-Z0-9]{17}$/.test(vinI5) && t.karty.find(k => k.id === 'i5');
   if (i5 && !/^\s*VIN\s*:/im.test(i5.udaje || '')) i5.udaje = terminyUdajNastav(i5.udaje, 'VIN', vinI5);
   const ock = t.karty.find(k => k.id === 'ockovani');
@@ -14487,6 +14498,37 @@ app.post('/api/parkovani/uc', (req, res) => {
 
 if (KAMERY_KLIC) scheduleEvery(() => { parkVyfot(); }, PARK_INTERVAL_MS, 135000);
 
+// ---------- Log problémů: co zrovna nejde ----------
+// Hlášky o chybách se na kartách neukazují (přání uživatele 22. 12. 2026) — karta řekne
+// jen „offline" a důvod je tady. Jednou za minutu se projdou stavy všech napojení.
+function problemyZeStavu(now = Date.now()) {
+  const st = k => (state[k] && state[k].error) || null;
+  const tuya = st('heatpump');
+  // [klíč, zdroj, co nejde (null = v pořádku)]
+  const stavy = [
+    ['stav:wallbox', 'Wallbox', wallboxEnabled ? st('wallbox') : null],
+    ['stav:infigy', 'Infigy', st('infigy')],
+    ['stav:klima', 'Klimatizace (Panasonic)', st('aircon')],
+    ['stav:huum', 'Sauna HUUM', st('huum')],
+    ['stav:sauna', 'Měřák sauny', st('sauna')],
+    // Odpovědi Tuyi si s podrobnostmi zapisuje tuyaFetch; tady jen výpadek spojení
+    ['stav:tuya', 'Tuya (bazén)', tuya && !/^Tuya/.test(tuya) ? tuya : null],
+    ['log:Kalendář', 'Kalendář (iCloud)', state.calendar && state.calendar.error],
+    ['stav:sekacka', 'Sekačka (Anthbot)', state.sekacka && state.sekacka.potiz],
+    ['stav:bmw', 'BMW CarData', bmwPrihlasen() ? bmwChyba : null],
+    ['stav:vw', 'VW (most na NASu)', autoStav && autoStav.chyba],
+    // Mosty na NASu: ozval se od startu serveru a teď mlčí
+    ['most:vysavac', 'Vysavač', vysavacKdy && !vysavacZive(now) ? 'most na NASu (vysavac-most.js) se neozývá' : null],
+    ['most:zavlaha', 'Závlaha', zavlahaKdy && !zavlahaZive(now) ? 'most na NASu (zavlaha-most.js) se neozývá' : null],
+    ['most:vw', 'VW', autoKdy && !autoZive(now) ? 'most na NASu (auto-most.js) se neozývá' : null],
+    ['most:kamery', 'Kamery', kameryMostKdy && !kameryZive(now) ? 'most na NASu (kamery-most.js) se neozývá' : null]
+  ];
+  for (const [klic, zdroj, zprava] of stavy) {
+    if (zprava) problem(klic, { zdroj, zprava }, now); else problemOk(klic, now);
+  }
+}
+scheduleEvery(() => { problemyZeStavu(); }, 60000, 60000);
+
 // ---------- Log problémů: čtení a mazání z appky ----------
 app.get('/api/problemy', (req, res) => {
   if (!requireAuth(req, res)) return;
@@ -15056,6 +15098,11 @@ app.post('/api/vysavac/stav', (req, res) => {
   } else problemOk('vysavac');
   if (stav.posledniPovel && stav.posledniPovel.ok === false && !(vysavacStav && vysavacStav.posledniPovel
       && vysavacStav.posledniPovel.zprava === stav.posledniPovel.zprava)) {
+    // Chybové kódy cloudu Xiaomi (MIoT) — most posílá jen číslo
+    const kod = (/kód (-?\d+)/.exec(stav.posledniPovel.zprava || '') || [])[1];
+    const rada = { '-704042011': 'cloud Xiaomi se k vysavači nedovolal; když to trvá, vysavač vypni a zapni',
+      '-704083036': 'vysavač neodpověděl včas, zkus to za chvíli znovu' }[kod];
+    if (rada) stav.posledniPovel.zprava += ` — ${rada}`;
     problem('vysavac-povel', { zdroj: 'Vysavač — povel', zprava: `${stav.posledniPovel.typ}: ${stav.posledniPovel.zprava || 'selhal'}` });
   }
   vysavacStav = stav;
