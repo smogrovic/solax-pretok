@@ -62,7 +62,7 @@
   solinatorPct, voda/venku min–max) a ruční zápisy `state.bazenZapisy` (pH, Cl, Solinátor %) z karty
   „Voda v bazénu — zápis" na stránce Bazén. Cíl: nastavení Solinátoru podle teploty a používání.
   **Zastřešení z kamery Zahrada** (`krytVyfot` / `krytRozpoznej`): každých 5 min si server řekne
-  mostu o snímek, ořízne na výřez s bazénem (`KRYT_VYREZ`, env `BAZEN_VYREZ`) a zmenší na mřížku 24×14 barev (jpeg-js) a porovná s naučenými vzorky (tlačítka
+  mostu o snímek, ořízne na výřez s bazénem (`KRYT_VYREZ`, env `BAZEN_VYREZ`) a zmenší na mřížku 24×14 barev (jpeg-js) a porovná hrany s naučenými vzorky (tlačítka
   „Teď je otevřeno/zavřeno" na stránce Bazén). Žádná AI, snímek se neukládá. Minuty otevřeno →
   `bazenDny.otevrenoMin`. Naplno až v létě (v zimě je bazén vypuštěný).
   Bazén má **25 m³** vody (`BAZEN_OBJEM_M3`, v exportu `bazen.objemM3`). Po hodinách v `zaznamy`:
@@ -91,9 +91,12 @@
   (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek
   `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
   zásuvky (zatím neřídí). Základní vzorky z fotek uživatele jsou v `data/park-vzorky.json` (jen mřížky, vypnout
-  `PARK_ZAKLAD=0`); noční černobílé snímky se porovnávají jen s nočními (`parkNoc`), jeden naučený stav platí jen při
-  velké podobnosti. Data z učení obou kamer kopíruje tlačítko v kartě Kamery (`/api/kamery/uceni`, formát je
-  v poli `navod`): až je uživatel pošle, navrhnout a natvrdo nastavit rozpoznávání. **Chybí noční snímky:** BMW na místě, prázdné místo VW, i5 ve dne (zatím 420d) — uživatel pošle/naučí.
+  `PARK_ZAKLAD=0`), zastřešení v `data/kryt-vzorky.json`. **Od 23. 12. 2026 se neporovnávají barvy, ale hrany**
+  (`hranyVektor`, `hranyRozhodni`): den zvlášť od tmy (`parkSvetlo`); „tma“ = černobílý noční obraz i barevný večer pod
+  **lampou na pohybové čidlo**, která kameru přepíná tam a zpět; skoro černý snímek při přepínání se zahodí. Stav, který
+  pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 5 snímků. Nabíjení ze zásuvky =
+  VW doma, z wallboxu = i5 doma (`parkPodleNabijeni`). Data z učení kopíruje tlačítko v kartě Kamery
+  (`/api/kamery/uceni`, formát v poli `navod`). **Chybí:** v noci bez VW, v noci prázdno, bazén otevřený v noci.
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
   a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.

@@ -14179,7 +14179,7 @@ if (kameryUklidTimer.unref) kameryUklidTimer.unref();
 // průměrné barvy políček. Snímek se hned zahodí, ukládá se jen ta mřížka.
 //
 // Učení: v appce „Teď je otevřeno" / „Teď je zavřeno" → vyfotí se snímek a uloží
-// jako vzorek. Políčka, kde se otevřeno a zavřeno liší nejvíc, si appka vybere sama
+// jako vzorek. Porovnávají se hrany (kde se mění jas), ne barvy — viz hranyVektor
 // (to je bazén); zbytek obrazu (stromy, nebe, světlo) se nepočítá. Čím víc vzorků
 // za různého světla (slunce, zataženo, večer), tím spolehlivější.
 // Den si sčítá minuty otevřeno (bazenDnes.otevrenoMin → denní řada bazenDny).
@@ -14187,7 +14187,6 @@ const KRYT_KAMERA = (process.env.BAZEN_KAMERA || 'Zahrada').trim().toLowerCase()
 const KRYT_INTERVAL_MS = 5 * 60000;
 const KRYT_SLOUPCU = 24, KRYT_RADKU = 14;
 const KRYT_VZORKU_MAX = 15;              // na každý stav (vzorek ~1,3 kB v záloze)
-const KRYT_MASKA_PODIL = 0.4;            // tolik políček výřezu s největším rozdílem se porovnává
 // Výřez s bazénem v záběru kamery Zahrada (podíly šířky a výšky: vlevo, nahoře, vpravo,
 // dole) — podle snímku od uživatele 18. 12. 2026. Mřížka 24 × 14 jde jen přes něj.
 // Jiný výřez: BAZEN_VYREZ="0.40,0.08,0.88,0.45" v Render env (pak smazat vzorky).
@@ -14197,7 +14196,6 @@ const KRYT_VYREZ = (() => {
     ? v : [0.40, 0.082, 0.876, 0.445];
 })();
 const KRYT_VERZE = 2;                    // vzorky ze starší verze (celý záběr) se zahodí
-const KRYT_NEJISTE_POMER = 1.15;         // vzdálenosti si jsou moc blízko → nevíme
 const KRYT_CEKA_MS = 60000;
 // Učení: snímek se vyfotí až 30 s po zmáčknutí — zastřešení se mezitím dojede
 // a snímek, který už byl na cestě (někdo se díval na kamery), se nepoužije
@@ -14249,41 +14247,59 @@ function krytRozbal(m) {
   return out;
 }
 
-// Políčko → [r, g, jas]: barva nezávislá na jasu + jas vůči celému snímku, ať
-// slunce a mrak nehrají roli
-function krytZnaky(mrizka) {
-  mrizka = krytRozbal(mrizka);
-  const jas = mrizka.map(([r, g, b]) => r + g + b);
-  const prumer = jas.reduce((a, x) => a + x, 0) / jas.length || 1;
-  return mrizka.map(([r, g, b], i) => {
-    const s = r + g + b || 1;
-    return [r / s, g / s, jas[i] / prumer / 3];
-  });
+// ---- Porovnání podle hran (zastřešení i parkování, od 23. 12. 2026) ----
+// Neporovnávají se barvy, ale kde a jak se mění jas mezi sousedními políčky: obrys auta nebo
+// krytu je stejný v slunci, mraku i pod lampou. Na datech od uživatele vyšel rozdíl dvou
+// snímků téhož stavu většinou do 0,15 a různých stavů nad 0,6 (0 = stejné, 1 = nesouvisí).
+function hranyVektor(mrizka, sirka, pol) {
+  const L = krytRozbal(mrizka).map(([r, g, b]) => Math.log((r + g + b) / 3 + 8));
+  const h = i => (L[i] === undefined ? null : L[i]);
+  const v = [];
+  for (const i of pol) {
+    const s = i % sirka;
+    v.push(L[s < sirka - 1 ? i + 1 : i] - L[s > 0 ? i - 1 : i], (h(i + sirka) ?? L[i]) - (h(i - sirka) ?? L[i]));
+  }
+  const prumer = v.reduce((a, x) => a + x, 0) / v.length;
+  const sm = Math.sqrt(v.reduce((a, x) => a + (x - prumer) ** 2, 0) / v.length) || 1;
+  return v.map(x => (x - prumer) / sm);
 }
-const krytVzdal = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const hranyRozdil = (a, b) => 1 - a.reduce((s, x, i) => s + x * b[i], 0) / a.length;
 
-// Políčka, kde se otevřeno a zavřeno nejvíc liší (průměry obou skupin)
-function krytMaska(vzorky) {
-  const skup = st => vzorky.filter(v => v.stav === st).map(v => krytZnaky(v.m));
-  const o = skup('otevreno'), z = skup('zavreno');
-  if (!o.length || !z.length) return null;
-  const prumer = sk => sk[0].map((_, i) => [0, 1, 2].map(k => sk.reduce((a, x) => a + x[i][k], 0) / sk.length));
-  const po = prumer(o), pz = prumer(z);
-  const rozdil = po.map((x, i) => [krytVzdal(x, pz[i]), i]).sort((a, b) => b[0] - a[0]);
-  return rozdil.slice(0, Math.max(4, Math.round(rozdil.length * KRYT_MASKA_PODIL))).map(x => x[1]);
+// Dvě skupiny vzorků (ano / ne) → { ano: true/false/null, jistota, odhad }. Když je pro tohle
+// světlo naučený jen jeden stav: podobný snímek = ten stav; úplně jiný snímek = opačný,
+// ale jen s `opak` a jako odhad (musí vydržet déle, viz parkZapis).
+function hranyRozhodni(vektor, ano, ne, opak = false) {
+  const dA = Math.min(...ano.map(v => hranyRozdil(vektor, v))), dN = Math.min(...ne.map(v => hranyRozdil(vektor, v)));
+  const nejbliz = Math.max(0.001, Math.min(dA, dN));
+  if (!ano.length || !ne.length) {
+    if (nejbliz < 0.35) return { ano: ano.length > 0, jistota: 0.7 };
+    if (opak && nejbliz > 0.75 && Number.isFinite(nejbliz)) return { ano: !ano.length, jistota: 0.4, odhad: true };
+    return { ano: null, jistota: 0 };
+  }
+  const pomer = Math.max(0.001, dA, dN) / nejbliz;
+  if (nejbliz > 0.6 || pomer < 1.3) return { ano: null, jistota: 0 };
+  return { ano: dA < dN, jistota: Math.round(Math.min(1, pomer - 1) * 100) / 100 };
+}
+// Černobílý obraz = noční infračervené světlo kamery
+function mrizkaCernobila(mrizka) {
+  const m = krytRozbal(mrizka);
+  return m.reduce((a, b) => a + (Math.max(...b) - Math.min(...b)) / (Math.max(...b) || 1), 0) / m.length < 0.03;
 }
 
-// Snímek → { stav, jistota } podle nejbližších vzorků (jen políčka bazénu)
-function krytRozpoznej(mrizka, vzorky = state.bazenKrytVzorky) {
-  const maska = krytMaska(vzorky);
-  if (!maska) return { stav: null, jistota: 0 };
-  const zn = krytZnaky(mrizka);
-  const d = v => { const vz = krytZnaky(v.m); return maska.reduce((a, i) => a + krytVzdal(zn[i], vz[i]), 0) / maska.length; };
-  const nej = st => Math.min(...vzorky.filter(v => v.stav === st).map(d));
-  const dO = nej('otevreno'), dZ = nej('zavreno');
-  const stav = dO < dZ ? 'otevreno' : 'zavreno';
-  const pomer = Math.max(dO, dZ) / Math.max(1e-6, Math.min(dO, dZ));
-  return { stav: pomer < KRYT_NEJISTE_POMER ? null : stav, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
+// Základní vzorky od uživatele (18.–22. 12. 2026), jen mřížky barev; platí pro výchozí výřez
+const KRYT_ZAKLAD = (() => {
+  if (process.env.BAZEN_VYREZ || process.env.KRYT_ZAKLAD === '0') return [];
+  try { return require('./data/kryt-vzorky.json'); } catch { return []; }
+})();
+const KRYT_POLICKA = Array.from({ length: KRYT_SLOUPCU * KRYT_RADKU }, (_, i) => i)
+  .filter(i => { const r = Math.floor(i / KRYT_SLOUPCU), s = i % KRYT_SLOUPCU; return r > 1 && r < KRYT_RADKU - 2 && s > 0 && s < KRYT_SLOUPCU - 2; });
+
+// Snímek → { stav, jistota }. Noční (černobílé) snímky jen proti nočním.
+function krytRozpoznej(mrizka, vzorky = [...KRYT_ZAKLAD, ...state.bazenKrytVzorky]) {
+  const noc = mrizkaCernobila(mrizka), v = m => hranyVektor(m, KRYT_SLOUPCU, KRYT_POLICKA);
+  const skup = st => vzorky.filter(x => x.stav === st && mrizkaCernobila(x.m) === noc).map(x => v(x.m));
+  const r = hranyRozhodni(v(mrizka), skup('otevreno'), skup('zavreno'));
+  return { stav: r.ano === null ? null : r.ano ? 'otevreno' : 'zavreno', jistota: r.jistota };
 }
 
 // Rozpoznání beze změny se appce posílá nejvýš jednou za 5 min (ať ví, že je čerstvé) a do
@@ -14338,14 +14354,14 @@ function rozpoznaniExport(now = Date.now()) {
     parkovani: {
       sirka: PARK_SLOUPCU, vyska: PARK_RADKU, mista: PARK_MISTA, zakladnich: PARK_ZAKLAD.length,
       ted: { vw: state.parkovani.vw, bmw: state.parkovani.bmw, kdy: state.parkovani.kdy || null },
-      snimky: [...park.map((v, i) => ({ t: v.t, stitek: v.stitek, noc: parkNoc(v.m), appka: st(parkRozpoznej(krytRozbal(v.m), [...PARK_ZAKLAD, ...bez(park, i)])) })),
-        ...hist('park').map(x => ({ t: x.t, historie: x.proc, noc: parkNoc(x.m), appka: x.vysledek }))],
+      snimky: [...park.map((v, i) => ({ t: v.t, stitek: v.stitek, svetlo: parkSvetlo(v.m), appka: st(parkRozpoznej(krytRozbal(v.m), [...PARK_ZAKLAD, ...bez(park, i)])) })),
+        ...hist('park').map(x => ({ t: x.t, historie: x.proc, svetlo: parkSvetlo(x.m), appka: x.vysledek }))],
       mrizky: mrizkyZabal([...park, ...hist('park')].map(v => v.m))
     },
     zastreseni: {
       sirka: KRYT_SLOUPCU, vyska: KRYT_RADKU, vyrez: KRYT_VYREZ,
       ted: { stav: state.bazenKryt.stav, kdy: state.bazenKryt.kdy || null },
-      snimky: [...kryt.map((v, i) => ({ t: v.t, stitek: v.stav, appka: krytRozpoznej(krytRozbal(v.m), bez(kryt, i)).stav })),
+      snimky: [...kryt.map((v, i) => ({ t: v.t, stitek: v.stav, appka: krytRozpoznej(krytRozbal(v.m), [...KRYT_ZAKLAD, ...bez(kryt, i)]).stav })),
         ...hist('kryt').map(x => ({ t: x.t, historie: x.proc, appka: x.vysledek }))],
       mrizky: mrizkyZabal([...kryt, ...hist('kryt')].map(v => v.m))
     }
@@ -14360,7 +14376,8 @@ app.get('/api/kamery/uceni', (req, res) => {
 function krytZapis(vysledek, now = Date.now()) {
   const k = state.bazenKryt;
   const dt = k.kdy ? Math.min(now - k.kdy, 2 * KRYT_INTERVAL_MS) : 0;
-  if (k.stav === 'otevreno' && dt > 0) {
+  // Nejistý snímek (třeba v noci) minuty nepřičítá — jinak by zapomenuté „otevřeno" běželo do rána
+  if (k.stav === 'otevreno' && vysledek.stav !== null && dt > 0) {
     const d = pragueDateString(now);
     if (!state.bazenDnes || state.bazenDnes.d !== d) {
       state.bazenDnes = { d, vN: 0, vSum: 0, vMin: null, vMax: null, tMin: null, tMax: null };
@@ -14511,7 +14528,7 @@ const parkPolygon = (env, vychozi) => {
 };
 const PARK_MISTA = {
   vw: parkPolygon('PARK_VW', [[0.07, 0.54], [0.23, 0.15], [0.80, 0.53], [0.65, 0.99], [0.38, 0.99]]),
-  bmw: parkPolygon('PARK_BMW', [[0.39, 0.06], [0.85, 0.14], [0.78, 0.44]]),
+  bmw: parkPolygon('PARK_BMW', [[0.36, 0.10], [0.45, 0.04], [0.80, 0.08], [0.84, 0.30], [0.78, 0.42], [0.60, 0.40]]),
 };
 const PARK_STITKY = { nic: { vw: false, bmw: false }, obe: { vw: true, bmw: true },
   vw: { vw: true, bmw: false }, bmw: { vw: false, bmw: true } };
@@ -14562,40 +14579,47 @@ function parkMrizka(jpeg) {
   return out;
 }
 
-// Základní vzorky ze snímků od uživatele (21.–22. 12. 2026: den, svítání, noc), jen mřížky barev.
+// Základní vzorky od uživatele (21.–23. 12. 2026: den, svítání, noc, večer pod lampou), jen mřížky barev.
 // Přidávají se k naučeným. Kdyby se kamera posunula: PARK_ZAKLAD=0 a naučit znovu.
 const PARK_ZAKLAD = (() => {
   if (process.env.PARK_ZAKLAD === '0') return [];
   try { return require('./data/park-vzorky.json'); } catch { return []; }
 })();
-const PARK_PODOBNY = 0.07;    // přísně: radši nevíme (stav zůstane) než špatně
-// V noci kamera svítí infračerveně a obraz je černobílý — s denními vzorky se nedá porovnat
-// (prázdné místo BMW by vyšlo jako obsazené), proto se bere jen stejný druh snímku.
-function parkNoc(mrizka) {
-  const m = krytRozbal(mrizka);
-  return m.reduce((a, b) => a + (Math.max(...b) - Math.min(...b)) / (Math.max(...b) || 1), 0) / m.length < 0.03;
+// Druh světla: 'den', nebo 'tma' = noční černobílý obraz i barevný večer pod lampou (spíná ji
+// pohybové čidlo a kamera s ní přeskočí na barvu a zpátky — pozná se podle tmavé ulice vlevo
+// nahoře). Porovnává se jen stejný druh. null = kamera se zrovna přepíná, snímek se nepočítá.
+function parkSvetlo(mrizka) {
+  const jas = krytRozbal(mrizka).map(([r, g, b]) => (r + g + b) / 3);
+  if (jas.reduce((a, x) => a + x, 0) / jas.length < 45) return null;
+  if (mrizkaCernobila(mrizka)) return 'tma';
+  let ulice = 0;
+  for (let r = 1; r <= 5; r++) for (let s = 0; s <= 4; s++) ulice += jas[r * PARK_SLOUPCU + s] / 25;
+  return ulice < 60 ? 'tma' : 'den';
 }
 
-// Jedno místo: { stoji: true/false/null, jistota } podle nejbližších vzorků
-function parkMisto(misto, zn, vzorky) {
-  const pol = PARK_POLICKA[misto];
-  const d = v => { const vz = krytZnaky(v.m); return pol.reduce((a, i) => a + krytVzdal(zn[i], vz[i]), 0) / pol.length; };
-  const s = vzorky.filter(v => v[misto]).map(d), p = vzorky.filter(v => !v[misto]).map(d);
-  if (!pol.length || (!s.length && !p.length)) return { stoji: null, jistota: 0 };
-  // Pro tohle světlo je naučený jen jeden stav: platí, jen když je snímek hodně podobný, jinak nevíme
-  if (!s.length || !p.length) return Math.min(...s, ...p) < PARK_PODOBNY ? { stoji: !!s.length, jistota: 0.5 } : { stoji: null, jistota: 0 };
-  const dS = Math.min(...s), dP = Math.min(...p);
-  const pomer = Math.max(dS, dP) / Math.max(1e-6, Math.min(dS, dP));
-  return { stoji: pomer < KRYT_NEJISTE_POMER ? null : dS < dP, jistota: Math.round(Math.min(1, (pomer - 1) / 0.5) * 100) / 100 };
-}
+// Každé místo zvlášť: { stoji: true/false/null, jistota, odhad }
 function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
-  const zn = krytZnaky(mrizka), noc = parkNoc(mrizka);
-  vzorky = vzorky.filter(v => parkNoc(v.m) === noc);
-  return { vw: parkMisto('vw', zn, vzorky), bmw: parkMisto('bmw', zn, vzorky) };
+  const svetlo = parkSvetlo(mrizka);
+  const stejne = svetlo ? vzorky.filter(v => parkSvetlo(v.m) === svetlo) : [];
+  const misto = m => {
+    if (!stejne.length || !PARK_POLICKA[m].length) return { stoji: null, jistota: 0 };
+    const vek = x => hranyVektor(x, PARK_SLOUPCU, PARK_POLICKA[m]);
+    const r = hranyRozhodni(vek(mrizka), stejne.filter(v => v[m]).map(v => vek(v.m)), stejne.filter(v => !v[m]).map(v => vek(v.m)), true);
+    return { stoji: r.ano, jistota: r.jistota, ...(r.odhad ? { odhad: true } : {}) };
+  };
+  return { vw: misto('vw'), bmw: misto('bmw') };
+}
+// Co zrovna nabíjí, to doma stojí, i kdyby obraz mátl: VW v zásuvce, i5 na wallboxu
+function parkPodleNabijeni(v) {
+  if (typeof vwZasuvkaW === 'function' && vwZasuvkaW() > 300) v.vw = { stoji: true, jistota: 1 };
+  if (typeof wallboxWatts === 'function' && wallboxWatts() > 300) v.bmw = { stoji: true, jistota: 1 };
+  return v;
 }
 
-// Změna platí až po dvou stejných snímcích za sebou (~1 min) — projíždějící auto, člověk nebo
-// světla v jednom snímku stav nepřepnou. Učení a první rozpoznání platí hned.
+// Změna platí až po dvou stejných snímcích (~1 min) — projíždějící auto, člověk nebo rozsvícené
+// světlo v jednom snímku stav nepřepnou. Odhad (jen „vypadá to úplně jinak") musí vydržet pět.
+// Nejistý snímek mezi nimi se přeskočí. Učení a první rozpoznání platí hned.
+const PARK_POTVRDIT = 2, PARK_POTVRDIT_ODHAD = 5;
 const parkKandidat = { vw: null, bmw: null };
 function parkZapis(vysledek, now = Date.now(), hned = false) {
   const p = state.parkovani;
@@ -14604,8 +14628,12 @@ function parkZapis(vysledek, now = Date.now(), hned = false) {
   for (const m of ['vw', 'bmw']) {
     const r = vysledek[m];
     p['jistota' + m.toUpperCase()] = r.jistota;
-    if (r.stoji === null || r.stoji === p[m]) { parkKandidat[m] = null; continue; }
-    if (!hned && typeof p[m] === 'boolean' && parkKandidat[m] !== r.stoji) { parkKandidat[m] = r.stoji; continue; }
+    if (r.stoji === null) continue;
+    if (r.stoji === p[m]) { parkKandidat[m] = null; continue; }
+    if (!hned && (typeof p[m] === 'boolean' || r.odhad)) {
+      const k = parkKandidat[m] && parkKandidat[m].stoji === r.stoji ? parkKandidat[m] : (parkKandidat[m] = { stoji: r.stoji, n: 0 });
+      if (++k.n < (r.odhad ? PARK_POTVRDIT_ODHAD : PARK_POTVRDIT)) continue;
+    }
     parkKandidat[m] = null;
     zmena = true;
     if (p[m] !== null) addLog(`Parkování: ${m === 'vw' ? 'VW' : 'BMW i5'} ${r.stoji ? 'přijelo' : 'odjelo'} (z kamery)`);
@@ -14639,7 +14667,7 @@ function parkSnimek(id, jpeg, now = Date.now()) {
     addLog(`Parkování: naučeno „${PARK_NAZVY[stitek]}" (${Math.min(tyhle.length, PARK_VZORKU_MAX)}. vzorek)`);
     parkZapis({ vw: { stoji: st.vw, jistota: 1 }, bmw: { stoji: st.bmw, jistota: 1 } }, now, true);
   } else {
-    const v = parkRozpoznej(mrizka);
+    const v = parkPodleNabijeni(parkRozpoznej(mrizka));
     zmena = parkZapis(v, now);
     rozpoznaniPoznamenej('park', mrizka, { vw: v.vw.stoji, bmw: v.bmw.stoji }, zmena, v.vw.stoji === null || v.bmw.stoji === null, now);
   }

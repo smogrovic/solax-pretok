@@ -84,6 +84,18 @@ nadpis('2) Učení a rozpoznání při jiném světle');
   check('rozsvícená lampa mimo výřez nic nezmění', h.state.bazenKryt.stav + ' ' + (h.state.bazenKryt.jistota === pred), 'zavreno true');
 }
 
+nadpis('2a) Skutečné snímky bazénu (data/kryt-vzorky.json)');
+{
+  const h = build(), V = require('../data/kryt-vzorky.json');
+  const mriz = v => { const b = Buffer.from(v.m, 'base64'), o = []; for (let i = 0; i < b.length; i += 3) o.push([b[i], b[i + 1], b[i + 2]]); return o; };
+  const vysl = V.map((v, i) => h.api.krytRozpoznej(mriz(v), V.filter((_, j) => j !== i)).stav);
+  check('ve dne všechny správně', V.filter((v, i) => !v.co.includes('23:') && !v.co.includes('22:23') && vysl[i] !== v.stav).map(v => v.co).join(), '');
+  check('v noci nikdy opačně', V.filter((v, i) => vysl[i] !== null && vysl[i] !== v.stav).map(v => v.co).join(), '');
+  // V noci je naučené jen „zavřeno": jiný obraz = nevíme, ne „otevřeno"
+  const jiny = mriz(V[0]).map((_, i) => { const x = 20 + ((i * 7919) % 90); return [x, x, x]; });
+  check('noc a neznámý obraz → nevíme', h.api.krytRozpoznej(jiny, V).stav, null);
+}
+
 nadpis('2b) Rychlý most a učení z čerstvého snímku');
 {
   const h = build();
