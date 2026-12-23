@@ -2564,7 +2564,15 @@
   .wb-ev-soc span{color:var(--grey-text);}
   .wb-ev-bar{position:relative;height:12px;border-radius:6px;background:rgba(127,127,127,.18);}
   .wb-ev-bar div{height:100%;border-radius:6px;background:#2e9d57;width:0;}
-  .wb-ev-bar i{position:absolute;top:-3px;width:2px;height:18px;background:currentColor;}
+  /* Cíl: úchyt na ose se posouvá prstem (dotyková plocha 48 × 44, zbytek osy listuje stránky) */
+  .wb-ev-bar{margin:8px 0;}
+  .wb-ev-bar i{position:absolute;top:-16px;width:48px;height:44px;margin-left:-24px;cursor:grab;touch-action:none;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;}
+  .wb-ev-bar i::after{content:'';position:absolute;left:12px;top:10px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;
+    background:#fff;border:3px solid #2e9d57;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s;}
+  .wb-ev-bar i:focus-visible::after{box-shadow:0 0 0 3px rgba(47,111,219,.5);}
+  .wb-ev-bar.tahnu i::after{transform:scale(1.25);}
+  body.stav-z-minula .wb-ev-bar i{pointer-events:none;}
   .wb-ev-seg{display:flex;padding:3px;border-radius:10px;background:rgba(127,127,127,.16);}
   .wb-ev-seg button{flex:1;min-height:38px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:15px;color:inherit;opacity:.7;}
   .wb-ev-seg button.on{background:var(--card-bg,#fff);opacity:1;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15);}
@@ -3777,7 +3785,7 @@
         </div>
         <div class="wb-ev" id="wbEvBox" hidden>
           <div class="wb-ev-soc"><b id="wbEvSoc">Auto</b><span id="wbEvCil"></span></div>
-          <div class="wb-ev-bar"><div id="wbEvBarFill"></div><i id="wbEvBarCil"></i></div>
+          <div class="wb-ev-bar" id="wbEvBar"><div id="wbEvBarFill"></div><i id="wbEvBarCil" role="slider" tabindex="0" aria-label="Cíl nabíjení" aria-valuemin="30" aria-valuemax="100"></i></div>
           <div class="wb-ev-seg">
             <button type="button" id="wbEvAuto">Automatika</button>
             <button type="button" id="wbEvRucne">Ručně</button>
@@ -10066,9 +10074,9 @@ function renderWbEv() {
   const soc = typeof ev.soc === 'number' ? ev.soc : null;
   document.getElementById('wbEvSoc').textContent = `${ev.auto || 'Auto'} · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
   const cilTed = ev.rucne && ev.rucne.zdroj === 'hned' ? 100 : (ev.cesta && ev.prace100 ? 100 : ev.cil);
-  document.getElementById('wbEvCil').textContent = `cíl ${cilTed} %${ev.pryc ? ' · Jsme pryč' : ''}`;
+  // Během tažení (a než server potvrdí) platí to, co je pod prstem
+  wbEvCilUkaz(wbEvTah !== null ? wbEvTah : cilTed);
   document.getElementById('wbEvBarFill').style.width = (soc === null ? 0 : Math.min(100, soc)) + '%';
-  document.getElementById('wbEvBarCil').style.left = `calc(${cilTed}% - 1px)`;
   const r = ev.rucne;
   document.getElementById('wbEvAuto').classList.toggle('on', !r);
   const bR = document.getElementById('wbEvRucne');
@@ -10101,6 +10109,58 @@ function renderWbEv() {
   p100.textContent = ev.prace100 ? 'Do práce 100 % ✓' : 'Do práce 100 %';
   const h100 = document.getElementById('wbEvHned100');
   h100.classList.toggle('on', !!(r && r.zdroj === 'hned'));
+}
+// Cíl nabíjení posouvaný prstem na ose: kroky po 5 %, 30–100 %. Na server jde až po puštění.
+let wbEvTah = null;
+function wbEvCilUkaz(pct) {
+  document.getElementById('wbEvCil').textContent = `cíl ${pct} %${wbEvData && wbEvData.pryc ? ' · Jsme pryč' : ''}`;
+  const uchyt = document.getElementById('wbEvBarCil');
+  uchyt.style.left = pct + '%';
+  uchyt.setAttribute('aria-valuenow', pct);
+  uchyt.setAttribute('aria-valuetext', pct + ' %');
+}
+{
+  const osa = document.getElementById('wbEvBar'), uchyt = document.getElementById('wbEvBarCil');
+  const meze = v => Math.min(100, Math.max(30, Math.round(v / 5) * 5));
+  let prst = null, zacatek = null, casovac = null;
+  const posli = async () => {
+    await wbEvVolej('/api/wallbox/cil', { cil: wbEvTah });
+    wbEvTah = null;
+    renderWbEv();
+  };
+  const konec = (e, plati) => {
+    if (prst === null || (e && e.pointerId !== prst)) return;
+    prst = null;
+    osa.classList.remove('tahnu');
+    if (plati && wbEvTah !== null && wbEvTah !== zacatek) posli();
+    else { wbEvTah = null; renderWbEv(); }
+  };
+  uchyt.addEventListener('pointerdown', e => {
+    if (prst !== null || casovac !== null || wbEvTah !== null) return;
+    e.preventDefault();
+    prst = e.pointerId;
+    zacatek = wbEvTah = Number(uchyt.getAttribute('aria-valuenow'));
+    try { uchyt.setPointerCapture(prst); } catch {}
+    osa.classList.add('tahnu');
+  });
+  uchyt.addEventListener('pointermove', e => {
+    if (e.pointerId !== prst) return;
+    const r = osa.getBoundingClientRect();
+    wbEvTah = meze((e.clientX - r.left) / r.width * 100);
+    wbEvCilUkaz(wbEvTah);
+  });
+  uchyt.addEventListener('pointerup', e => konec(e, true));
+  uchyt.addEventListener('pointercancel', e => konec(e, false));
+  // Klávesnice: šipky po 5 %, odešle se chvíli po poslední
+  uchyt.addEventListener('keydown', e => {
+    const o = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (!o || prst !== null) return;
+    e.preventDefault(); e.stopPropagation();
+    wbEvTah = meze(Number(uchyt.getAttribute('aria-valuenow')) + o);
+    wbEvCilUkaz(wbEvTah);
+    clearTimeout(casovac);
+    casovac = setTimeout(() => { casovac = null; posli(); }, 700);
+  });
 }
 async function wbEvVolej(cesta, telo, btn) {
   if (btn) btn.disabled = true;

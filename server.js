@@ -11383,6 +11383,7 @@ app.get('/api/bazen', (req, res) => {
 //     100 %). Nabíjí se co nejpozději — nejdřív čtvrthodiny NT těsně před cestou,
 //     VT jen když NT nestačí.
 //  2. Cíl 80 % (Jsme pryč: 60 %) — na něm STOP. Limit v autě je 100 %.
+//     Cíl jde posunout prstem na ose v appce (30–100 %), platí i pro cestu do práce.
 //  3. Zima: v NT FAST, ve VT STOP.  Léto: pod 50 % FAST v NT, jinak GREEN (jen přebytek).
 const EV_KAPACITA_KWH = Number(process.env.EV_KAPACITA_KWH) || 81;
 const EV_UCINNOST = 0.9;                       // ze sítě do baterie
@@ -11400,7 +11401,12 @@ let evCizi = 0;
 function evJeI5() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
 // Wallbox nabíjí jen BMW i5 (od 19. 12. 2026; VW má vlastní nabíječku v zásuvce)
 function evAktivni() { return true; }
-function evAuto() { return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW, cil: EV_CIL_PCT }; }
+function evAuto() { return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW }; }
+// Cíl posunutý prstem na ose v appce; platí, dokud se zase neposune. „Jsme pryč" má vlastní.
+const EV_CIL_MIN_PCT = 30;
+const evCilOk = v => Number.isInteger(v) && v >= EV_CIL_MIN_PCT && v <= 100;
+function evCil() { return evCilOk(state.evCil) ? state.evCil : EV_CIL_PCT; }
+function evCilPryc() { return evCilOk(state.evCilPryc) ? state.evCilPryc : Math.min(evCil(), EV_CIL_PRYC_PCT); }
 // Baterie i5 z BMW CarData (dokud není napojené, null)
 function evSocZdroj() { return typeof evSoc === 'function' ? evSoc() : null; }
 // Teplota trakční baterie (jen i5, jen když ji auto posílá; 12V baterie ne)
@@ -11444,8 +11450,8 @@ function evCile(at = Date.now()) {
   const pryc = typeof awayActive === 'function' && awayActive(at);
   const cesta = evPristiCesta(at);
   const prace100 = !!(cesta && state.evPrace100 && state.evPrace100.cesta === cesta);
-  const cil = evAuto().cil;
-  return { zaklad: pryc ? Math.min(cil, EV_CIL_PRYC_PCT) : cil, pryc, cesta, prace100, cilCesta: prace100 ? 100 : cil };
+  const cil = evCil();
+  return { zaklad: pryc ? evCilPryc() : cil, pryc, cesta, prace100, cilCesta: prace100 ? 100 : cil };
 }
 
 // Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed
@@ -11526,7 +11532,7 @@ async function evRizeni(at = Date.now()) {
   evHlidejRucne(at);
   const t = evTarget(at);
   const p = evPayload(at);
-  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.prace100}|${p.pryc}`;
+  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.prace100}|${p.pryc}|${p.cil}|${p.cilCesta}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
   if (t.mode && state.wbLastTarget !== t.mode) {
@@ -11539,7 +11545,7 @@ async function evRizeni(at = Date.now()) {
   }
 }
 
-// Tlačítka „Do práce 100 %" a „100 % hned"
+// Tlačítka „Do práce 100 %" a „100 % hned", nebo číslo = cíl posunutý na ose
 app.post('/api/wallbox/cil', async (req, res) => {
   if (!requireAuth(req, res)) return;
   if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
@@ -11551,7 +11557,13 @@ app.post('/api/wallbox/cil', async (req, res) => {
     if (!cesta) return res.status(400).json({ error: 'V kalendáři není žádná cesta do práce.' });
     const uz = state.evPrace100 && state.evPrace100.cesta === cesta;
     state.evPrace100 = uz ? null : { cesta };
-    addLog(`Wallbox: na cestu ${fmtPragueTime(cesta)} ${uz ? 'zase 80 %' : '100 %'}`);
+    addLog(`Wallbox: na cestu ${fmtPragueTime(cesta)} ${uz ? `zase ${evCil()} %` : '100 %'}`);
+  } else if (evCilOk(cil)) {
+    // Posunutý cíl na ose: ukázaných 100 % z tlačítek tím přestává platit
+    if (typeof awayActive === 'function' && awayActive(now)) state.evCilPryc = cil; else state.evCil = cil;
+    state.evPrace100 = null;
+    if (state.wbRucne && state.wbRucne.zdroj === 'hned') evRucneZrus('posunutý cíl');
+    addLog(`Wallbox: cíl nabíjení ${cil} %`);
   } else if (cil === 'hned100') {
     if (state.wbRucne && state.wbRucne.zdroj === 'hned') {
       evRucneZrus('100 % hned zrušeno');
@@ -11565,7 +11577,7 @@ app.post('/api/wallbox/cil', async (req, res) => {
       addLog('Wallbox: 100 % hned — FAST, dokud se auto nedobije nebo neodpojí');
     }
   } else {
-    return res.status(400).json({ error: 'cil musí být prace100/hned100.' });
+    return res.status(400).json({ error: `Cíl musí být ${EV_CIL_MIN_PCT}–100 %, prace100 nebo hned100.` });
   }
   evPrevKlic = null;
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
@@ -17763,6 +17775,8 @@ function storeSnapshot() {
     problemy: state.problemy || [],
     cestySmazane: state.cestySmazane || {},
     evPrace100: state.evPrace100 || null,
+    evCil: state.evCil || null,
+    evCilPryc: state.evCilPryc || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
     bmwPopisovace: state.bmwPopisovace || {},
@@ -17898,6 +17912,7 @@ function storeApplyPrimo(p) {
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.evPrace100 && typeof p.evPrace100 === 'object' && !state.evPrace100) state.evPrace100 = p.evPrace100;
+  for (const k of ['evCil', 'evCilPryc']) if (Number.isInteger(p[k]) && p[k] >= 30 && p[k] <= 100 && !state[k]) state[k] = p[k];
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;
   if (p.sensorBaterieVarovano && typeof p.sensorBaterieVarovano === 'object') {
     state.sensorBaterieVarovano = { ...p.sensorBaterieVarovano, ...(state.sensorBaterieVarovano || {}) };

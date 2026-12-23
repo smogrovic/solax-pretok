@@ -154,6 +154,33 @@ nadpis('4) Tlačítka 100 %');
   check('  auto dobito → zpět v automatice', h.state.wbRucne, null);
 }
 
+nadpis('4a) Cíl posunutý na ose');
+{
+  const vecer = zitra('22:00'), cesta = zitra('05:00', vecer);
+  const h = build({ now: vecer, soc: 72, zima: true, cesta });
+  check('výchozí 80 % → nabíjí', h.api.evPayload().cil + ' ' + h.api.evTarget().mode, '80 fast');
+  check('posun na 70 %', (await h.volej({ cil: 70 })).s + ' ' + h.api.evPayload().cil, '200 70');
+  check('  72 % je dost → STOP', h.api.evTarget().mode + ' ' + h.api.evTarget().proc, 'stop cil');
+  check('  platí i pro cestu do práce', h.api.evPayload().cilCesta, 70);
+  await h.volej({ cil: 95 });
+  check('posun na 95 % → zase nabíjí', h.api.evTarget().mode, 'fast');
+  await h.volej({ cil: 'prace100' });
+  await h.volej({ cil: 85 });
+  check('posun zruší „Do práce 100 %"', h.api.evPayload().prace100 + ' ' + h.api.evPayload().cilCesta, 'false 85');
+  await h.volej({ cil: 'hned100' });
+  await h.volej({ cil: 75 });
+  check('  i „100 % hned"', h.state.wbRucne, null);
+  check('  v logu', h.log.some(t => /cíl nabíjení 75 %/.test(t)), true);
+  for (const x of [20, 101, 77.5, '80', null]) check('neplatný cíl ' + x + ' → 400', (await h.volej({ cil: x })).s, 400);
+  check('  a nic se nezmění', h.api.evPayload().cil, 75);
+}
+{
+  const h = build({ now: zitra('22:00'), soc: 50, pryc: true });
+  check('Jsme pryč: výchozí 60 %', h.api.evPayload().cil, 60);
+  await h.volej({ cil: 70 });
+  check('  posun platí jen pro pryč', h.api.evPayload().cil + ' ' + h.state.evCil, '70 undefined');
+}
+
 nadpis('4b) Wallbox je jen pro BMW i5');
 {
   const h = build({ now: zitra('22:00') });
