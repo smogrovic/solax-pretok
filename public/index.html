@@ -1250,6 +1250,9 @@
   .bmw-radek.pozor{color:var(--red);font-weight:600;}
   .i5-nacti{margin-top:10px;}
   .kam-uceni-btn{width:100%;margin-top:18px;}
+  /* Stav z minulého otevření, než dorazí živý: ztlumeně a bez ovládání */
+  body.stav-z-minula .slide{opacity:.6;}
+  body.stav-z-minula .slide button{pointer-events:none;}
   .bmw-meta{font-size:12px;color:var(--grey-text);margin-top:6px;}
   /* Data auta (BMW i VW stejně): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
   .bmw-blok:has(> .auto-panel){background:none;padding:0;}
@@ -3767,7 +3770,7 @@
             <div class="wb-stat-val" id="wbStatusVal">–</div>
           </div>
         </div>
-        <div class="wb-mode-toggle">
+        <div class="wb-mode-toggle" hidden>
           <span class="wb-mode-opt" id="wbModeFast">FAST</span>
           <button class="toggle-switch" id="wbAutoSwitch" aria-label="Přepnout FAST/AUTO"></button>
           <span class="wb-mode-opt" id="wbModeAuto">AUTO</span>
@@ -3787,7 +3790,7 @@
             <button type="button" id="wbEvHned100">100 % hned</button>
           </div>
         </div>
-        <div class="wb-morning" id="wbMorningBox">
+        <div class="wb-morning" id="wbMorningBox" hidden>
           <div class="wb-morning-row">
             <span class="wb-morning-label" id="wbDayTypeLabel">Pracovní den</span>
             <button class="toggle-switch" id="wbMorningSwitch" aria-label="Pracovní den / víkend"></button>
@@ -4846,6 +4849,7 @@
 // místo přihlášení otevřela znovu ona.
 async function appkaZapomen() {
   try { if ('caches' in window) await caches.delete('smg-appka'); } catch {}
+  try { if ('caches' in window) await caches.delete('smg-stav'); } catch {}
 }
 (function () {
   const puvodni = window.fetch.bind(window);
@@ -14582,6 +14586,37 @@ function applySnapshot(snap) {
   if (snap.lockEnabled === false) setLocked(false);
 }
 
+// ---- Rychlé otevření: poslední stav z minula ----
+// Než server pošle živá data, ukáže se stav z minulého otevření (ztlumený, tlačítka na
+// stránkách nejdou zmáčknout — ovládat podle starého stavu by bylo ošidné). Živý stav ho
+// hned přepíše. Uložené je to jen v tomhle zařízení, odhlášení to smaže.
+const STAV_CACHE = 'smg-stav', STAV_KLIC = '/__stav', STAV_MAX_MS = 24 * 3600000;
+let stavZivy = false;
+function stavUloz(text) {
+  if (!('caches' in window)) return;
+  const uloz = () => caches.open(STAV_CACHE)
+    .then(c => c.put(STAV_KLIC, new Response(text, { headers: { 'X-Kdy': String(Date.now()) } }))).catch(() => {});
+  if ('requestIdleCallback' in window) requestIdleCallback(uloz, { timeout: 5000 }); else setTimeout(uloz, 1500);
+}
+function stavPouzij(snap) {
+  // Obnova dat na server (…/restore) jen podle živého stavu, stará data nic posílat nesmějí
+  const puvodni = window.fetch;
+  window.fetch = (url, init) => (/\/restore(\?|$)/.test(String(url)) ? Promise.reject(new Error('stav z minula')) : puvodni(url, init));
+  // Staré upozornění přes celou obrazovku už nemusí platit
+  try { applySnapshot({ ...snap, oznameni: null }); } finally { window.fetch = puvodni; }
+  document.body.classList.add('stav-z-minula');
+  setTimeout(() => document.body.classList.remove('stav-z-minula'), 8000);
+}
+async function stavZMinula() {
+  try {
+    if (!('caches' in window)) return;
+    const r = await (await caches.open(STAV_CACHE)).match(STAV_KLIC);
+    if (!r || Date.now() - Number(r.headers.get('X-Kdy')) > STAV_MAX_MS) return;
+    const snap = await r.json();
+    if (!stavZivy) stavPouzij(snap);
+  } catch { /* bez uloženého stavu se počká na živý */ }
+}
+
 // Stream chodí zabalený gzipem. Kdyby ho něco po cestě (proxy, starší Safari) zadrželo
 // a do 20 s po otevření nepřišel stav, řekne si appka o nezabalený.
 let streamBezGz = false, streamHlidac = null;
@@ -14600,7 +14635,10 @@ function connectStream() {
   es.addEventListener('snapshot', e => {
     prisel = true;
     clearTimeout(streamHlidac);
+    stavZivy = true;
+    document.body.classList.remove('stav-z-minula');
     applySnapshot(JSON.parse(e.data));
+    stavUloz(e.data);
     errorEl.classList.remove('show');
   });
   es.addEventListener('solax', e => {
@@ -14976,6 +15014,7 @@ poolDaysData = loadPoolDaysLocal();
 renderPoolSrc();
 
 connectStream();
+stavZMinula();
 
 // Po návratu appky z pozadí obnovíme spojení, pokud mezitím spadlo
 document.addEventListener('visibilitychange', () => {

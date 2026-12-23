@@ -111,6 +111,10 @@
 - **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW (420d tam není). Rámeček fotky = parkování z kamery
   (zelený stojí, červený ne, šedý nevíme), při nabíjení ⚡ místo 🔋 (i5: auto nebo wallbox; VW: auto nebo zásuvka).
   Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
+- **Rychlé otevření appky** (23. 12. 2026): stav z minula je v Cache API `smg-stav` (`stavUloz` / `stavZMinula`, nejvýš den
+  starý), ukáže se ztlumeně bez ovládání (`body.stav-z-minula`), živý snapshot ho přepíše; starý stav nic neposílá na
+  `/restore`. Server: `Intl.DateTimeFormat` v `pragueTime` / `pragueDateString` se zakládá jen jednou (bylo to 26× pomalejší),
+  souhrn topení ve snapshotu nejvýš 5 min starý. Do `snapshot()` nedávat drahé výpočty bez cache.
 - **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
 - **Semafor „Zaparkované doma“** na kartách VW a i5 (`renderDoma`) z `state.parkovani`; starší než 20 min = nevím.
 - **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →

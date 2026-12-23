@@ -296,7 +296,7 @@ nadpis('4) Napojení');
 {
   const SRC = require('fs').readFileSync(require('path').join(__dirname, '..', 'server.js'), 'utf8');
   check('vzorek se bere v updateRuntimes', /topeniVzorek\(\{\s*dumW: podil \? podil\.dumW : null/.test(SRC), true);
-  check('do appky jde souhrn', /topeni: topeniPayload\(\),/.test(SRC), true);
+  check('do appky jde souhrn', /topeni: topeniProStream\(\),/.test(SRC), true);
   check('ukládá se do vlastního klíče', /storeTopeniUloz\(\)/.test(SRC) && /:topeni`/.test(SRC), true);
   check('po startu se načte', /await storeTopeniNacti\(\)/.test(SRC), true);
   check('návod jde v odpovědi první, se změnami nastavení a vodou po dnech', /res\.json\(\{ navod: topeniNavod\(\), model: topeniModel\(\), analyza: topeniAnalyza\(\), zmenyNastaveni: TOPENI_ZMENY, program: state\.aquareaProgram \|\| null, vodaDny: topeniVodaDny\(\), tcDny: topeniTcDny\(\), zaznamy: topeniExportZaznamy\(\)/.test(SRC), true);

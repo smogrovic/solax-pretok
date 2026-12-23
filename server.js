@@ -932,6 +932,13 @@ function devicesPayload() {
   return Object.fromEntries(Object.keys(state.devices).map(k => [k, devicePayload(k)]));
 }
 
+// Souhrn topení se mění jednou za hodinu (a pak se rozešle) → pro otevření appky stačí
+// nejvýš 5 minut starý výpočet
+let topeniStream = { kdy: 0, data: null };
+function topeniProStream(now = Date.now()) {
+  if (now - topeniStream.kdy > 5 * 60000) topeniStream = { kdy: now, data: topeniPayload() };
+  return topeniStream.data;
+}
 function snapshot() {
   pruneHistory();
   return {
@@ -966,7 +973,7 @@ function snapshot() {
     saunaDays: state.saunaDays,
     saunaNahrev: state.saunaNahrev,
     saunaAnalyza: saunaAnalyza(),
-    topeni: topeniPayload(),
+    topeni: topeniProStream(),
     pracky: prackyPayload(),
     vwZasuvka: typeof vwZasuvkaPayload === 'function' ? vwZasuvkaPayload() : null,
     saunaZapnuto: state.saunaZapnuto,
@@ -6904,16 +6911,19 @@ app.get('/api/pocasi/diagnostika', (req, res) => {
 // Server na Renderu běží v UTC — všechny časové podmínky počítáme v Europe/Prague.
 // Bez argumentu platí pro teď, s časem v ms pro ten okamžik (předpověď po slotech).
 function pragueTime(at) {
-  const parts = new Intl.DateTimeFormat('en-GB', {
+  // Formátovač se vyrobí jednou: jeho založení stojí víc než samotný převod a volá se to
+  // tisíckrát (souhrn topení při každém otevření appky trval kvůli tomu vteřiny)
+  const f = pragueTime.f || (pragueTime.f = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Prague', hour: '2-digit', minute: '2-digit', hour12: false
-  }).formatToParts(at === undefined ? new Date() : new Date(at));
+  }));
+  const parts = f.formatToParts(at === undefined ? new Date() : new Date(at));
   const get = type => Number(parts.find(p => p.type === type).value);
   return { hour: get('hour') % 24, minute: get('minute') };
 }
 
 function pragueDateString(at) {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' })
-    .format(at === undefined ? new Date() : new Date(at));
+  const f = pragueDateString.f || (pragueDateString.f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Prague' }));
+  return f.format(at === undefined ? new Date() : new Date(at));
 }
 
 // Čas časovače HH:MM — kontroluje i rozsah. Samotný formát nestačí: „25:99" by prošlo,
