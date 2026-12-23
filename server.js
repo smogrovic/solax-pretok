@@ -11454,6 +11454,22 @@ function evCile(at = Date.now()) {
   return { zaklad: pryc ? evCilPryc() : cil, pryc, cesta, prace100, cilCesta: prace100 ? 100 : cil };
 }
 
+// Rezerva: jakmile se dosáhne cíle, nabíjení se samo zapne znovu až o 5 % níž — auto stáním
+// ztrácí po procentech a wallbox by ho dobíjel pořád dokola. Zvednutý cíl rezervu ruší
+// (nabije se na nový), „Do práce 100 %" a ruční režim ji neřeší.
+const EV_REZERVA_PCT = 5;
+function evNabitoHlidej(at = Date.now()) {
+  const s = evSocOdhad(at);
+  if (!s) return;
+  const cil = evCile(at).zaklad, n = state.evNabito;
+  if (s.pct >= cil) { if (!n || n.cil !== cil) state.evNabito = { cil }; }
+  else if (n && (cil > n.cil || s.pct <= cil - EV_REZERVA_PCT)) state.evNabito = null;
+}
+// Stojí se kvůli rezervě? (cíl už byl dosažený a baterie ještě neklesla dost)
+function evVRezerve(soc, cil) {
+  return !!(soc !== null && state.evNabito && cil <= state.evNabito.cil && soc > cil - EV_REZERVA_PCT);
+}
+
 // Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed
 function evPlan(at, soc, cil, deadline) {
   if (soc === null || soc === undefined || !deadline || deadline <= at) return null;
@@ -11477,9 +11493,10 @@ function evTarget(at = Date.now()) {
   const s = evSocOdhad(at);
   const soc = s ? s.pct : null;
   const c = evCile(at);
-  const plan = evPlan(at, soc, c.cilCesta, c.cesta);
+  // Kvůli pár procentům pod cílem se nezapíná ani před cestou
+  const plan = evVRezerve(soc, c.cilCesta) ? null : evPlan(at, soc, c.cilCesta, c.cesta);
   if (plan && plan.nabijTed) return { mode: 'fast', proc: 'cesta', plan };
-  if (soc !== null && soc >= c.zaklad) return { mode: 'stop', proc: 'cil', plan };
+  if (soc !== null && (soc >= c.zaklad || evVRezerve(soc, c.zaklad))) return { mode: 'stop', proc: 'cil', plan };
   if (isWinter()) return evNt(at) ? { mode: 'fast', proc: 'zima-nt', plan } : { mode: 'stop', proc: 'zima-vt', plan };
   if (soc !== null && soc < EV_LETO_MIN_PCT && evNt(at)) return { mode: 'fast', proc: 'leto-min', plan };
   return { mode: 'green', proc: 'leto-fve', plan };
@@ -11492,7 +11509,7 @@ function evPayload(at = Date.now()) {
   const r = state.wbRucne;
   return {
     soc: s ? Math.round(s.pct) : null, socOdhad: s ? s.odhad : false,
-    cil: c.zaklad, pryc: c.pryc, cesta: c.cesta, cilCesta: c.cilCesta, prace100: c.prace100,
+    cil: c.zaklad, znovuOd: c.zaklad - EV_REZERVA_PCT, pryc: c.pryc, cesta: c.cesta, cilCesta: c.cilCesta, prace100: c.prace100,
     rucne: r ? { mode: r.mode, zdroj: r.zdroj, od: r.od } : null,
     mode: t.mode, proc: t.proc,
     plan: t.plan && t.plan.sloty.length ? { kwh: Math.round(t.plan.kwh * 10) / 10, od: t.plan.sloty[0],
@@ -11530,6 +11547,7 @@ async function evRizeni(at = Date.now()) {
   if (state.wbRucne && st === 0) evRucneZrus('auto odpojené');
   else if (state.wbRucne && state.wbRucne.zdroj === 'hned' && st === 3) evRucneZrus('auto dobito');
   evHlidejRucne(at);
+  evNabitoHlidej(at);
   const t = evTarget(at);
   const p = evPayload(at);
   const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.prace100}|${p.pryc}|${p.cil}|${p.cilCesta}`;
@@ -11562,6 +11580,7 @@ app.post('/api/wallbox/cil', async (req, res) => {
     // Posunutý cíl na ose: ukázaných 100 % z tlačítek tím přestává platit
     if (typeof awayActive === 'function' && awayActive(now)) state.evCilPryc = cil; else state.evCil = cil;
     state.evPrace100 = null;
+    evNabitoHlidej(now);
     if (state.wbRucne && state.wbRucne.zdroj === 'hned') evRucneZrus('posunutý cíl');
     addLog(`Wallbox: cíl nabíjení ${cil} %`);
   } else if (cil === 'hned100') {
@@ -17775,6 +17794,7 @@ function storeSnapshot() {
     problemy: state.problemy || [],
     cestySmazane: state.cestySmazane || {},
     evPrace100: state.evPrace100 || null,
+    evNabito: state.evNabito || null,
     evCil: state.evCil || null,
     evCilPryc: state.evCilPryc || null,
     evSocRef: state.evSocRef || null,
@@ -17912,6 +17932,7 @@ function storeApplyPrimo(p) {
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.evPrace100 && typeof p.evPrace100 === 'object' && !state.evPrace100) state.evPrace100 = p.evPrace100;
+  if (p.evNabito && typeof p.evNabito.cil === 'number' && !state.evNabito) state.evNabito = { cil: p.evNabito.cil };
   for (const k of ['evCil', 'evCilPryc']) if (Number.isInteger(p[k]) && p[k] >= 30 && p[k] <= 100 && !state[k]) state[k] = p[k];
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;
   if (p.sensorBaterieVarovano && typeof p.sensorBaterieVarovano === 'object') {

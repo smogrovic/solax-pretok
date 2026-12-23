@@ -10093,6 +10093,7 @@ function renderWbEv() {
   } else {
     nadpis.textContent = ev.proc === 'cil' ? `Nabito na ${ev.cil} %` : (WB_EV_PROC[ev.proc] || '');
     const casti = [];
+    if (ev.proc === 'cil' && typeof ev.znovuOd === 'number') casti.push(`Znovu začne na ${ev.znovuOd} %.`);
     if (ev.proc !== 'cil' && ev.proc !== 'cesta') casti.push(`Cíl ${ev.cil} %${ev.pryc ? ' (Jsme pryč)' : ''}.`);
     if (ev.cesta) {
       casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}: ${ev.cilCesta} %`

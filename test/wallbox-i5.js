@@ -181,6 +181,34 @@ nadpis('4a) Cíl posunutý na ose');
   check('  posun platí jen pro pryč', h.api.evPayload().cil + ' ' + h.state.evCil, '70 undefined');
 }
 
+nadpis('4a2) Rezerva 5 % po dosažení cíle');
+{
+  const h = build({ now: zitra('22:00'), soc: 78, zima: true });
+  const krok = async soc => { h.soc = soc; await h.api.evRizeni(h.ted()); return h.api.evTarget().mode; };
+  check('78 % před dosažením cíle → nabíjí', await krok(78), 'fast');
+  check('80 % → STOP', await krok(80), 'stop');
+  check('klesne na 79, 77, 76 → pořád stojí', [await krok(79), await krok(77), await krok(76)].join(), 'stop,stop,stop');
+  check('  appka ví, kdy zase začne', h.api.evPayload().proc + ' ' + h.api.evPayload().znovuOd, 'cil 75');
+  check('75 % → zase nabíjí', await krok(75), 'fast');
+  check('  a dojede až na cíl', [await krok(77), await krok(79), await krok(80)].join(), 'fast,fast,stop');
+  check('  wallbox dostal jen změny', h.prikazy.join(), 'fast,stop,fast,stop');
+  await krok(78);
+  await h.volej({ cil: 85 });
+  check('zvednutý cíl rezervu zruší', h.api.evTarget().mode, 'fast');
+  await krok(85); await krok(83);
+  await h.volej({ cil: 80 });
+  check('snížený cíl: 83 % stojí, 77 % taky', h.api.evTarget().mode + ' ' + await krok(77), 'stop stop');
+}
+{
+  const vecer = zitra('22:00'), cesta = zitra('05:00', vecer);
+  const h = build({ now: vecer, soc: 80, zima: true, cesta });
+  await h.api.evRizeni(h.ted());
+  h.soc = 77;
+  check('kvůli 3 % se nezapne ani před cestou', h.api.evTarget(cesta - 30 * MIN).mode + ' ' + h.api.evPayload().plan, 'stop null');
+  await h.volej({ cil: 'prace100' });
+  check('  Do práce 100 % ano', h.api.evTarget(cesta - 30 * MIN).proc, 'cesta');
+}
+
 nadpis('4b) Wallbox je jen pro BMW i5');
 {
   const h = build({ now: zitra('22:00') });

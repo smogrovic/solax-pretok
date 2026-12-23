@@ -43,7 +43,8 @@
   s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), 80 % před cestou do
   práce (NT napřed, co nejpozději), cíl 80 % / Jsme pryč 60 %, zima NT FAST / VT STOP, léto GREEN
   a pod 50 % NT; tlačítka „Do práce 100 %“ a „100 % hned“.
-  Cíl se posouvá prstem na ose baterie (30–100 % po 5, `state.evCil`, při Jsme pryč `state.evCilPryc`; platí i pro cestu, drží do další změny). Limit v autě 100 %, STOP dává appka.
+  Cíl se posouvá prstem na ose baterie (30–100 % po 5, `state.evCil`, při Jsme pryč `state.evCilPryc`; platí i pro cestu, drží do další změny).
+  Po dosažení cíle se zapne znovu až na cíli − 5 % (`state.evNabito`, `evVRezerve`), i před cestou. Limit v autě 100 %, STOP dává appka.
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),
