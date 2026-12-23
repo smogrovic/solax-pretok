@@ -7,7 +7,7 @@ const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('auto (appka)');
 
 const CODE = between('// ---------- Auto VW (most na NASu) ----------',
-                     '// ---------- Auto BMW (BMW CarData) ----------');
+                     '// ---------- Data z aut k analýze');
 
 function build() {
   const logy = [], zpravy = [], routy = {};

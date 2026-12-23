@@ -1965,6 +1965,15 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
     if (ev.socKdy && now - ev.socKdy <= 6 * 3600000) pridej('i5Soc', ev.socPct);
     pridej('i5Km', ev.km);
     pridej('i5DojezdKm', ev.dojezdKm);
+    if (typeof evTeplotaBaterie === 'function') pridej('i5BaterieC', evTeplotaBaterie(now) ?? undefined);
+  }
+  // VW z mostu na NASu (jen čerstvé): baterie, palivo, dojezdy a najeto
+  if (typeof autoZive === 'function' && autoZive(now) && autoStav) {
+    pridej('vwSoc', autoStav.soc);
+    pridej('vwPalivoPct', autoStav.palivoPct);
+    pridej('vwElDojezdKm', autoStav.elDojezdKm);
+    pridej('vwDojezdKm', autoStav.dojezdKm);
+    pridej('vwKm', autoStav.km);
   }
   const w = state.weather;
   if (w && cerstve(w.fetchedAt, 2 * 3600000)) {
@@ -2116,7 +2125,8 @@ function topeniUzavri() {
     const v = prumer(k);
     if (v !== null) z[k] = Math.round(v);
   }
-  for (const k of ['bojler2C', 'bazenC', 'saunaC', 'baterieSoc', 'i5Soc', 'i5Km', 'i5DojezdKm']) {
+  for (const k of ['bojler2C', 'bazenC', 'saunaC', 'baterieSoc', 'i5Soc', 'i5Km', 'i5DojezdKm', 'i5BaterieC',
+    'vwSoc', 'vwPalivoPct', 'vwElDojezdKm', 'vwDojezdKm', 'vwKm']) {
     const v = prumer(k);
     if (v !== null) z[k] = zaokr(v, 10);
   }
@@ -5452,6 +5462,7 @@ function analyzaNavod() {
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
+    'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, bmw420 = BMW 420d (diesel), vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 / bmw420 = samo auto (stream), i5Dotaz / bmw420Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
     'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 22. 12. 2026 každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
@@ -5473,6 +5484,7 @@ function analyzaPayload(now = Date.now()) {
     bazen: { objemM3: typeof BAZEN_OBJEM_M3 !== 'undefined' ? BAZEN_OBJEM_M3 : null, dny: [...(state.bazenDny || []),
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
       zapisy: kopie(state.bazenZapisy) },
+    auta: typeof autaExport === 'function' ? autaExport() : null,
     zaznamy: topeniExportZaznamy()
   };
 }
@@ -15430,7 +15442,8 @@ app.post('/api/vysavac/povel', (req, res) => {
 // ---------- Auto VW (most na NASu) ----------
 // Procenta baterie, dojezd a nabíjení umí jen cloud Volkswagenu. Přihlášení drží
 // most na NASu (public/nas/auto-most.py, knihovna CarConnectivity) a posílá sem
-// jen stav — heslo k VW ID z domu nikam nejde. Most se ozývá po 10 minutách.
+// jen stav — heslo k VW ID z domu nikam nejde. Most se ozývá po 3 minutách, VW dodává
+// nová data asi po 15.
 const AUTO_TICHO_MS = 35 * 60 * 1000;   // tři propadlá kola = most mlčí
 
 let autoStav = null;
@@ -15500,11 +15513,105 @@ app.post('/api/auto/stav', (req, res) => {
   // Chyba bez čísel nepřepíše poslední známá procenta — jen se k nim přidá
   // Chyba nebo samé prázdno nepřepíše poslední známé údaje — chyba se jen přidá
   const bezDat = Object.entries(stav).every(([k, v]) => k === 'chyba' || k === 'model' || v === null);
+  if (!bezDat && typeof autaZVw === 'function') autaZVw(stav);
   autoStav = bezDat && autoStav ? { ...autoStav, chyba: stav.chyba } : stav;
   autoKdy = Date.now();
   broadcast('auto', { auto: autoPayload() });
   res.json({ ok: true });
 });
+
+// ---------- Data z aut k analýze ----------
+// Všechno, co auta posílají (i5, 420d, VW), jako řada změn: [čas, číslo pole, hodnota].
+// Zapíše se jen změna; číslo se během 10 minut přepisuje na nejnovější, ať jízda nenadělá
+// tisíce řádků. Poloha, cíl navigace, VIN a podobné se neukládají vůbec. Jde to do zálohy
+// spolu s daty o topení (jednou za hodinu) a ven jen v `/api/analyza`.
+const AUTA_IDS = ['i5', 'bmw420', 'vw'];
+const AUTA_RADKU_MAX = 8000, AUTA_POLI_MAX = 400, AUTA_SLOUCIT_MS = 10 * 60000, AUTA_ZPRAVY_DNU = 90;
+const AUTA_NEBRAT = /locat|posit|navig|gps|address|destinat|coordin|latitud|longitud|altitud|heading|\bvin\b|identific|phone|email|account|token|zmerenoV|chyba|model/i;
+const autaOtevrene = {};      // auto → pole → { od, r } řádek, který se ještě přepisuje
+function autaStav() {
+  if (!state.auta || typeof state.auta !== 'object') state.auta = {};
+  for (const id of AUTA_IDS) if (!state.auta[id] || !Array.isArray(state.auta[id].rady)) state.auta[id] = { pole: [], rady: [] };
+  if (!Array.isArray(state.auta.zpravy)) state.auta.zpravy = [];
+  return state.auta;
+}
+function autaZapis(id, nazev, hodnota, t, jednotka = null) {
+  if (AUTA_NEBRAT.test(nazev) || hodnota === null || hodnota === undefined || typeof hodnota === 'object') return false;
+  if (typeof hodnota === 'number' && !Number.isFinite(hodnota)) return false;
+  const a = autaStav()[id], v = typeof hodnota === 'string' ? hodnota.slice(0, 40) : hodnota;
+  let i = a.pole.findIndex(p => p.k === nazev);
+  if (i < 0) {
+    if (a.pole.length >= AUTA_POLI_MAX) return false;
+    i = a.pole.push({ k: nazev, ...(jednotka ? { u: jednotka } : {}) }) - 1;
+  }
+  const p = a.pole[i];
+  if (p.t !== undefined && t < p.t) return false;     // starší údaj než poslední známý
+  p.t = t;
+  if (p.v === v) return false;
+  p.v = v;
+  const o = (autaOtevrene[id] || (autaOtevrene[id] = {}))[i];
+  if ((typeof v === 'number' || /^\d{4}-\d\d-\d\d/.test(v)) && o && t - o.od < AUTA_SLOUCIT_MS) { o.r[0] = t; o.r[2] = v; return true; }
+  const r = [t, i, v];
+  a.rady.push(r);
+  autaOtevrene[id][i] = { od: t, r };
+  if (a.rady.length > AUTA_RADKU_MAX) a.rady.splice(0, a.rady.length - AUTA_RADKU_MAX);
+  return true;
+}
+// Kolikrát se auto ten den ozvalo; u BMW zvlášť stream (posílá auto) a dotaz (ptá se server)
+function autaZprava(id, zdroj, now = Date.now()) {
+  const z = autaStav().zpravy, d = pragueDateString(now);
+  let r = z.find(x => x.d === d);
+  if (!r) { r = { d }; z.push(r); if (z.length > AUTA_ZPRAVY_DNU) z.shift(); }
+  const k = id + (zdroj === 'dotaz' ? 'Dotaz' : '');
+  r[k] = (r[k] || 0) + 1;
+}
+function autaZBmw(ev, data, now, zdroj) {
+  const id = ev ? 'i5' : 'bmw420';
+  autaZprava(id, zdroj, now);
+  for (const [k, x] of Object.entries(data)) {
+    if (!/^[\w.-]{1,160}$/.test(k) || !x || typeof x !== 'object') continue;
+    const t = Date.parse(x.timestamp);
+    autaZapis(id, k.replace(/^vehicle\./, ''), bmwHodnota(x.value), Number.isFinite(t) ? t : now, typeof x.unit === 'string' && x.unit ? x.unit.slice(0, 12) : null);
+  }
+}
+function autaZVw(stav, now = Date.now()) {
+  const t = Date.parse(stav.zmerenoV);
+  // Most se ptá častěji, než VW dodává (~15 min) → počítají se jen nová data
+  const a = autaStav().vw;
+  if (!Number.isFinite(t) || t !== a.mereno) autaZprava('vw', 'most', now);
+  if (Number.isFinite(t)) a.mereno = t;
+  for (const [k, v] of Object.entries(stav)) autaZapis('vw', k, v, Number.isFinite(t) && t <= now ? t : now);
+}
+// Ze zálohy: uložené je základ, co mezitím přišlo, se přidá za něj
+function autaObnov(z) {
+  if (!z || typeof z !== 'object') return;
+  const ted = autaStav();
+  const nove = {};
+  for (const id of AUTA_IDS) {
+    const a = z[id];
+    if (!a || !Array.isArray(a.pole) || !Array.isArray(a.rady)) { nove[id] = ted[id]; continue; }
+    nove[id] = { ...(Number.isFinite(a.mereno) ? { mereno: a.mereno } : {}), pole: a.pole.filter(p => p && typeof p.k === 'string').map(p => ({ ...p })),
+      rady: a.rady.filter(r => Array.isArray(r) && r.length === 3 && Number.isFinite(r[0]) && a.pole[r[1]]) };
+    if (nove[id].pole.length !== a.pole.length) nove[id] = ted[id];
+  }
+  state.auta = { ...nove, zpravy: Array.isArray(z.zpravy) ? z.zpravy.filter(r => r && typeof r.d === 'string') : [] };
+  for (const id of AUTA_IDS) {
+    delete autaOtevrene[id];
+    if (nove[id] === ted[id]) continue;
+    for (const [t, i, v] of ted[id].rady) autaZapis(id, ted[id].pole[i].k, v, t, ted[id].pole[i].u || null);
+  }
+  for (const r of ted.zpravy) {
+    const m = state.auta.zpravy.find(x => x.d === r.d);
+    if (!m) state.auta.zpravy.push(r);
+    else for (const [k, v] of Object.entries(r)) if (k !== 'd') m[k] = (m[k] || 0) + v;
+  }
+}
+function autaExport() {
+  const a = autaStav();
+  const auto = id => ({ pole: a[id].pole.map(p => ({ nazev: p.k, ...(p.u ? { jednotka: p.u } : {}), ted: p.v, zmereno: p.t })),
+    rady: a[id].rady.map(r => r.slice()) });
+  return { i5: auto('i5'), bmw420: auto('bmw420'), vw: auto('vw'), zpravyDny: a.zpravy.map(r => ({ ...r })) };
+}
 
 // ---------- Auto BMW (BMW CarData) ----------
 // Oficiální rozhraní BMW pro majitele v EU, zdarma. Klienta (Client ID) si majitel
@@ -15624,11 +15731,12 @@ function bmwZaznamenej(data, now) {
   }
 }
 
-function bmwPrijmi(data, now = Date.now(), vin = null) {
+function bmwPrijmi(data, now = Date.now(), vin = null, zdroj = 'stream') {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return 0;
   bmwZaznamenej(data, now);
   const ev = bmwJeVinEv(vin);
   if (ev && !state.bmwOauth.vinEv) state.bmwOauth.vinEv = String(vin);   // i5 se ozvalo dřív než seznam aut
+  if (typeof autaZBmw === 'function' && Object.keys(data).length) autaZBmw(ev, data, now, zdroj);
   const cil = ev ? state.bmwHodnotyEv : state.bmwHodnoty;
   let n = 0;
   for (const [k, x] of Object.entries(data)) {
@@ -15933,7 +16041,7 @@ async function bmwDotazAuto(vin, klic, seznamy, now) {
   const r = await bmwApi(`/customers/vehicles/${encodeURIComponent(vin)}/telematicData?containerId=${encodeURIComponent(o[klic])}`);
   if (r.status === 403 || r.status === 404) { o[klic] = null; }   // kontejner zmizel → příště nový
   if (r.status >= 300) throw new Error(`dotaz na data auta se nepovedl (HTTP ${r.status}).`);
-  bmwPrijmi((r.j && (r.j.telematicData || r.j.data)) || {}, now, vin);
+  bmwPrijmi((r.j && (r.j.telematicData || r.j.data)) || {}, now, vin, 'dotaz');
 }
 
 // Auta v účtu (když chybí), pak kontejner a telematika každého. Chyba u jednoho
@@ -18099,10 +18207,11 @@ async function storeTopeniNacti() {
   const r = await storeFetch(`/get/${encodeURIComponent(STORE_TOPENI_KEY)}`);
   const snap = storeDecode(r && r.result);
   if (snap && Array.isArray(snap.zaznamy)) topeniObnov(snap);
+  if (snap && snap.auta && typeof autaObnov === 'function') autaObnov(snap.auta);
   storeTopeniNacteno = true;
 }
 
-async function storeTopeniUloz() {
+async function storeTopeniUloz(konec = false) {
   if (!storeEnabled) return false;
   if (!storeTopeniNacteno) {
     try { await storeTopeniNacti(); } catch (err) {
@@ -18111,12 +18220,14 @@ async function storeTopeniUloz() {
     }
   }
   const z = state.topeni.zaznamy;
-  const otisk = z.length + ':' + (z.length ? z[z.length - 1].t + ':' + z[0].t : '');
+  // Data z aut jdou s hodinovým záznamem; při vypínání (nasazení) se uloží i rozjetá hodina
+  const otisk = z.length + ':' + (z.length ? z[z.length - 1].t + ':' + z[0].t : '')
+    + (konec && state.auta ? ':' + JSON.stringify([state.auta.zpravy, ...['i5', 'bmw420', 'vw'].map(k => state.auta[k] && state.auta[k].rady.length)]) : '');
   if (otisk === storeTopeniLast) return false;
   await storeFetch(`/set/${encodeURIComponent(STORE_TOPENI_KEY)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: storeEncode({ at: Date.now(), zaznamy: z, voda: state.topeni.voda || [] })
+    body: storeEncode({ at: Date.now(), zaznamy: z, voda: state.topeni.voda || [], auta: state.auta || null })
   });
   storeTopeniLast = otisk;
   return true;
@@ -18218,7 +18329,7 @@ function storeStart() {
     process.on(sig, () => {
       if (konci) return;
       konci = true;
-      storeSave().finally(() => process.exit(0));
+      Promise.allSettled([storeSave(), state.auta ? storeTopeniUloz(true) : null]).finally(() => process.exit(0));
     });
   }
 }
