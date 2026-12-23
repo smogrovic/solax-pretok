@@ -11563,6 +11563,34 @@ function evTarget(at = Date.now()) {
   return { mode: 'green', proc: 'leto-fve', plan };
 }
 
+// Výhled na 24 h pro proužek v appce: kdy a v jakém režimu bude wallbox opravdu nabíjet — jen dokud
+// auto nedojde na svůj limit (rezerva do 100 % se nekreslí, nic se při ní nebere).
+// GREEN a ECO jsou odhad: slunce od 2 h po východu do 2 h před západem, výkon 6 A = 4,1 kW.
+const EV_VYHLED_MS = 24 * 3600000, EV_ECO_KW = 4.1;
+function evVyhled(at, soc, limit, plan) {
+  const st = state.wallbox && state.wallbox.status, r = state.wbRucne;
+  if (soc === null || !(st === 1 || st === 2 || st === 3) || evNabite(soc, limit)) return [];
+  const w = state.weather, D = 24 * 3600000, vPlanu = new Set(plan ? plan.sloty : []), out = [];
+  const slunce = !!w && typeof w.sunriseMs === 'number' && typeof w.sunsetMs === 'number';
+  // Východ a západ jsou dnešní; na zítra stačí posun o den
+  const sviti = (t, okraj) => slunce && [0, D].some(d => t >= w.sunriseMs + d + okraj && t < w.sunsetMs + d - okraj);
+  for (let t = Math.floor(at / EV_SLOT_MS) * EV_SLOT_MS; t < at + EV_VYHLED_MS && soc < limit; t += EV_SLOT_MS) {
+    let mode;
+    if (r && r.mode) mode = r.mode;
+    else if (vPlanu.has(t)) mode = 'fast';
+    else if (isWinter()) mode = evNt(t) ? 'fast' : 'stop';
+    else if (soc < EV_LETO_MIN_PCT && evNt(t)) mode = 'fast';
+    else mode = evSlunceNestaci && evNt(t) && t < w.sunsetMs ? 'eco' : 'green';
+    if (mode === 'stop' || (mode === 'green' && !sviti(t, 2 * 3600000))) continue;
+    const od = Math.max(t, at), hodPct = (mode === 'fast' ? evAuto().kw : EV_ECO_KW) * EV_UCINNOST / evAuto().kapacita * 100;
+    const konec = Math.min(t + EV_SLOT_MS, Math.round(od + (limit - soc) / hodPct * 3600000));
+    soc += (konec - od) / 3600000 * hodPct + 1e-6;
+    const p = out[out.length - 1];
+    if (p && p.mode === mode && p.do === od) p.do = konec; else out.push({ od, do: konec, mode });
+  }
+  return out;
+}
+
 function evPayload(at = Date.now()) {
   const s = evSocOdhad(at);
   const limit = evLimit();
@@ -11575,6 +11603,7 @@ function evPayload(at = Date.now()) {
     mode: t.mode, proc: t.proc,
     plan: t.plan && t.plan.sloty.length ? { kwh: Math.round(t.plan.kwh * 10) / 10, od: t.plan.sloty[0],
       do: t.plan.sloty[t.plan.sloty.length - 1] + EV_SLOT_MS, stihne: t.plan.stihne } : null,
+    vyhled: evVyhled(at, s ? s.pct : null, limit.pct, t.plan),
     nt: evNt(at), hdoNt: typeof HDO_NT !== 'undefined' ? HDO_NT : null,
     auto: evAuto().nazev, kapacita: evAuto().kapacita
   };
@@ -11602,15 +11631,22 @@ function evHlidejRucne(at = Date.now()) {
   return true;
 }
 
-let evPrevKlic = null;
+let evPrevKlic = null, evLimitMinule = null;
 async function evRizeni(at = Date.now()) {
   const st = state.wallbox && typeof state.wallbox.status === 'number' ? state.wallbox.status : null;
   if (state.wbRucne && st === 0) evRucneZrus('auto odpojené');
+  // Po dobití na limit spadne wallbox sám do STOP. Zvedne-li se limit v My BMW, poslat režim znovu,
+  // jinak by auto čekalo až na další změnu tarifu.
+  const limit = evLimit();
+  if (limit.zAuta) {
+    if (evLimitMinule !== null && limit.pct > evLimitMinule && !state.wbRucne) state.wbLastTarget = null;
+    evLimitMinule = limit.pct;
+  }
   evHlidejRucne(at);
   evSlunceHlidej(at);
   const t = evTarget(at);
   const p = evPayload(at);
-  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}`;
+  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
   if (t.mode && state.wbLastTarget !== t.mode) {

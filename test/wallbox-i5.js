@@ -164,6 +164,40 @@ nadpis('4) Léto: režim podle odhadu výroby');
   check('bez odhadu výroby GREEN', bez.api.evTarget().mode, 'green');
 }
 
+nadpis('4a) Výhled nabíjení na 24 h');
+{
+  const kdy = (h, t0) => h.api.evPayload().vyhled.map(x => [(x.od - t0) / MIN, Math.round((x.do - t0) / MIN), x.mode].join(':')).join(' ');
+  // 18:00, 50 → 80 % = 27 kWh = 147 min; 19–20 je VT
+  const t0 = zitra('18:00');
+  check('zima: přeruší se ve VT, skončí na limitu', kdy(build({ now: t0, soc: 50, zima: true }), t0), '0:60:fast 120:207:fast');
+  check('nabito → nic, i když má plán do 100 %', kdy(build({ now: t0, soc: 80, zima: true, cesta: t0 + 10 * H }), t0), '');
+  check('auto není připojené → nic', kdy(build({ now: t0, soc: 50, zima: true, status: 0 }), t0), '');
+  const r = build({ now: t0, soc: 50, zima: true }); r.state.wbRucne = { mode: 'fast', zdroj: 'appka', od: t0 };
+  check('ručně FAST jede i přes VT', kdy(r, t0), '0:147:fast');
+  r.state.wbRucne.mode = 'stop';
+  check('ručně STOP → nic', kdy(r, t0), '');
+  // Léto v 10:00, slunce 5:00–21:00: GREEN jen 7:00–19:00
+  const d = zitra('10:00'), l = build({ now: d, soc: 60 });
+  l.state.weather = { sunriseMs: d - 5 * H, sunsetMs: d + 11 * H };
+  const v = l.api.evPayload().vyhled;
+  check('léto: GREEN do limitu', v.length + ' ' + v[0].mode + ' ' + (v[0].do <= d + 9 * H), '1 green true');
+}
+
+nadpis('4a2) Zvednutý limit v autě → režim se pošle znovu');
+{
+  const h = build({ now: zitra('22:00'), soc: 70, zima: true, limit: 70 });
+  await h.api.evRizeni(h.ted());
+  h.state.wallbox = { ...h.state.wallbox, mode: 'stop', status: 3 };   // dobito, wallbox spadl do STOP
+  await h.api.evRizeni(h.ted());
+  check('beze změny limitu nic neposílá', h.prikazy.join(), 'fast');
+  h.limit = 80;
+  await h.api.evRizeni(h.ted()); await h.api.evRizeni(h.ted());
+  check('70 → 80 %: FAST znovu, jednou', h.prikazy.join(), 'fast,fast');
+  h.limit = 70;
+  await h.api.evRizeni(h.ted());
+  check('snížení nic neposílá', h.prikazy.join(), 'fast,fast');
+}
+
 nadpis('4b) Wallbox je jen pro BMW i5');
 {
   const h = build({ now: zitra('22:00') });

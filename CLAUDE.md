@@ -48,6 +48,8 @@
   posuvný cíl, 5% rezerva, 60 % při Jsme pryč a tlačítka 100 % jsou zrušené, nevracet. Limit z auta bere `evLimit`
   (`…stateOfCharge.target`; když nechodí, 80 %; v appce „limit v autě“ = opravdu z auta).
   Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`), jen pro informaci a plán před cestou.
+  Po zvednutí limitu v autě se režim pošle znovu (wallbox po dobití spadne do STOP). Proužek na kartě: 12 h historie + 24 h výhled
+  (`evVyhled` = jen kdy se opravdu bude nabíjet, ne rezerva), barvy GREEN zelená, ECO modrá, FAST červená.
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),

@@ -2573,13 +2573,14 @@
   .wb-ev-plan{font-size:13px;line-height:1.45;padding:10px 12px;border-radius:12px;background:rgba(47,111,219,.10);}
   .wb-ev-plan.rucne{background:rgba(217,130,43,.14);border:1px solid rgba(217,130,43,.45);}
   .wb-ev-plan b{display:block;font-size:14px;margin-bottom:2px;}
-  /* Okraje = PAN_PAD_L/R grafu minus 4 px (karta má padding 16, karta grafu 12) */
-  .wb-ev-pruh{position:relative;margin:0 4px 0 30px;height:22px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12);}
+  .wb-ev-pruh{position:relative;height:22px;border-radius:6px;overflow:hidden;background:rgba(127,127,127,.12);}
   .wb-ev-pruh span{position:absolute;top:0;bottom:0;}
   .wb-ev-pruh .vt{background:rgba(127,127,127,.28);}
-  .wb-ev-pruh .nab{top:4px;bottom:4px;border-radius:4px;background:#2e9d57;}
+  .wb-ev-pruh .nab{top:4px;bottom:4px;border-radius:3px;min-width:2px;}
+  .wb-ev-pruh .nab.vyhled{opacity:.6;}
+  .wb-ev-pruh .ted{width:2px;margin-left:-1px;background:currentColor;}
   .wb-ev-pruh .cesta{border-left:2px solid #2f6fdb;background:repeating-linear-gradient(135deg,rgba(47,111,219,.45) 0 4px,rgba(47,111,219,.12) 4px 8px);}
-  .wb-ev-osa{position:relative;height:14px;margin:-6px 4px 0 30px;font-size:10px;color:var(--grey-text);}
+  .wb-ev-osa{position:relative;height:14px;margin-top:-6px;font-size:10px;color:var(--grey-text);}
   .wb-ev-osa span{position:absolute;transform:translateX(-50%);white-space:nowrap;}
   .wb-rucne-stitek{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#d9822b;border-radius:6px;padding:1px 6px;margin-left:4px;}
   .wb-rucne-stitek[hidden]{display:none;}
@@ -10005,13 +10006,26 @@ function wbEvKdy(ms) {
     : d.toLocaleDateString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric' });
   return `${den} ${wbEvCas(ms)}`;
 }
-// Proužek příštích 24 h: VT šedě, plán nabíjení zeleně, cesta do práce modře šrafovaně.
-// Stejná osa X jako graf „Výkon a režimy" pod ním (24 h, okraje PAN_PAD_*, značky po 6 h):
-// stejná hodina je v obou na stejném místě
+// Proužek 36 h: 12 h zpátky (co wallbox opravdu nabíjel) a 24 h dopředu (výhled ze serveru).
+// Barva = režim jako v grafu pod ním, VT šedě, cesta do práce modře šrafovaně, čárka = teď.
+const WB_PRUH_ZPET_MS = 12 * 3600000, WB_PRUH_MS = 36 * 3600000;
+function wbEvHistorie(od, ted) {
+  const rezimy = wbModeHistoryData || [], out = [];
+  const body = (wallboxHistory || []).filter(p => p.t >= od - 600000 && p.t <= ted);
+  let m = -1;
+  body.forEach((p, i) => {
+    while (m + 1 < rezimy.length && rezimy[m + 1].t <= p.t) m++;
+    if (!(p.w > 300)) return;
+    const mode = m >= 0 && rezimy[m].mode !== 'stop' ? rezimy[m].mode : 'fast';
+    const konec = Math.min(i + 1 < body.length ? body[i + 1].t : ted, p.t + 600000), z = out[out.length - 1];
+    if (z && z.mode === mode && p.t - z.do < 60000) z.do = konec; else out.push({ od: p.t, do: konec, mode });
+  });
+  return out;
+}
 function wbEvPruh(ev) {
   const pruh = document.getElementById('wbEvPruh'), osa = document.getElementById('wbEvOsa');
-  if (!pruh || !osa) return;
-  const od = Date.now(), delka = PAN_WINDOW_MS;
+  if (!pruh || !osa || !ev) return;
+  const ted = Date.now(), od = ted - WB_PRUH_ZPET_MS, delka = WB_PRUH_MS;
   const kus = (trida, a, b) => {
     const x = Math.max(a, od), y = Math.min(b, od + delka);
     if (y <= x) return null;
@@ -10027,13 +10041,22 @@ function wbEvPruh(ev) {
     const h = new Date(t).getHours();
     if (nt.length && !nt.some(([a, b]) => h >= a && h < b)) kusy.push(kus('vt', t, t + 3600000));
   }
-  if (ev.plan) kusy.push(kus('nab', ev.plan.od, ev.plan.do));
   if (ev.cesta) kusy.push(kus('cesta', ev.cesta, ev.cesta + 90 * 60000));
-  pruh.replaceChildren(...kusy.filter(Boolean));
+  const nab = (x, trida) => {
+    const el = kus(trida, x.od, x.do);
+    if (el) { el.style.background = WB_MODE_COLORS[x.mode] || WB_MODE_COLORS.fast; el.dataset.mode = x.mode; }
+    kusy.push(el);
+  };
+  for (const x of wbEvHistorie(od, ted)) nab(x, 'nab');
+  for (const x of (ev.vyhled || [])) nab({ ...x, od: Math.max(x.od, ted) }, 'nab vyhled');
+  const cara = document.createElement('span');
+  cara.className = 'ted';
+  cara.style.left = (WB_PRUH_ZPET_MS / delka * 100) + '%';
+  pruh.replaceChildren(...kusy.filter(Boolean), cara);
   const znacky = [];
   for (let t = panNextTick(od); t <= od + delka; t += 6 * 3600000) {
     const el = document.createElement('span'), h = new Date(t).getHours();
-    el.textContent = h === 0 ? 'zítra' : h + ':00';
+    el.textContent = h === 0 ? (t > ted ? 'zítra' : 'dnes') : h + ':00';
     el.style.left = ((t - od) / delka * 100) + '%';
     znacky.push(el);
   }
@@ -10075,7 +10098,7 @@ function renderWbEv() {
     const casti = [];
     if (ev.cesta) {
       casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}`
-        + (ev.plan ? `, nabíjení nejpozději od ${wbEvCas(ev.plan.od)} (rezerva do 100 %)` : '')
+        + (ev.plan && !ev.nabito ? `, nabíjení nejpozději od ${wbEvCas(ev.plan.od)} (rezerva do 100 %)` : '')
         + (ev.plan && !ev.plan.stihne ? ' — nestihne se celé' : '') + '.');
     } else casti.push('V kalendáři teď není cesta do práce.');
     text = casti.join(' ');
@@ -10768,6 +10791,7 @@ function renderWallboxChart() {
   renderWbToday();
   if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter });
   renderWbModeLegend();
+  wbEvPruh(wbEvData);
   wbChart.draw();
 }
 

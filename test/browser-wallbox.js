@@ -124,12 +124,23 @@ function stav(d) {
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  začátek nabíjení a rezerva', /nabíjení nejpozději od .*rezerva do 100 %/.test(document.getElementById('wbEvPlan').textContent), true);
-  check('  proužek: nabíjení a cesta', !!document.querySelector('#wbEvPruh .nab') + ' ' + !!document.querySelector('#wbEvPruh .cesta'), 'true true');
   {
-    const r = document.getElementById('wbEvPruh').getBoundingClientRect(), c = document.getElementById('wbChart').getBoundingClientRect();
-    const osaX = [Math.abs(r.left - (c.left + PAN_PAD_L)) < 1.5, Math.abs(r.right - (c.right - PAN_PAD_R)) < 1.5];
-    check('  proužek má stejnou osu X jako graf Výkon a režimy', r.width > 100 ? osaX.join(' ') : 'skryté ' + [r.left, r.right, c.left, c.right].join(' '), 'true true');
-    check('  značky po 6 h jako v grafu', [4, 5].includes(document.querySelectorAll('#wbEvOsa span').length), true);
+    const T = Date.now(), H = 3600000;
+    wbModeHistoryData = [{ t: T - 20 * H, mode: 'fast' }, { t: T - 6 * H, mode: 'green' }, { t: T - 3 * H, mode: 'eco' }];
+    wallboxHistory = [];
+    for (let m = 0; m < 720; m += 2) {
+      const t = T - 12 * H + m * 60000, h = m / 60;
+      wallboxHistory.push({ t, w: h < 2 ? 11000 : h >= 7 && h < 8 ? 4200 : h >= 10 && h < 11 ? 4100 : 0 });
+    }
+    wbEvPruh({ hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], cesta: T + 20 * H, vyhled: [{ od: T, do: T + H, mode: 'fast' }, { od: T + 2 * H, do: T + 3 * H, mode: 'fast' }] });
+    const nab = [...document.querySelectorAll('#wbEvPruh .nab')];
+    check('  proužek: historie i výhled podle režimu', nab.map(x => x.dataset.mode + (x.classList.contains('vyhled') ? '*' : '')).join(), 'fast,green,eco,fast*,fast*');
+    check('  12 h zpátky a 24 h dopředu', nab.map(x => Math.round(parseFloat(x.style.left) * 0.36 - 12)).join(), '-12,-5,-2,0,2');
+    check('  FAST červeně, GREEN zeleně, ECO modře', nab.slice(0, 3).map(x => x.style.backgroundColor).join(' '), 'rgb(192, 57, 43) rgb(39, 174, 96) rgb(52, 152, 219)');
+    check('  cesta a teď', !!document.querySelector('#wbEvPruh .cesta') + ' ' + document.querySelector('#wbEvPruh .ted').style.left.slice(0, 5), 'true 33.33');
+    check('  značky po 6 h', [6, 7].includes(document.querySelectorAll('#wbEvOsa span').length), true);
+    wbEvPruh({ hdoNt: [], cesta: null, vyhled: [] });
+    check('  nabito: dopředu nic', document.querySelectorAll('#wbEvPruh .vyhled').length, 0);
   }
   check('  na Přehledu žádný štítek', document.getElementById('wbRucneStitek').hidden, true);
   stav({ ev: { soc: 61, limit: 80, limitZAuta: false, cesta: null, rucne: { mode: 'fast', zdroj: 'wallbox', od: Date.now() }, mode: 'fast', proc: 'rucne', plan: null, hdoNt: [] } });
