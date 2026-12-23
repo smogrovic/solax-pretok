@@ -14333,17 +14333,23 @@ function krytRozbal(m) {
 // Neporovnávají se barvy, ale kde a jak se mění jas mezi sousedními políčky: obrys auta nebo
 // krytu je stejný v slunci, mraku i pod lampou. Na datech od uživatele vyšel rozdíl dvou
 // snímků téhož stavu většinou do 0,15 a různých stavů nad 0,6 (0 = stejné, 1 = nesouvisí).
-function hranyVektor(mrizka, sirka, pol) {
-  const L = krytRozbal(mrizka).map(([r, g, b]) => Math.log((r + g + b) / 3 + 8));
-  const h = i => (L[i] === undefined ? null : L[i]);
-  const v = [];
-  for (const i of pol) {
-    const s = i % sirka;
-    v.push(L[s < sirka - 1 ? i + 1 : i] - L[s > 0 ? i - 1 : i], (h(i + sirka) ?? L[i]) - (h(i - sirka) ?? L[i]));
+const hranyVektor = (mrizka, sirka, pol) => hranyPosuny(mrizka, sirka, pol, 0)[0];
+// Tentýž obraz posunutý až o `n` políček všemi směry (auto pokaždé nestojí na centimetr stejně)
+function hranyPosuny(mrizka, sirka, pol, n) {
+  const L = krytRozbal(mrizka).map(([r, g, b]) => Math.log((r + g + b) / 3 + 8)), vyska = L.length / sirka;
+  const h = (x, y) => L[Math.max(0, Math.min(vyska - 1, y)) * sirka + Math.max(0, Math.min(sirka - 1, x))];
+  const out = [];
+  for (let dy = -n; dy <= n; dy++) for (let dx = -n; dx <= n; dx++) {
+    const v = [];
+    for (const i of pol) {
+      const x = i % sirka + dx, y = Math.floor(i / sirka) + dy;
+      v.push(h(x + 1, y) - h(x - 1, y), h(x, y + 1) - h(x, y - 1));
+    }
+    const prumer = v.reduce((a, x) => a + x, 0) / v.length;
+    const sm = Math.sqrt(v.reduce((a, x) => a + (x - prumer) ** 2, 0) / v.length) || 1;
+    out.push(v.map(x => (x - prumer) / sm));
   }
-  const prumer = v.reduce((a, x) => a + x, 0) / v.length;
-  const sm = Math.sqrt(v.reduce((a, x) => a + (x - prumer) ** 2, 0) / v.length) || 1;
-  return v.map(x => (x - prumer) / sm);
+  return out;
 }
 const hranyRozdil = (a, b) => 1 - a.reduce((s, x, i) => s + x * b[i], 0) / a.length;
 
@@ -14355,7 +14361,7 @@ function hranyRozhodni(vektor, ano, ne, opak = false) {
   const nejbliz = Math.max(0.001, Math.min(dA, dN));
   if (!ano.length || !ne.length) {
     if (nejbliz < 0.35) return { ano: ano.length > 0, jistota: 0.7 };
-    if (opak && nejbliz > 0.75 && Number.isFinite(nejbliz)) return { ano: !ano.length, jistota: 0.4, odhad: true };
+    if (opak && nejbliz > 0.6 && Number.isFinite(nejbliz)) return { ano: !ano.length, jistota: 0.4, odhad: true };
     return { ano: null, jistota: 0 };
   }
   const pomer = Math.max(0.001, dA, dN) / nejbliz;
@@ -14679,14 +14685,17 @@ function parkSvetlo(mrizka) {
   return ulice < 60 ? 'tma' : 'den';
 }
 
+// VW stojí pokaždé o kus jinde (23. 12. o políčko výš → v noci se posunuly odlesky světlometů a
+// vypadalo to jako „odjelo"), proto se jeho vzorky zkoušejí i posunuté. U BMW posun škodí.
+const PARK_POSUN = { vw: 2, bmw: 0 };
 // Každé místo zvlášť: { stoji: true/false/null, jistota, odhad }
 function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
   const svetlo = parkSvetlo(mrizka);
   const stejne = svetlo ? vzorky.filter(v => parkSvetlo(v.m) === svetlo) : [];
   const misto = m => {
     if (!stejne.length || !PARK_POLICKA[m].length) return { stoji: null, jistota: 0 };
-    const vek = x => hranyVektor(x, PARK_SLOUPCU, PARK_POLICKA[m]);
-    const r = hranyRozhodni(vek(mrizka), stejne.filter(v => v[m]).map(v => vek(v.m)), stejne.filter(v => !v[m]).map(v => vek(v.m)), true);
+    const vek = v => hranyPosuny(v.m, PARK_SLOUPCU, PARK_POLICKA[m], PARK_POSUN[m]);
+    const r = hranyRozhodni(hranyVektor(mrizka, PARK_SLOUPCU, PARK_POLICKA[m]), stejne.filter(v => v[m]).flatMap(vek), stejne.filter(v => !v[m]).flatMap(vek), true);
     return { stoji: r.ano, jistota: r.jistota, ...(r.odhad ? { odhad: true } : {}) };
   };
   return { vw: misto('vw'), bmw: misto('bmw') };
