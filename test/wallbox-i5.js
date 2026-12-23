@@ -90,11 +90,19 @@ nadpis('2) Cesta do práce: co nejpozději, NT napřed');
   check('nestačí NT → přibere VT', p4.sloty.some(t => !hdoNizky(t)), true);
   check('  a jede hned', h4.api.evTarget().proc, 'cesta');
   const h5 = build({ now: vecer, soc: 85, cesta });
-  check('nad 80 % před cestou nic (GREEN)', h5.api.evTarget().mode + ' ' + h5.api.evPayload().plan, 'green null');
+  check('85 % večer: ještě čeká (GREEN)', h5.api.evTarget().mode, 'green');
   const h6 = build({ now: zitra('03:45'), soc: 85, limit: 100, cesta: zitra('05:00', zitra('03:45')) });
   check('  limit v autě 100 % → na cestu dobíjí do 100', h6.api.evTarget().proc, 'cesta');
   const h7 = build({ now: zitra('03:45'), soc: 77, status: 3, cesta: zitra('05:00', zitra('03:45')) });
-  check('  auto dobité, dopočet jen 77 % → nic nespouští', h7.api.evTarget().mode, 'green');
+  check('dobité na 80 %: před cestou drží FAST (rezerva do 100 %, kdyby se limit zvedl)', h7.api.evTarget().proc, 'cesta');
+  // Rezerva do 100 % jen z NT: v 8:15 (VT), odjezd 9:00
+  const vt = zitra('08:15'), h9 = build({ now: vt, soc: 80, cesta: zitra('09:00', vt) });
+  check('  kvůli rezervě se VT nekupuje', h9.api.evTarget().mode + ' ' + h9.api.evPayload().plan, 'green null');
+  const h10 = build({ now: vt, soc: 80, limit: 100, cesta: zitra('09:00', vt) });
+  check('  limit 100 % poslaný z auta ano', h10.api.evTarget().proc, 'cesta');
+  // 60 %: na 80 % by stačilo začít ve 2:15, na 100 % se začíná v 1:00
+  const h11 = build({ now: vecer, soc: 60, cesta });
+  check('60 % a odjezd 5:00 → začne v 1:00', (cesta - h11.api.evPayload().plan.od) / H, 4);
   // Zima, odjezd večer ve 20:00: přes den ve VT stojí, v NT nabíjí a stihne to
   const h8 = build({ now: zitra('12:30'), soc: 40, zima: true, cesta: zitra('20:00', zitra('12:30')) });
   check('zima, odjezd večer: ve VT stojí', h8.api.evTarget().mode + ' ' + h8.api.evPayload().plan.stihne, 'stop true');

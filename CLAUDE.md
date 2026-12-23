@@ -41,7 +41,8 @@
   `state.bmwHodnotyEv`, karta `#i5Karta`). Najde se samo (seznam aut po 6 h / první zpráva ze
   streamu s cizím VIN), nebo tlačítkem „Načíst teď“ na kartě i5 (`/api/bmw/nacti`). 22. 12. 2026 už je i5 v My BMW. **VIN nikdy do repa.** Jakmile je i5 napojené, wallbox řídí sekce „Wallbox
   s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), zima NT FAST / VT STOP,
-  před cestou do práce dopočet, aby bylo auto včas na limitu (NT napřed, co nejpozději, `evPlan`), léto GREEN,
+  před cestou do práce dopočet, aby bylo auto včas na limitu (NT napřed, co nejpozději, `evPlan`); **počítá se vždy
+  do 100 %**, ať stačí zvednout limit v My BMW, ale VT se přibírá jen na to, co chybí do limitu, léto GREEN,
   pod 50 % NT FAST, a když dnešní slunce podle odhadu výroby nestačí, přes den v NT ECO (`evSlunceHlidej`).
   **Kolik se nabije, hlídá auto svým limitem 80 %** (přání uživatele 23. 12. 2026): appka podle procent nevypíná;
   posuvný cíl, 5% rezerva, 60 % při Jsme pryč a tlačítka 100 % jsou zrušené, nevracet. Limit z auta bere `evLimit`

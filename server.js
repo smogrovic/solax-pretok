@@ -11424,8 +11424,9 @@ app.get('/api/bazen', (req, res) => {
 // Pořadí (první, co platí, vyhrává):
 //  0. Ručně — režim z appky nebo přepnutý přímo na wallboxu drží, dokud se auto
 //     neodpojí nebo se v appce nevrátí automatika.
-//  1. Cesta do práce (z kalendáře): auto má být v čase odjezdu na svém limitu. Nabíjí se
-//     co nejpozději — nejdřív čtvrthodiny NT těsně před cestou, VT jen když NT nestačí.
+//  1. Cesta do práce (z kalendáře): auto má být v čase odjezdu na svém limitu. Začátek se
+//     počítá, jako by se nabíjelo do 100 % (rezerva) — čtvrthodiny NT těsně před cestou,
+//     VT jen když NT nestačí ani na limit.
 //  2. Zima: v NT FAST, ve VT STOP.
 //  3. Léto: pod 50 % FAST v NT, jinak GREEN (jen přebytek); když dnešní slunce podle odhadu
 //     výroby na zbytek nestačí, přes den v NT ECO.
@@ -11509,6 +11510,8 @@ function evPristiCesta(at = Date.now()) {
 // Nabito = baterie na limitu, nebo wallbox hlásí „dokončeno" a dopočet je do 5 % pod ním
 // (samotné „dokončeno" nestačí, wallbox ho může hlásit i po STOP)
 function evNabite(soc, limit) {
+  // Nad předpokládaným limitem a pořád bere proud = limit je v autě výš, než víme
+  if (typeof wallboxWatts === 'function' && wallboxWatts() > 300 && !evLimit().zAuta) return false;
   return soc !== null && (soc >= limit || (!!state.wallbox && state.wallbox.status === 3 && soc >= limit - 5));
 }
 
@@ -11525,20 +11528,23 @@ function evSlunceHlidej(at = Date.now()) {
   evSlunceNestaci = chybi > 0 && fve < chybi + (evSlunceNestaci ? EV_FVE_REZERVA_KWH : 0);
 }
 
-// Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed
-function evPlan(at, soc, cil, deadline) {
+// Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed.
+// VT se přibere, jen když NT nestačí ani na `cilVt` % (rezerva do 100 % se drahým proudem nekupuje).
+function evPlan(at, soc, cil, deadline, cilVt = cil) {
   if (soc === null || soc === undefined || !deadline || deadline <= at) return null;
   const auto = evAuto();
-  const kwh = Math.max(0, cil - soc) / 100 * auto.kapacita / EV_UCINNOST;
+  const potreba = c => Math.max(0, c - soc) / 100 * auto.kapacita / EV_UCINNOST;
+  const slotu = k => (k > 0 ? Math.ceil((k / auto.kw * 60 + EV_REZERVA_MIN) / 15) : 0);
+  const kwh = potreba(cil);
   if (kwh <= 0) return { kwh: 0, sloty: [], nabijTed: false, stihne: true };
-  const n = Math.ceil((kwh / auto.kw * 60 + EV_REZERVA_MIN) / 15);
+  const n = slotu(kwh), nVt = slotu(potreba(cilVt));
   const start = Math.floor(at / EV_SLOT_MS) * EV_SLOT_MS;
   const vse = [];
   for (let t = start; t < deadline && vse.length < 7 * 96; t += EV_SLOT_MS) vse.push(t);
   const nt = vse.filter(evNt), vt = vse.filter(t => !evNt(t));
   const sloty = (nt.length >= n ? nt.slice(nt.length - n)
-    : nt.concat(vt.slice(Math.max(0, vt.length - (n - nt.length))))).sort((a, b) => a - b);
-  return { kwh, sloty, nabijTed: sloty[0] === start, stihne: vse.length >= n };
+    : nt.concat(vt.slice(vt.length - Math.min(vt.length, Math.max(0, nVt - nt.length))))).sort((a, b) => a - b);
+  return { kwh, sloty, nabijTed: sloty[0] === start, stihne: vse.length >= nVt };
 }
 
 // Cílový režim + proč (pro nápovědu v appce)
@@ -11547,7 +11553,9 @@ function evTarget(at = Date.now()) {
   if (r && r.mode) return { mode: r.mode, proc: 'rucne', plan: null };
   const s = evSocOdhad(at);
   const soc = s ? s.pct : null, limit = evLimit().pct;
-  const plan = evNabite(soc, limit) ? null : evPlan(at, soc, limit, evPristiCesta(at));
+  // Vždy do 100 %: když si uživatel zvedne limit v My BMW, stihne se to bez dalšího kroku.
+  // Při limitu 80 % se auto zastaví samo a FAST už nic nebere.
+  const plan = evPlan(at, soc, 100, evPristiCesta(at), evNabite(soc, limit) ? 0 : limit);
   if (plan && plan.nabijTed) return { mode: 'fast', proc: 'cesta', plan };
   if (isWinter()) return evNt(at) ? { mode: 'fast', proc: 'zima-nt', plan } : { mode: 'stop', proc: 'zima-vt', plan };
   if (soc !== null && soc < EV_LETO_MIN_PCT && evNt(at)) return { mode: 'fast', proc: 'leto-min', plan };

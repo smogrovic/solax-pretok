@@ -10075,7 +10075,7 @@ function renderWbEv() {
     const casti = [];
     if (ev.cesta) {
       casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}`
-        + (ev.plan ? `, nabíjení ${wbEvCas(ev.plan.od)}–${wbEvCas(ev.plan.do)} (${String(ev.plan.kwh).replace('.', ',')} kWh)` : '')
+        + (ev.plan ? `, nabíjení nejpozději od ${wbEvCas(ev.plan.od)} (rezerva do 100 %)` : '')
         + (ev.plan && !ev.plan.stihne ? ' — nestihne se celé' : '') + '.');
     } else casti.push('V kalendáři teď není cesta do práce.');
     text = casti.join(' ');

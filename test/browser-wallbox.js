@@ -123,6 +123,7 @@ function stav(d) {
   check('  tlačítka 100 % ani posuvník nejsou', !!document.getElementById('wbEvPrace100') + ' ' + !!document.getElementById('wbEvHned100') + ' ' + !!box.querySelector('[role=slider]'), 'false false false');
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
+  check('  začátek nabíjení a rezerva', /nabíjení nejpozději od .*rezerva do 100 %/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  proužek: nabíjení a cesta', !!document.querySelector('#wbEvPruh .nab') + ' ' + !!document.querySelector('#wbEvPruh .cesta'), 'true true');
   {
     const r = document.getElementById('wbEvPruh').getBoundingClientRect(), c = document.getElementById('wbChart').getBoundingClientRect();
