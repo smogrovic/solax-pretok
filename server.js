@@ -1771,6 +1771,14 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   if (soc) {
     if (typeof n.socOd !== 'number') n.socOd = Math.round(soc.pct);
     n.socDo = Math.round(soc.pct);
+    // Účinnost jen ze skutečných údajů z auta (dopočet z wallboxu by vrátil předpokládaných
+    // 90 %): první a poslední procento, které během nabíjení přišlo, a kolik Wh do té doby teklo
+    if (!n.mer) n.mer = [];
+    const m = state.evSocRef;
+    if (m && m.t >= n.od && !(n.mer.length && n.mer[n.mer.length - 1][0] === m.t)) {
+      const bod = [m.t, m.pct, n.pv + n.nt + n.vt];
+      if (n.mer.length < 2) n.mer.push(bod); else n.mer[1] = bod;
+    }
   }
   // Podrobnosti k analýze (od 12/2026): které auto, proč se nabíjelo, jak dlouho,
   // při jaké teplotě, v jakém režimu wallboxu a křivka výkonu a baterie
@@ -1814,7 +1822,13 @@ function nabijeniVen(n, podrobne = false) {
   if (n.tH) out.venkuC = Math.round(n.tSum / n.tH * 10) / 10;
   if (n.bH) out.baterieC = Math.round(n.bSum / n.bH * 10) / 10;
   if (n.rez) out.rezimyMin = Object.fromEntries(Object.entries(n.rez).map(([k, v]) => [k, r(v)]));
-  if (typeof n.socOd === 'number' && n.auto === 'i5') {
+  if (Array.isArray(n.mer)) {
+    const [a, b] = n.mer;
+    if (a && b && b[1] - a[1] >= 5 && b[2] > a[2]) {
+      out.kwhDoBaterie = Math.round((b[1] - a[1]) / 100 * EV_KAPACITA_KWH * 100) / 100;
+      out.ucinnost = Math.round(out.kwhDoBaterie / ((b[2] - a[2]) / 1000) * 100) / 100;
+    }
+  } else if (typeof n.socOd === 'number' && n.auto === 'i5') {
     out.kwhDoBaterie = Math.round((n.socDo - n.socOd) / 100 * EV_KAPACITA_KWH * 100) / 100;
     if (kwh > 0.5 && out.kwhDoBaterie > 0) out.ucinnost = Math.round(out.kwhDoBaterie / kwh * 100) / 100;
   }
@@ -5317,6 +5331,7 @@ function nabijeniPodrobnosti(x) {
   for (const k of ['socOd', 'socDo', 'min', 'tSum', 'tH', 'bSum', 'bH']) if (cislo(x[k])) out[k] = x[k];
   if (x.auto === 'i5' || x.auto === 'vw') out.auto = x.auto;
   if (typeof x.proc === 'string') out.proc = x.proc.slice(0, 200);
+  if (Array.isArray(x.mer)) out.mer = x.mer.filter(b => Array.isArray(b) && b.length === 3 && b.every(Number.isFinite)).slice(0, 2);
   if (x.rez && typeof x.rez === 'object' && !Array.isArray(x.rez)) {
     const rez = Object.entries(x.rez).filter(([k, v]) => k.length <= 30 && cislo(v)).slice(0, 10);
     if (rez.length) out.rez = Object.fromEntries(rez);
@@ -11432,21 +11447,35 @@ function evTeplotaBaterie(at = Date.now()) {
 }
 function evNt(t) { return typeof hdoNizky === 'function' ? !!hdoNizky(t) : true; }
 
-// Baterie auta. Z CarData; když se při nabíjení dlouho neozve, dopočítá se
-// z kWh, které od posledního údaje prošly wallboxem.
+// Baterie auta: poslední údaj z CarData + kWh, které od něj prošly wallboxem. Dopočítává se
+// pořád, ne až po výpadku — při 11 kW přibude za půl hodiny 6 % a cíl by se přejel.
 function evSocOdhad(at = Date.now()) {
   const s = evSocZdroj();
-  const wb = state.wallbox || {};
-  const kap = evAuto().kapacita;
-  if (s && at - s.t <= EV_SOC_CERSTVE_MS) {
-    state.evSocRef = { pct: s.pct, t: s.t, kwh: typeof wb.energy === 'number' ? wb.energy : null };
-    return { pct: s.pct, odhad: false };
+  const energie = state.wallbox && typeof state.wallbox.energy === 'number' ? state.wallbox.energy : null;
+  if (s && !(state.evSocRef && state.evSocRef.t === s.t && state.evSocRef.pct === s.pct)) {
+    state.evSocRef = { pct: s.pct, t: s.t, kwh: energie };      // nový údaj z auta + stav počítadla k němu
   }
   const r = state.evSocRef;
-  if (r && typeof r.kwh === 'number' && typeof wb.energy === 'number' && wb.energy >= r.kwh && at - r.t < 24 * 3600000) {
-    return { pct: Math.min(100, r.pct + (wb.energy - r.kwh) * EV_UCINNOST / kap * 100), odhad: true };
+  if (!r) return null;
+  let kwh = 0;
+  if (at - r.t < 24 * 3600000) {
+    kwh = evKwhOd(r.t, at);
+    if (kwh === null) kwh = energie !== null && typeof r.kwh === 'number' && energie >= r.kwh ? energie - r.kwh : 0;
+  } else if (!s) return null;
+  const pct = Math.min(100, r.pct + kwh * EV_UCINNOST / evAuto().kapacita * 100);
+  return { pct, odhad: pct - r.pct >= 0.5 || at - r.t > EV_SOC_CERSTVE_MS };
+}
+// Kolik kWh dal wallbox od času `od` (z historie výkonu, vzorek po ~2 min); null = historie chybí
+function evKwhOd(od, at) {
+  const body = (state.wallboxHistory || []).filter(p => p && p.t > od - 10 * 60000 && p.t <= at && typeof p.w === 'number');
+  if (!body.length || body[body.length - 1].t < od) return null;
+  let wh = 0;
+  for (let i = 0; i < body.length; i++) {
+    const zac = Math.max(od, body[i].t);
+    const kon = Math.min(i + 1 < body.length ? body[i + 1].t : at, body[i].t + 10 * 60000);
+    if (kon > zac) wh += Math.max(0, body[i].w) * (kon - zac) / 3600000;
   }
-  return s ? { pct: s.pct, odhad: true } : null;
+  return wh / 1000;
 }
 
 // Začátek nejbližší cesty do práce z kalendáře (null = žádná)
@@ -16107,6 +16136,21 @@ function bmwStreamPripoj() {
   });
 }
 
+// i5 nabíjí a auto 15 minut neposlalo procenta → zeptat se samo, ať se cíl trefí. Po 20 min
+// a nejvýš 20× za den: BMW dovolí 50 dotazů denně na celý účet a pravidelné berou ~16.
+const BMW_NAB_TICHO_MS = 15 * 60000, BMW_NAB_PO_MS = 20 * 60000, BMW_NAB_DENNE = 20;
+let bmwNab = { d: '', n: 0, kdy: 0 };
+function bmwDotazPriNabijeni(now = Date.now()) {
+  if (!state.bmwOauth.vinEv || typeof wallboxWatts !== 'function' || !(wallboxWatts() > 300)) return false;
+  const s = evSoc(), d = new Date(now).toISOString().slice(0, 10);
+  if (s && now - s.t < BMW_NAB_TICHO_MS) return false;
+  if (bmwNab.d !== d) bmwNab = { d, n: 0, kdy: bmwNab.kdy };
+  if (bmwNab.n >= BMW_NAB_DENNE || now - bmwNab.kdy < BMW_NAB_PO_MS) return false;
+  bmwNab.n++;
+  bmwNab.kdy = now;
+  return true;
+}
+
 // Pravidelně: token, stream, občas dotaz
 async function bmwTik(now = Date.now()) {
   if (!bmwPrihlasen() || bmwBezi) return;
@@ -16117,6 +16161,10 @@ async function bmwTik(now = Date.now()) {
     if (now - (bmwPosledniDotaz || state.bmwPosledniDotaz || 0) >= BMW_DOTAZ_MS) {
       try { await bmwDotaz(now); if (bmwChyba) { bmwChyba = null; broadcast('bmw', { bmw: bmwPayload() }); } }
       catch (e) { bmwPosledniDotaz = now; bmwNastavChybu(String(e.message).slice(0, 160)); }
+    } else if (bmwDotazPriNabijeni(now)) {
+      // Nepovedený dotaz navíc není problém — jede se dál podle dopočtu z wallboxu
+      try { await bmwDotazAuto(state.bmwOauth.vinEv, 'kontejnerEv', [BMW_KONTEJNER_EV, BMW_KONTEJNER_EV_BATERIE, BMW_KONTEJNER_EV_OVERENE], now); }
+      catch { /* zkusí se za 20 min */ }
     }
   } catch (e) {
     bmwNastavChybu(`spojení s BMW selhalo (${String(e.message).slice(0, 100)}).`);

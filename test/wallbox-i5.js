@@ -225,6 +225,33 @@ nadpis('5) Baterie dopočítaná z wallboxu');
   h.posun(2 * H);
   check('auto 2 h mlčí → dopočet', Math.round(h.api.evSocOdhad().pct) + ' ' + h.api.evSocOdhad().odhad, '68 true');
 }
+{
+  // BMW poslalo 78 % a pak mlčí; wallbox jede 11 kW. Cíl 80 % nesmí přejet o půl hodiny.
+  const t0 = zitra('22:00');
+  const h = build({ now: t0, soc: 78, socT: t0, zima: true });
+  h.state.wallboxHistory = [];
+  let stop = null;
+  for (let m = 0; m <= 40 && stop === null; m += 2) {
+    h.state.wallboxHistory.push({ t: t0 + m * MIN, w: 11000 });
+    await h.api.evRizeni(h.ted());
+    if (h.api.evTarget().mode === 'stop') stop = m;
+    h.posun(2 * MIN);
+  }
+  check('zastaví podle dopočtu asi po 10 min, nečeká 30', stop >= 8 && stop <= 12, true);
+  h.state.wallboxHistory.push({ t: h.ted(), w: 0 });
+  h.posun(60 * MIN);
+  check('  po zastavení se nepřičítá dál', Math.round(h.api.evSocOdhad().pct), 80);
+  h.soc = 79;
+  h.api.evSocOdhad();
+  check('  skutečný údaj z auta dopočet opraví', h.state.evSocRef.pct + ' ' + h.api.evTarget().mode, '79 stop');
+}
+{
+  // Údaj z dotazu může být hodinu starý — počítá se od času měření, ne od doručení
+  const t0 = zitra('22:00');
+  const h = build({ now: t0, soc: 50, socT: t0 - 60 * MIN });
+  h.state.wallboxHistory = Array.from({ length: 31 }, (_, i) => ({ t: t0 - 60 * MIN + i * 2 * MIN, w: 10800 }));
+  check('hodinu starý údaj + 10,8 kWh = 62 %', Math.round(h.api.evSocOdhad().pct), 62);
+}
 
 konec();
 })();
