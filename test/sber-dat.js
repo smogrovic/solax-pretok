@@ -48,9 +48,9 @@ nadpis('Nabíjení ze zálohy');
   check('podrobnosti přežijí, cizí pole ne', Object.keys(o).sort().join(','), 'auto,krivka,min,proc,rez,socDo,socOd,tH,tSum');
   check('  vadný bod křivky vypadne', o.krivka.length, 2);
   check('  export je má', JSON.stringify([a.nabijeniVen({ ...n, ...o }, true)].map(x => [x.auto, x.nabijeloMin, x.kwhDoBaterie, x.venkuC])[0]), '["i5",60,4,2]');
-  // Účinnost jen z procent, která opravdu poslalo auto: 10 % z 81 kWh = 8,1 kWh, za tu dobu teklo 9 kWh
+  // Účinnost jen z procent, která opravdu poslalo auto: 10 % z 80 kWh (kapacita v tomto testu) = 8 kWh, za tu dobu teklo 9 kWh
   const m = { ...n, nt: 20000, mer: [[10, 40, 1000], [20, 50, 10000]] };
-  check('účinnost ze skutečných údajů auta', JSON.stringify([a.nabijeniVen(m, true)].map(x => [x.kwhDoBaterie, x.ucinnost])[0]), '[8.1,0.9]');
+  check('účinnost ze skutečných údajů auta', JSON.stringify([a.nabijeniVen(m, true)].map(x => [x.kwhDoBaterie, x.ucinnost])[0]), '[8,0.89]');
   check('  jediný údaj z auta → účinnost neznáme', a.nabijeniVen({ ...m, mer: [[10, 40, 1000]] }, true).ucinnost, undefined);
   check('  body přežijí zálohu', a.nabijeniPodrobnosti(m).mer.length, 2);
   check('prázdný záznam nic nepřidá', JSON.stringify(a.nabijeniPodrobnosti({})), '{}');
