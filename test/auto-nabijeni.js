@@ -71,6 +71,13 @@ nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
   check('minuty nabíjení (bez pauz)', Math.round(n1.min), 75);
   check('  křivka po 5 min', n1.krivka.length >= 2 && n1.krivka[0][1], 7000);
   h.api.recordNabijeni(4000, 4000, 0.25, true, T + 120 * M);
+  // GREEN: 4 kW do auta, 1 kW ze sítě, domácí baterie dává 1,5 kW → slunce 1,5
+  st.wallbox = { mode: 'green' };
+  st.solax = { batPowerKw: -1.5, feedinKw: -1, fetchedAt: 1 };
+  globalThis.cerstve = () => true;
+  h.api.recordNabijeni(4000, 1000, 0.5, true, T + 150 * M);
+  delete globalThis.cerstve;
+  check('  GREEN: slunce / domácí baterie / síť, h, min W, přebytek', JSON.stringify(st.wbNabijeni[st.wbNabijeni.length - 1].zdroj.green), '[750,750,500,0.5,4000,750]');
   check('  režim wallboxu v minutách', Math.round(st.wbNabijeni[1].rez.fast), 15);
 }
 

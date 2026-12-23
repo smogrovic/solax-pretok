@@ -1792,6 +1792,17 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   if (tBat !== null) { n.bSum = (n.bSum || 0) + tBat * dtH; n.bH = (n.bH || 0) + dtH; }
   const rezim = state.wallbox && state.wallbox.mode;
   if (rezim) { if (!n.rez) n.rez = {}; n.rez[rezim] = (n.rez[rezim] || 0) + dtH * 60; }
+  // Z čeho se v kterém režimu nabíjí: slunce / domácí baterie (její vybíjení) / síť, plus hodiny,
+  // nejnižší výkon a přebytek před autem — jak se doopravdy chová GREEN a ECO
+  const sx = state.solax;
+  if (rezim && sx && typeof sx.batPowerKw === 'number' && typeof cerstve === 'function' && cerstve(sx.fetchedAt)) {
+    if (!n.zdroj) n.zdroj = {};
+    const z = n.zdroj[rezim] || (n.zdroj[rezim] = [0, 0, 0, 0, Math.round(wbW), 0]);
+    const bat = Math.min(pv, Math.max(0, -sx.batPowerKw) * 1000 * dtH);
+    z[0] += pv - bat; z[1] += bat; z[2] += zeSite; z[3] += dtH;
+    z[4] = Math.min(z[4], Math.round(wbW));
+    z[5] += ((sx.feedinKw || 0) + sx.batPowerKw) * 1000 * dtH + wbW * dtH;
+  }
   if (!n.krivka) n.krivka = [];
   const odZac = Math.round((now - n.od) / 60000);
   const posl = n.krivka[n.krivka.length - 1];
@@ -1822,6 +1833,10 @@ function nabijeniVen(n, podrobne = false) {
   if (n.tH) out.venkuC = Math.round(n.tSum / n.tH * 10) / 10;
   if (n.bH) out.baterieC = Math.round(n.bSum / n.bH * 10) / 10;
   if (n.rez) out.rezimyMin = Object.fromEntries(Object.entries(n.rez).map(([k, v]) => [k, r(v)]));
+  if (n.zdroj) {
+    out.podleRezimu = Object.fromEntries(Object.entries(n.zdroj).filter(([, z]) => z[3] > 0).map(([k, z]) => [k,
+      { slunceWh: r(z[0]), baterieWh: r(z[1]), sitWh: r(z[2]), min: r(z[3] * 60), minW: z[4], prebytekW: r(z[5] / z[3]) }]));
+  }
   if (Array.isArray(n.mer)) {
     const [a, b] = n.mer;
     if (a && b && b[1] - a[1] >= 5 && b[2] > a[2]) {
@@ -5336,6 +5351,10 @@ function nabijeniPodrobnosti(x) {
     const rez = Object.entries(x.rez).filter(([k, v]) => k.length <= 30 && cislo(v)).slice(0, 10);
     if (rez.length) out.rez = Object.fromEntries(rez);
   }
+  if (x.zdroj && typeof x.zdroj === 'object' && !Array.isArray(x.zdroj)) {
+    const z = Object.entries(x.zdroj).filter(([k, v]) => k.length <= 30 && Array.isArray(v) && v.length === 6 && v.every(cislo)).slice(0, 10);
+    if (z.length) out.zdroj = Object.fromEntries(z.map(([k, v]) => [k, v.slice()]));
+  }
   if (Array.isArray(x.krivka)) {
     const k = x.krivka.filter(b => Array.isArray(b) && b.length === 3 && cislo(b[0]) && cislo(b[1]) && (b[2] === null || cislo(b[2])));
     if (k.length) out.krivka = k.slice(0, 300).map(b => b.slice());
@@ -5476,7 +5495,7 @@ function analyzaNavod() {
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
-    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
+    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, podleRezimu (od 24. 12. 2026) = pro každý režim z čeho se nabíjelo: slunceWh, baterieWh = z domácí baterie, sitWh, min = minuty nabíjení, minW = nejnižší výkon, prebytekW = průměrný přebytek FVE bez auta (záporný = dům bral víc, než střecha dávala). Úkol: bere si auto v GREEN a ECO z domácí baterie nebo ze sítě a od jakého přebytku GREEN jede?kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, bmw420 = BMW 420d (diesel), vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 / bmw420 = samo auto (stream), i5Dotaz / bmw420Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
     'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 22. 12. 2026 každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];

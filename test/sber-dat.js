@@ -52,6 +52,8 @@ nadpis('Nabíjení ze zálohy');
   const m = { ...n, nt: 20000, mer: [[10, 40, 1000], [20, 50, 10000]] };
   check('účinnost ze skutečných údajů auta', JSON.stringify([a.nabijeniVen(m, true)].map(x => [x.kwhDoBaterie, x.ucinnost])[0]), '[8,0.89]');
   check('  jediný údaj z auta → účinnost neznáme', a.nabijeniVen({ ...m, mer: [[10, 40, 1000]] }, true).ucinnost, undefined);
+  const g = { ...n, zdroj: { green: [1500, 1500, 1000, 0.5, 4000, 750], x: [1] } };
+  check('zdroj podle režimu přežije zálohu, vadný ne', JSON.stringify(a.nabijeniVen(a.nabijeniPodrobnosti(g).zdroj ? { ...n, ...a.nabijeniPodrobnosti(g) } : n, true).podleRezimu), '{"green":{"slunceWh":1500,"baterieWh":1500,"sitWh":1000,"min":30,"minW":4000,"prebytekW":1500}}');
   check('  body přežijí zálohu', a.nabijeniPodrobnosti(m).mer.length, 2);
   check('prázdný záznam nic nepřidá', JSON.stringify(a.nabijeniPodrobnosti({})), '{}');
 }

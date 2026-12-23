@@ -59,7 +59,8 @@
   Lukáš na telefonu otevře appku vždy na Auta/Wallbox (i po 5 min na pozadí), Zuzka nevidí v
   Log/Nastavení třídu `.ne-zuzka` (log, záloha, analýza, velikost, kamery, BMW pole, logika, zkratky).
 - **Nabíjení k analýze** (`state.wbNabijeni`, od 17. 12. 2026 i podrobnosti jen v `/api/analyza`):
-  auto (vw/i5), proc, nabijeloMin, prumW, venkuC, baterieC, rezimyMin, kwhDoBaterie, ucinnost, krivka.
+  auto (vw/i5), proc, nabijeloMin, prumW, venkuC, baterieC, rezimyMin, kwhDoBaterie, ucinnost, krivka, podleRezimu (slunce / domácí baterie / síť
+  v GREEN, ECO, FAST; v létě vyhodnotit, jak se GREEN a ECO doopravdy chovají).
   Zatím VW; až uživatel napíše, že připojuje i5, zkontrolovat, že se data sbírají pro i5.
 - **Bazén k analýze** (od 18. 12. 2026, `/api/analyza` → `bazen`): denní řada `state.bazenDny`
   (zapisuje se o půlnoci v `updateRuntimes`: solinatorMin, filtraceMin, solinatorCilMin,
