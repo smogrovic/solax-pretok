@@ -114,12 +114,13 @@ function stav(d) {
   check('bez i5 blok není vidět', box.hidden, true);
   check('  a starý přepínač ano', document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle').hidden, false);
   const cesta = Date.now() + 8 * 3600000;
-  stav({ ev: { soc: 46, socOdhad: false, cil: 80, pryc: false, cesta, cilCesta: 80, prace100: false, rucne: null,
+  stav({ ev: { soc: 46, socOdhad: false, limit: 80, limitZAuta: true, nabito: false, cesta, rucne: null,
     mode: 'fast', proc: 'zima-nt', auto: 'BMW i5', plan: { kwh: 38.7, od: Date.now() + 3600000, do: Date.now() + 5 * 3600000, stihne: true },
     nt: true, hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], kapacita: 81 } });
   check('s i5 blok vidět', box.hidden, false);
   check('  starý přepínač i Pracovní den schované', document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');
-  check('  baterie a cíl', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvCil').textContent, 'BMW i5 · 46 % | cíl 80 %');
+  check('  baterie a limit z auta', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvLimit').textContent + ' ' + document.getElementById('wbEvBarLimit').style.left, 'BMW i5 · 46 % | limit v autě 80 % 80%');
+  check('  tlačítka 100 % ani posuvník nejsou', !!document.getElementById('wbEvPrace100') + ' ' + !!document.getElementById('wbEvHned100') + ' ' + !!box.querySelector('[role=slider]'), 'false false false');
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  proužek: nabíjení a cesta', !!document.querySelector('#wbEvPruh .nab') + ' ' + !!document.querySelector('#wbEvPruh .cesta'), 'true true');
@@ -130,45 +131,13 @@ function stav(d) {
     check('  značky po 6 h jako v grafu', [4, 5].includes(document.querySelectorAll('#wbEvOsa span').length), true);
   }
   check('  na Přehledu žádný štítek', document.getElementById('wbRucneStitek').hidden, true);
-  poslano = null;
-  document.getElementById('wbEvPrace100').click();
-  await wait(120);
-  check('Do práce 100 % pošle povel', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/cil {"cil":"prace100"}');
-  stav({ ev: { soc: 61, cil: 80, cilCesta: 80, cesta: null, rucne: { mode: 'fast', zdroj: 'wallbox', od: Date.now() }, mode: 'fast', proc: 'rucne', plan: null, hdoNt: [] } });
+  stav({ ev: { soc: 61, limit: 80, limitZAuta: false, cesta: null, rucne: { mode: 'fast', zdroj: 'wallbox', od: Date.now() }, mode: 'fast', proc: 'rucne', plan: null, hdoNt: [] } });
   check('ručně z wallboxu: oranžově Ručně', document.getElementById('wbEvRucne').classList.contains('on') + ' ' + document.getElementById('wbEvPlan').classList.contains('rucne'), 'true true');
   check('  text říká, odkud a dokdy', /na wallboxu/.test(document.getElementById('wbEvPlan').textContent) && /neodpojíš/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  na Přehledu štítek', document.getElementById('wbRucneStitek').hidden + ' ' + document.getElementById('wbRucneStitek').textContent, 'false Ručně FAST');
-  check('  bez cesty nejde Do práce 100 %', document.getElementById('wbEvPrace100').disabled, true);
-  {
-    // Posun cíle prstem na ose
-    const EV = { soc: 61, cil: 80, cilCesta: 80, cesta: null, rucne: null, mode: 'fast', proc: 'zima-nt', plan: null, hdoNt: [] };
-    stav({ ev: EV });
-    const osa = document.getElementById('wbEvBar'), u = document.getElementById('wbEvBarCil'), cil = () => document.getElementById('wbEvCil').textContent;
-    osa.getBoundingClientRect = () => ({ left: 0, width: 200 });
-    u.setPointerCapture = () => {};
-    const ptr = (t, x) => u.dispatchEvent(new PointerEvent(t, { pointerId: 7, clientX: x, bubbles: true, cancelable: true }));
-    check('úchyt cíle je na 80 %', u.style.left + ' ' + u.getAttribute('aria-valuenow'), '80% 80');
-    check('  dost velký na prst', u.offsetWidth >= 44 && u.offsetHeight >= 44, true);
-    poslano = null;
-    ptr('pointerdown', 160); ptr('pointermove', 143);
-    check('tažení ukazuje cíl po 5 %', cil() + ' ' + u.style.left, 'cíl 70 % 70%');
-    stav({ ev: { ...EV, soc: 62 } });
-    check('  příchozí stav prst nepřebije', cil(), 'cíl 70 %');
-    check('  dokud se nepustí, nic neposílá', poslano, null);
-    ptr('pointermove', 10);
-    check('  pod 30 % nejde', cil(), 'cíl 30 %');
-    ptr('pointermove', 181); ptr('pointerup', 181);
-    await wait(120);
-    check('po puštění pošle cíl', poslano && poslano.url + ' ' + JSON.stringify(poslano.body), '/api/wallbox/cil {"cil":90}');
-    stav({ ev: EV });
-    poslano = null;
-    ptr('pointerdown', 160); ptr('pointermove', 100); ptr('pointercancel', 100);
-    await wait(50);
-    check('přerušené tažení nic nezmění', cil() + ' ' + poslano, 'cíl 80 % null');
-    ptr('pointerdown', 160); ptr('pointerup', 160);
-    await wait(50);
-    check('pouhé klepnutí nic neposílá', poslano, null);
-  }
+  check('  bez údaje z auta jen „limit 80 %"', document.getElementById('wbEvLimit').textContent, 'limit 80 %');
+  stav({ ev: { soc: 80, limit: 80, limitZAuta: true, nabito: true, cesta: null, rucne: null, mode: 'fast', proc: 'zima-nt', plan: null, hdoNt: [] } });
+  check('na limitu: Nabito', document.querySelector('#wbEvPlan b').textContent, 'Nabito');
   poslano = null;
   document.getElementById('wbEvAuto').click();
   await wait(120);

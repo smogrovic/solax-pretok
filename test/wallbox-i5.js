@@ -1,6 +1,6 @@
-// Ověření: wallbox s BMW i5 — cíl 80 % (Jsme pryč 60 %), cesta do práce (NT napřed,
-// co nejpozději), zima jen NT, léto přebytky, ruční režim do odpojení auta, ruční
-// přepnutí přímo na wallboxu a tlačítka „Do práce 100 %" / „100 % hned".
+// Ověření: wallbox s BMW i5 — kolik se nabije, hlídá auto svým limitem; cesta do práce (NT napřed,
+// co nejpozději), zima jen NT, léto přebytky podle odhadu FVE, ruční režim do odpojení auta
+// a ruční přepnutí přímo na wallboxu.
 const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('wallbox i5');
 
@@ -24,15 +24,16 @@ function zitra(hhmm, od = null) {
   throw new Error('nenalezeno ' + hhmm);
 }
 
-function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta = null, status = 2, mode = 'fast', energy = 0 } = {}) {
+function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta = null, status = 2, mode = 'fast', energy = 0, limit = null, fve = null } = {}) {
   const h = { log: [], zpravy: [], prikazy: [], routy: {} };
   let ted = now;
   h.state = {
     bmwOauth: { vinEv: 'X' },
     wallbox: { status, mode, energy },
+    solax: { batterySoc: 50 }, weather: { sunriseMs: now - 5 * H, sunsetMs: now + 5 * H },
     calendar: { days: cesta ? [{ udalosti: [{ cesta: true, od: cesta, do: cesta + 90 * MIN }] }] : [] }
   };
-  h.soc = soc;
+  h.soc = soc; h.fve = fve; h.limit = limit;
   const RealDate = Date;
   class FakeDate extends RealDate {
     constructor(...a) { super(...(a.length ? a : [ted])); }
@@ -40,31 +41,27 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
   }
   h.api = new Function('state', 'hdoNizky', 'HDO_NT', 'evSoc', 'awayActive', 'isWinter', 'addLog', 'WB_MODE_LABELS',
     'broadcast', 'wbSwitchPayload', 'wbSetMode', 'recordWbMode', 'app', 'requireAuth', 'wallboxEnabled',
-    'fmtPragueTime', 'storeUlozBrzy', 'runEnergyControl', 'Date',
+    'fmtPragueTime', 'storeUlozBrzy', 'runEnergyControl', 'Date', 'bmwShrnutiEv', 'forecastBand',
     CODE + '\n; return { evTarget, evPlan, evPayload, evRizeni, evHlidejRucne, evSocOdhad, evPristiCesta, evAktivni };'
   )(h.state, hdoNizky, HDO_NT, () => (h.soc === null ? null : { pct: h.soc, t: socT === null ? ted : socT }), () => pryc, () => zima,
     t => h.log.push(t), { fast: 'FAST', eco: 'ECO', green: 'GREEN', stop: 'STOP' },
     (typ, d) => h.zpravy.push(typ), () => ({}), async m => { h.prikazy.push(m); }, () => {},
-    { post: (c, f) => { h.routy[c] = f; } }, () => true, true, t => new RealDate(t).toISOString(), () => {}, () => {}, FakeDate);
+    { post: (c, f) => { h.routy[c] = f; } }, () => true, true, t => new RealDate(t).toISOString(), () => {}, () => {}, FakeDate,
+    () => ({ cilAutaPct: h.limit }), () => ({ volny: h.fve }));
   h.posun = ms => { ted += ms; };
   h.ted = () => ted;
-  h.volej = async body => {
-    let out = null;
-    const res = { status(s) { this.s = s; return this; }, json(j) { out = { s: this.s || 200, ...j }; return this; } };
-    await h.routy['/api/wallbox/cil']({ body }, res);
-    return out;
-  };
   return h;
 }
 
 (async () => {
-nadpis('1) Cíl a zima / léto');
+nadpis('1) Zima / léto');
 {
   check('zima v NT (22:00) → FAST', build({ now: zitra('22:00'), zima: true }).api.evTarget().mode, 'fast');
   check('zima ve VT (19:30) → STOP', build({ now: zitra('19:30'), zima: true }).api.evTarget().mode, 'stop');
-  check('na 80 % → STOP', build({ now: zitra('22:00'), zima: true, soc: 80 }).api.evTarget().proc, 'cil');
-  check('Jsme pryč: 65 % už stačí', build({ now: zitra('22:00'), zima: true, soc: 65, pryc: true }).api.evTarget().mode, 'stop');
-  check('  bez Jsme pryč na 65 % nabíjí', build({ now: zitra('22:00'), zima: true, soc: 65 }).api.evTarget().mode, 'fast');
+  check('na limitu appka nevypíná, hlídá to auto', build({ now: zitra('22:00'), zima: true, soc: 80 }).api.evTarget().mode, 'fast');
+  check('  ukáže Nabito', build({ now: zitra('22:00'), zima: true, soc: 80 }).api.evPayload().nabito, true);
+  check('  wallbox „dokončeno" u limitu taky, po STOP na 50 % ne', build({ now: zitra('22:00'), soc: 77, status: 3 }).api.evPayload().nabito + ' ' + build({ now: zitra('22:00'), soc: 50, status: 3 }).api.evPayload().nabito, 'true false');
+  check('limit z auta má přednost před 80 %', JSON.stringify([build({ now: zitra('22:00') }), build({ now: zitra('22:00'), limit: 100 }), build({ now: zitra('22:00'), limit: 0 })].map(h => { const p = h.api.evPayload(); return [p.limit, p.limitZAuta]; })), '[[80,false],[100,true],[80,false]]');
   check('léto přes den → GREEN (jen přebytek)', build({ now: zitra('11:00'), soc: 60 }).api.evTarget().mode, 'green');
   check('léto pod 50 % v NT → FAST', build({ now: zitra('22:00'), soc: 40 }).api.evTarget().proc, 'leto-min');
   check('léto pod 50 % ve VT → GREEN', build({ now: zitra('19:30'), soc: 40 }).api.evTarget().mode, 'green');
@@ -93,7 +90,15 @@ nadpis('2) Cesta do práce: co nejpozději, NT napřed');
   check('nestačí NT → přibere VT', p4.sloty.some(t => !hdoNizky(t)), true);
   check('  a jede hned', h4.api.evTarget().proc, 'cesta');
   const h5 = build({ now: vecer, soc: 85, cesta });
-  check('nad 80 % před cestou nic', h5.api.evTarget().mode, 'stop');
+  check('nad 80 % před cestou nic (GREEN)', h5.api.evTarget().mode + ' ' + h5.api.evPayload().plan, 'green null');
+  const h6 = build({ now: zitra('03:45'), soc: 85, limit: 100, cesta: zitra('05:00', zitra('03:45')) });
+  check('  limit v autě 100 % → na cestu dobíjí do 100', h6.api.evTarget().proc, 'cesta');
+  const h7 = build({ now: zitra('03:45'), soc: 77, status: 3, cesta: zitra('05:00', zitra('03:45')) });
+  check('  auto dobité, dopočet jen 77 % → nic nespouští', h7.api.evTarget().mode, 'green');
+  // Zima, odjezd večer ve 20:00: přes den ve VT stojí, v NT nabíjí a stihne to
+  const h8 = build({ now: zitra('12:30'), soc: 40, zima: true, cesta: zitra('20:00', zitra('12:30')) });
+  check('zima, odjezd večer: ve VT stojí', h8.api.evTarget().mode + ' ' + h8.api.evPayload().plan.stihne, 'stop true');
+  check('  a celé to vyjde do NT', h8.api.evPlan(h8.ted(), 40, 80, h8.state.calendar.days[0].udalosti[0].od).sloty.every(hdoNizky), true);
 }
 
 nadpis('3) Ručně do odpojení auta, i z wallboxu');
@@ -129,84 +134,26 @@ nadpis('3) Ručně do odpojení auta, i z wallboxu');
   check('STOP od wallboxu (dobito) není ruční', h.state.wbRucne || null, null);
 }
 
-nadpis('4) Tlačítka 100 %');
+nadpis('4) Léto: režim podle odhadu výroby');
 {
-  const vecer = zitra('20:00');
-  const cesta = zitra('05:00', vecer);
-  const h = build({ now: vecer, soc: 85, cesta });
-  check('bez tlačítka na 85 % stojí', h.api.evTarget().mode, 'stop');
-  const r = await h.volej({ cil: 'prace100' });
-  check('Do práce 100 %', r.s + ' ' + h.api.evPayload().cilCesta, '200 100');
-  const plan = h.api.evPlan(h.ted(), 85, 100, cesta);
-  check('  dobije se těsně před cestou', plan.sloty[plan.sloty.length - 1] + 15 * MIN, cesta);
-  check('  teď ještě ne', h.api.evTarget().mode, 'stop');
-  await h.volej({ cil: 'prace100' });
-  check('  druhé zmáčknutí vrátí 80 %', h.api.evPayload().cilCesta, 80);
-  const bez = build({ now: zitra('20:00') });
-  check('bez cesty v kalendáři → chyba', (await bez.volej({ cil: 'prace100' })).s, 400);
-}
-{
-  const h = build({ now: zitra('19:30'), soc: 85, zima: true });
-  await h.volej({ cil: 'hned100' });
-  check('100 % hned: FAST i ve VT nad 80 %', h.prikazy.join() + ' ' + h.api.evTarget().proc, 'fast hned');
-  h.state.wallbox.status = 3;             // dobito
-  await h.api.evRizeni(h.ted());
-  check('  auto dobito → zpět v automatice', h.state.wbRucne, null);
-}
-
-nadpis('4a) Cíl posunutý na ose');
-{
-  const vecer = zitra('22:00'), cesta = zitra('05:00', vecer);
-  const h = build({ now: vecer, soc: 72, zima: true, cesta });
-  check('výchozí 80 % → nabíjí', h.api.evPayload().cil + ' ' + h.api.evTarget().mode, '80 fast');
-  check('posun na 70 %', (await h.volej({ cil: 70 })).s + ' ' + h.api.evPayload().cil, '200 70');
-  check('  72 % je dost → STOP', h.api.evTarget().mode + ' ' + h.api.evTarget().proc, 'stop cil');
-  check('  platí i pro cestu do práce', h.api.evPayload().cilCesta, 70);
-  await h.volej({ cil: 95 });
-  check('posun na 95 % → zase nabíjí', h.api.evTarget().mode, 'fast');
-  await h.volej({ cil: 'prace100' });
-  await h.volej({ cil: 85 });
-  check('posun zruší „Do práce 100 %"', h.api.evPayload().prace100 + ' ' + h.api.evPayload().cilCesta, 'false 85');
-  await h.volej({ cil: 'hned100' });
-  await h.volej({ cil: 75 });
-  check('  i „100 % hned"', h.state.wbRucne, null);
-  check('  v logu', h.log.some(t => /cíl nabíjení 75 %/.test(t)), true);
-  for (const x of [20, 101, 77.5, '80', null]) check('neplatný cíl ' + x + ' → 400', (await h.volej({ cil: x })).s, 400);
-  check('  a nic se nezmění', h.api.evPayload().cil, 75);
-}
-{
-  const h = build({ now: zitra('22:00'), soc: 50, pryc: true });
-  check('Jsme pryč: výchozí 60 %', h.api.evPayload().cil, 60);
-  await h.volej({ cil: 70 });
-  check('  posun platí jen pro pryč', h.api.evPayload().cil + ' ' + h.state.evCil, '70 undefined');
-}
-
-nadpis('4a2) Rezerva 5 % po dosažení cíle');
-{
-  const h = build({ now: zitra('22:00'), soc: 78, zima: true });
-  const krok = async soc => { h.soc = soc; await h.api.evRizeni(h.ted()); return h.api.evTarget().mode; };
-  check('78 % před dosažením cíle → nabíjí', await krok(78), 'fast');
-  check('80 % → STOP', await krok(80), 'stop');
-  check('klesne na 79, 77, 76 → pořád stojí', [await krok(79), await krok(77), await krok(76)].join(), 'stop,stop,stop');
-  check('  appka ví, kdy zase začne', h.api.evPayload().proc + ' ' + h.api.evPayload().znovuOd, 'cil 75');
-  check('75 % → zase nabíjí', await krok(75), 'fast');
-  check('  a dojede až na cíl', [await krok(77), await krok(79), await krok(80)].join(), 'fast,fast,stop');
-  check('  wallbox dostal jen změny', h.prikazy.join(), 'fast,stop,fast,stop');
-  await krok(78);
-  await h.volej({ cil: 85 });
-  check('zvednutý cíl rezervu zruší', h.api.evTarget().mode, 'fast');
-  await krok(85); await krok(83);
-  await h.volej({ cil: 80 });
-  check('snížený cíl: 83 % stojí, 77 % taky', h.api.evTarget().mode + ' ' + await krok(77), 'stop stop');
-}
-{
-  const vecer = zitra('22:00'), cesta = zitra('05:00', vecer);
-  const h = build({ now: vecer, soc: 80, zima: true, cesta });
-  await h.api.evRizeni(h.ted());
-  h.soc = 77;
-  check('kvůli 3 % se nezapne ani před cestou', h.api.evTarget(cesta - 30 * MIN).mode + ' ' + h.api.evPayload().plan, 'stop null');
-  await h.volej({ cil: 'prace100' });
-  check('  Do práce 100 % ano', h.api.evTarget(cesta - 30 * MIN).proc, 'cesta');
+  // 60 → 80 % = 18 kWh ze sítě
+  const h = build({ now: zitra('10:00'), soc: 60, fve: 25 });
+  const krok = async fve => { h.fve = fve; await h.api.evRizeni(h.ted()); return h.api.evTarget().mode; };
+  check('slunce stačí → GREEN', await krok(25), 'green');
+  check('nestačí → ECO v NT', await krok(10) + ' ' + h.api.evTarget().proc, 'eco leto-eco');
+  check('  kolem hranice necvaká', [await krok(19), await krok(17), await krok(20)].join(), 'eco,eco,eco');
+  check('  s rezervou zpátky GREEN', await krok(22), 'green');
+  check('  wallbox dostal jen změny', h.prikazy.join(), 'green,eco,green');
+  const vt = build({ now: zitra('12:15'), soc: 60, fve: 5 });
+  await vt.api.evRizeni(vt.ted());
+  check('ve VT jen přebytek (GREEN)', vt.api.evTarget().mode, 'green');
+  const noc = build({ now: zitra('22:00'), soc: 60, fve: 5 });
+  noc.state.weather.sunsetMs = noc.ted() - H;
+  await noc.api.evRizeni(noc.ted());
+  check('v noci čeká (GREEN)', noc.api.evTarget().mode, 'green');
+  const bez = build({ now: zitra('10:00'), soc: 60, fve: null });
+  await bez.api.evRizeni(bez.ted());
+  check('bez odhadu výroby GREEN', bez.api.evTarget().mode, 'green');
 }
 
 nadpis('4b) Wallbox je jen pro BMW i5');
@@ -224,26 +171,6 @@ nadpis('5) Baterie dopočítaná z wallboxu');
   h.state.wallbox.energy = 26.2;           // +16,2 kWh × 0,9 / 81 = +18 %
   h.posun(2 * H);
   check('auto 2 h mlčí → dopočet', Math.round(h.api.evSocOdhad().pct) + ' ' + h.api.evSocOdhad().odhad, '68 true');
-}
-{
-  // BMW poslalo 78 % a pak mlčí; wallbox jede 11 kW. Cíl 80 % nesmí přejet o půl hodiny.
-  const t0 = zitra('22:00');
-  const h = build({ now: t0, soc: 78, socT: t0, zima: true });
-  h.state.wallboxHistory = [];
-  let stop = null;
-  for (let m = 0; m <= 40 && stop === null; m += 2) {
-    h.state.wallboxHistory.push({ t: t0 + m * MIN, w: 11000 });
-    await h.api.evRizeni(h.ted());
-    if (h.api.evTarget().mode === 'stop') stop = m;
-    h.posun(2 * MIN);
-  }
-  check('zastaví podle dopočtu asi po 10 min, nečeká 30', stop >= 8 && stop <= 12, true);
-  h.state.wallboxHistory.push({ t: h.ted(), w: 0 });
-  h.posun(60 * MIN);
-  check('  po zastavení se nepřičítá dál', Math.round(h.api.evSocOdhad().pct), 80);
-  h.soc = 79;
-  h.api.evSocOdhad();
-  check('  skutečný údaj z auta dopočet opraví', h.state.evSocRef.pct + ' ' + h.api.evTarget().mode, '79 stop');
 }
 {
   // Údaj z dotazu může být hodinu starý — počítá se od času měření, ne od doručení

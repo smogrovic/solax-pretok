@@ -2556,7 +2556,7 @@
     margin-top:6px;
   }
   .wb-manual{margin-top:16px;width:100%;}
-  /* Wallbox s BMW i5: baterie, Automatika | Ručně, plán, proužek noci, tlačítka 100 % */
+  /* Wallbox s BMW i5: baterie, Automatika | Ručně, plán, proužek noci */
   .wb-ev{width:100%;margin-top:14px;display:flex;flex-direction:column;gap:10px;}
   .wb-ev[hidden]{display:none;}
   .wb-morning[hidden],.wb-mode-toggle[hidden]{display:none;}
@@ -2564,15 +2564,8 @@
   .wb-ev-soc span{color:var(--grey-text);}
   .wb-ev-bar{position:relative;height:12px;border-radius:6px;background:rgba(127,127,127,.18);}
   .wb-ev-bar div{height:100%;border-radius:6px;background:#2e9d57;width:0;}
-  /* Cíl: úchyt na ose se posouvá prstem (dotyková plocha 48 × 44, zbytek osy listuje stránky) */
-  .wb-ev-bar{margin:8px 0;}
-  .wb-ev-bar i{position:absolute;top:-16px;width:48px;height:44px;margin-left:-24px;cursor:grab;touch-action:none;
-    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;}
-  .wb-ev-bar i::after{content:'';position:absolute;left:12px;top:10px;width:24px;height:24px;box-sizing:border-box;border-radius:50%;
-    background:#fff;border:3px solid #2e9d57;box-shadow:0 1px 4px rgba(0,0,0,.3);transition:transform .12s;}
-  .wb-ev-bar i:focus-visible::after{box-shadow:0 0 0 3px rgba(47,111,219,.5);}
-  .wb-ev-bar.tahnu i::after{transform:scale(1.25);}
-  body.stav-z-minula .wb-ev-bar i{pointer-events:none;}
+  /* Limit nastavený v autě: jen čárka na ose */
+  .wb-ev-bar i{position:absolute;top:-3px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:currentColor;opacity:.55;}
   .wb-ev-seg{display:flex;padding:3px;border-radius:10px;background:rgba(127,127,127,.16);}
   .wb-ev-seg button{flex:1;min-height:38px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:15px;color:inherit;opacity:.7;}
   .wb-ev-seg button.on{background:var(--card-bg,#fff);opacity:1;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.15);}
@@ -2588,13 +2581,6 @@
   .wb-ev-pruh .cesta{border-left:2px solid #2f6fdb;background:repeating-linear-gradient(135deg,rgba(47,111,219,.45) 0 4px,rgba(47,111,219,.12) 4px 8px);}
   .wb-ev-osa{position:relative;height:14px;margin:-6px 4px 0 30px;font-size:10px;color:var(--grey-text);}
   .wb-ev-osa span{position:absolute;transform:translateX(-50%);white-space:nowrap;}
-  .wb-ev-btns{display:flex;gap:8px;}
-  .wb-ev-btns button{flex:1;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:700;background:transparent;}
-  #wbEvPrace100{border:1px solid #2f6fdb;color:#2f6fdb;}
-  #wbEvPrace100.on{background:#2f6fdb;color:#fff;}
-  #wbEvHned100{border:1px solid #d9822b;color:#c06a14;}
-  #wbEvHned100.on{background:#d9822b;color:#fff;}
-  .wb-ev-btns button:disabled{opacity:.4;}
   .wb-rucne-stitek{font-style:normal;font-size:11px;font-weight:700;color:#fff;background:#d9822b;border-radius:6px;padding:1px 6px;margin-left:4px;}
   .wb-rucne-stitek[hidden]{display:none;}
   .i5-mrizka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;}
@@ -3784,8 +3770,8 @@
           <span class="wb-mode-opt" id="wbModeAuto">AUTO</span>
         </div>
         <div class="wb-ev" id="wbEvBox" hidden>
-          <div class="wb-ev-soc"><b id="wbEvSoc">Auto</b><span id="wbEvCil"></span></div>
-          <div class="wb-ev-bar" id="wbEvBar"><div id="wbEvBarFill"></div><i id="wbEvBarCil" role="slider" tabindex="0" aria-label="Cíl nabíjení" aria-valuemin="30" aria-valuemax="100"></i></div>
+          <div class="wb-ev-soc"><b id="wbEvSoc">Auto</b><span id="wbEvLimit"></span></div>
+          <div class="wb-ev-bar" id="wbEvBar"><div id="wbEvBarFill"></div><i id="wbEvBarLimit"></i></div>
           <div class="wb-ev-seg">
             <button type="button" id="wbEvAuto">Automatika</button>
             <button type="button" id="wbEvRucne">Ručně</button>
@@ -3793,10 +3779,6 @@
           <div class="wb-ev-plan" id="wbEvPlan"></div>
           <div class="wb-ev-pruh" id="wbEvPruh" aria-hidden="true"></div>
           <div class="wb-ev-osa" id="wbEvOsa"></div>
-          <div class="wb-ev-btns">
-            <button type="button" id="wbEvPrace100">Do práce 100 %</button>
-            <button type="button" id="wbEvHned100">100 % hned</button>
-          </div>
         </div>
         <div class="wb-morning" id="wbMorningBox" hidden>
           <div class="wb-morning-row">
@@ -10011,8 +9993,8 @@ const WB_EV_PROC = {
   'zima-vt': 'Zima · ve VT stojí, pokračuje v NT',
   'leto-fve': 'Léto · nabíjí jen z přebytku FVE',
   'leto-min': 'Pod 50 % · dobíjí v NT',
-  'cesta': 'Nabíjí kvůli cestě do práce',
-  'cil': 'Nabito'
+  'leto-eco': 'Léto · slunce dnes nestačí, přidává síť v NT',
+  'cesta': 'Nabíjí kvůli cestě do práce'
 };
 const wbEvCas = ms => new Date(ms).toLocaleTimeString('cs-CZ', { hour: 'numeric', minute: '2-digit' });
 function wbEvKdy(ms) {
@@ -10068,14 +10050,13 @@ function renderWbEv() {
   if (stitek) {
     // Bez ručního režimu prázdný — popisek řádku pak zůstane jen „Wallbox"
     stitek.hidden = !(ev && ev.rucne);
-    stitek.textContent = !(ev && ev.rucne) ? '' : ev.rucne.zdroj === 'hned' ? '100 % hned' : `Ručně ${WB_MODE_LABELS_UI[ev.rucne.mode] || ''}`;
+    stitek.textContent = !(ev && ev.rucne) ? '' : `Ručně ${WB_MODE_LABELS_UI[ev.rucne.mode] || ''}`;
   }
   if (!ev) return;
   const soc = typeof ev.soc === 'number' ? ev.soc : null;
   document.getElementById('wbEvSoc').textContent = `${ev.auto || 'Auto'} · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
-  const cilTed = ev.rucne && ev.rucne.zdroj === 'hned' ? 100 : (ev.cesta && ev.prace100 ? 100 : ev.cil);
-  // Během tažení (a než server potvrdí) platí to, co je pod prstem
-  wbEvCilUkaz(wbEvTah !== null ? wbEvTah : cilTed);
+  document.getElementById('wbEvLimit').textContent = typeof ev.limit === 'number' ? `limit ${ev.limitZAuta ? 'v autě ' : ''}${ev.limit} %` : '';
+  document.getElementById('wbEvBarLimit').style.left = (typeof ev.limit === 'number' ? ev.limit : 80) + '%';
   document.getElementById('wbEvBarFill').style.width = (soc === null ? 0 : Math.min(100, soc)) + '%';
   const r = ev.rucne;
   document.getElementById('wbEvAuto').classList.toggle('on', !r);
@@ -10087,16 +10068,13 @@ function renderWbEv() {
   const nadpis = document.createElement('b');
   let text = '';
   if (r) {
-    nadpis.textContent = r.zdroj === 'hned' ? '100 % hned' : `Ručně ${WB_MODE_LABELS_UI[r.mode] || r.mode}`;
-    text = r.zdroj === 'hned' ? 'Nabíjí naplno, dokud se auto nedobije nebo neodpojíš. NT, VT ani FVE neřeší.'
-      : `Přepnuto ${r.zdroj === 'wallbox' ? 'na wallboxu' : 'v appce'}${r.od ? ' v ' + wbEvCas(r.od) : ''}. Drží, dokud auto neodpojíš nebo nevrátíš automatiku.`;
+    nadpis.textContent = `Ručně ${WB_MODE_LABELS_UI[r.mode] || r.mode}`;
+    text = `Přepnuto ${r.zdroj === 'wallbox' ? 'na wallboxu' : 'v appce'}${r.od ? ' v ' + wbEvCas(r.od) : ''}. Drží, dokud auto neodpojíš nebo nevrátíš automatiku.`;
   } else {
-    nadpis.textContent = ev.proc === 'cil' ? `Nabito na ${ev.cil} %` : (WB_EV_PROC[ev.proc] || '');
+    nadpis.textContent = ev.nabito ? 'Nabito' : (WB_EV_PROC[ev.proc] || '');
     const casti = [];
-    if (ev.proc === 'cil' && typeof ev.znovuOd === 'number') casti.push(`Znovu začne na ${ev.znovuOd} %.`);
-    if (ev.proc !== 'cil' && ev.proc !== 'cesta') casti.push(`Cíl ${ev.cil} %${ev.pryc ? ' (Jsme pryč)' : ''}.`);
     if (ev.cesta) {
-      casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}: ${ev.cilCesta} %`
+      casti.push(`Cesta do práce ${wbEvKdy(ev.cesta)}`
         + (ev.plan ? `, nabíjení ${wbEvCas(ev.plan.od)}–${wbEvCas(ev.plan.do)} (${String(ev.plan.kwh).replace('.', ',')} kWh)` : '')
         + (ev.plan && !ev.plan.stihne ? ' — nestihne se celé' : '') + '.');
     } else casti.push('V kalendáři teď není cesta do práce.');
@@ -10104,64 +10082,6 @@ function renderWbEv() {
   }
   plan.replaceChildren(nadpis, document.createTextNode(text));
   wbEvPruh(ev);
-  const p100 = document.getElementById('wbEvPrace100');
-  p100.classList.toggle('on', !!ev.prace100);
-  p100.disabled = !ev.cesta;
-  p100.textContent = ev.prace100 ? 'Do práce 100 % ✓' : 'Do práce 100 %';
-  const h100 = document.getElementById('wbEvHned100');
-  h100.classList.toggle('on', !!(r && r.zdroj === 'hned'));
-}
-// Cíl nabíjení posouvaný prstem na ose: kroky po 5 %, 30–100 %. Na server jde až po puštění.
-let wbEvTah = null;
-function wbEvCilUkaz(pct) {
-  document.getElementById('wbEvCil').textContent = `cíl ${pct} %${wbEvData && wbEvData.pryc ? ' · Jsme pryč' : ''}`;
-  const uchyt = document.getElementById('wbEvBarCil');
-  uchyt.style.left = pct + '%';
-  uchyt.setAttribute('aria-valuenow', pct);
-  uchyt.setAttribute('aria-valuetext', pct + ' %');
-}
-{
-  const osa = document.getElementById('wbEvBar'), uchyt = document.getElementById('wbEvBarCil');
-  const meze = v => Math.min(100, Math.max(30, Math.round(v / 5) * 5));
-  let prst = null, zacatek = null, casovac = null;
-  const posli = async () => {
-    await wbEvVolej('/api/wallbox/cil', { cil: wbEvTah });
-    wbEvTah = null;
-    renderWbEv();
-  };
-  const konec = (e, plati) => {
-    if (prst === null || (e && e.pointerId !== prst)) return;
-    prst = null;
-    osa.classList.remove('tahnu');
-    if (plati && wbEvTah !== null && wbEvTah !== zacatek) posli();
-    else { wbEvTah = null; renderWbEv(); }
-  };
-  uchyt.addEventListener('pointerdown', e => {
-    if (prst !== null || casovac !== null || wbEvTah !== null) return;
-    e.preventDefault();
-    prst = e.pointerId;
-    zacatek = wbEvTah = Number(uchyt.getAttribute('aria-valuenow'));
-    try { uchyt.setPointerCapture(prst); } catch {}
-    osa.classList.add('tahnu');
-  });
-  uchyt.addEventListener('pointermove', e => {
-    if (e.pointerId !== prst) return;
-    const r = osa.getBoundingClientRect();
-    wbEvTah = meze((e.clientX - r.left) / r.width * 100);
-    wbEvCilUkaz(wbEvTah);
-  });
-  uchyt.addEventListener('pointerup', e => konec(e, true));
-  uchyt.addEventListener('pointercancel', e => konec(e, false));
-  // Klávesnice: šipky po 5 %, odešle se chvíli po poslední
-  uchyt.addEventListener('keydown', e => {
-    const o = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
-    if (!o || prst !== null) return;
-    e.preventDefault(); e.stopPropagation();
-    wbEvTah = meze(Number(uchyt.getAttribute('aria-valuenow')) + o);
-    wbEvCilUkaz(wbEvTah);
-    clearTimeout(casovac);
-    casovac = setTimeout(() => { casovac = null; posli(); }, 700);
-  });
 }
 async function wbEvVolej(cesta, telo, btn) {
   if (btn) btn.disabled = true;
@@ -10183,8 +10103,6 @@ async function wbEvVolej(cesta, telo, btn) {
 if (wbEvBoxEl) {
   document.getElementById('wbEvAuto').addEventListener('click', e => wbEvVolej('/api/wallbox/auto', { auto: true }, e.currentTarget));
   document.getElementById('wbEvRucne').addEventListener('click', e => wbEvVolej('/api/wallbox/auto', { auto: false }, e.currentTarget));
-  document.getElementById('wbEvPrace100').addEventListener('click', e => wbEvVolej('/api/wallbox/cil', { cil: 'prace100' }, e.currentTarget));
-  document.getElementById('wbEvHned100').addEventListener('click', e => wbEvVolej('/api/wallbox/cil', { cil: 'hned100' }, e.currentTarget));
 }
 
 function renderWbAuto() {

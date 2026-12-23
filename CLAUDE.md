@@ -40,13 +40,13 @@
 - **BMW i5 a wallbox:** i5 je druhé auto ve stejném BMW CarData (`state.bmwOauth.vinEv`, hodnoty
   `state.bmwHodnotyEv`, karta `#i5Karta`). Najde se samo (seznam aut po 6 h / první zpráva ze
   streamu s cizím VIN), nebo tlačítkem „Načíst teď“ na kartě i5 (`/api/bmw/nacti`). 22. 12. 2026 už je i5 v My BMW. **VIN nikdy do repa.** Jakmile je i5 napojené, wallbox řídí sekce „Wallbox
-  s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), 80 % před cestou do
-  práce (NT napřed, co nejpozději), cíl 80 % / Jsme pryč 60 %, zima NT FAST / VT STOP, léto GREEN
-  a pod 50 % NT; tlačítka „Do práce 100 %“ a „100 % hned“.
-  Cíl se posouvá prstem na ose baterie (30–100 % po 5, `state.evCil`, při Jsme pryč `state.evCilPryc`; platí i pro cestu, drží do další změny).
-  Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`, `evKwhOd`), protože BMW neposílá % průběžně;
-  když při nabíjení 15 min mlčí, ptá se server sám po 20 min (`bmwDotazPriNabijeni`, nejvýš 20× denně z 50).
-  Po dosažení cíle se zapne znovu až na cíli − 5 % (`state.evNabito`, `evVRezerve`), i před cestou. Limit v autě 100 %, STOP dává appka.
+  s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), zima NT FAST / VT STOP,
+  před cestou do práce dopočet, aby bylo auto včas na limitu (NT napřed, co nejpozději, `evPlan`), léto GREEN,
+  pod 50 % NT FAST, a když dnešní slunce podle odhadu výroby nestačí, přes den v NT ECO (`evSlunceHlidej`).
+  **Kolik se nabije, hlídá auto svým limitem 80 %** (přání uživatele 23. 12. 2026): appka podle procent nevypíná;
+  posuvný cíl, 5% rezerva, 60 % při Jsme pryč a tlačítka 100 % jsou zrušené, nevracet. Limit z auta bere `evLimit`
+  (`…stateOfCharge.target`; když nechodí, 80 %; v appce „limit v autě“ = opravdu z auta).
+  Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`), jen pro informaci a plán před cestou.
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),

@@ -5476,7 +5476,7 @@ function analyzaNavod() {
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
-    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-min, rucne, hned), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
+    'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, bmw420 = BMW 420d (diesel), vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 / bmw420 = samo auto (stream), i5Dotaz / bmw420Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
     'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 22. 12. 2026 každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
@@ -11404,18 +11404,18 @@ app.get('/api/bazen', (req, res) => {
 //
 // Pořadí (první, co platí, vyhrává):
 //  0. Ručně — režim z appky nebo přepnutý přímo na wallboxu drží, dokud se auto
-//     neodpojí nebo se v appce nevrátí automatika. „100 % hned" = ručně FAST,
-//     skončí i tím, že auto hlásí dobito.
-//  1. Cesta do práce (z kalendáře): auto má mít v čase odjezdu 80 % („Do práce 100 %":
-//     100 %). Nabíjí se co nejpozději — nejdřív čtvrthodiny NT těsně před cestou,
-//     VT jen když NT nestačí.
-//  2. Cíl 80 % (Jsme pryč: 60 %) — na něm STOP. Limit v autě je 100 %.
-//     Cíl jde posunout prstem na ose v appce (30–100 %), platí i pro cestu do práce.
-//  3. Zima: v NT FAST, ve VT STOP.  Léto: pod 50 % FAST v NT, jinak GREEN (jen přebytek).
+//     neodpojí nebo se v appce nevrátí automatika.
+//  1. Cesta do práce (z kalendáře): auto má být v čase odjezdu na svém limitu. Nabíjí se
+//     co nejpozději — nejdřív čtvrthodiny NT těsně před cestou, VT jen když NT nestačí.
+//  2. Zima: v NT FAST, ve VT STOP.
+//  3. Léto: pod 50 % FAST v NT, jinak GREEN (jen přebytek); když dnešní slunce podle odhadu
+//     výroby na zbytek nestačí, přes den v NT ECO.
+// Kolik se nabije, hlídá AUTO svým limitem (80 %, od 23. 12. 2026). Appka podle procent
+// nevypíná, jen z nich počítá, kdy před cestou začít.
 const EV_KAPACITA_KWH = Number(process.env.EV_KAPACITA_KWH) || 81;
 const EV_UCINNOST = 0.9;                       // ze sítě do baterie
 const EV_WB_KW = Number(process.env.WB_MAX_KW) || 11;
-const EV_CIL_PCT = 80, EV_CIL_PRYC_PCT = 60, EV_LETO_MIN_PCT = 50;
+const EV_LIMIT_PCT = 80, EV_LETO_MIN_PCT = 50;
 const EV_REZERVA_MIN = 30;
 const EV_SLOT_MS = 15 * 60000;
 const EV_SOC_CERSTVE_MS = 30 * 60000;
@@ -11429,11 +11429,11 @@ function evJeI5() { return !!(state.bmwOauth && state.bmwOauth.vinEv); }
 // Wallbox nabíjí jen BMW i5 (od 19. 12. 2026; VW má vlastní nabíječku v zásuvce)
 function evAktivni() { return true; }
 function evAuto() { return { id: 'i5', nazev: 'BMW i5', kapacita: EV_KAPACITA_KWH, kw: EV_WB_KW }; }
-// Cíl posunutý prstem na ose v appce; platí, dokud se zase neposune. „Jsme pryč" má vlastní.
-const EV_CIL_MIN_PCT = 30;
-const evCilOk = v => Number.isInteger(v) && v >= EV_CIL_MIN_PCT && v <= 100;
-function evCil() { return evCilOk(state.evCil) ? state.evCil : EV_CIL_PCT; }
-function evCilPryc() { return evCilOk(state.evCilPryc) ? state.evCilPryc : Math.min(evCil(), EV_CIL_PRYC_PCT); }
+// Limit nabíjení nastavený v autě, když ho BMW posílá; jinak se počítá s 80 %
+function evLimit() {
+  const v = typeof bmwShrnutiEv === 'function' && evJeI5() ? bmwShrnutiEv().cilAutaPct : null;
+  return typeof v === 'number' && v >= 20 && v <= 100 ? { pct: v, zAuta: true } : { pct: EV_LIMIT_PCT, zAuta: false };
+}
 // Baterie i5 z BMW CarData (dokud není napojené, null)
 function evSocZdroj() { return typeof evSoc === 'function' ? evSoc() : null; }
 // Teplota trakční baterie (jen i5, jen když ji auto posílá; 12V baterie ne)
@@ -11487,28 +11487,23 @@ function evPristiCesta(at = Date.now()) {
   return best;
 }
 
-function evCile(at = Date.now()) {
-  const pryc = typeof awayActive === 'function' && awayActive(at);
-  const cesta = evPristiCesta(at);
-  const prace100 = !!(cesta && state.evPrace100 && state.evPrace100.cesta === cesta);
-  const cil = evCil();
-  return { zaklad: pryc ? evCilPryc() : cil, pryc, cesta, prace100, cilCesta: prace100 ? 100 : cil };
+// Nabito = baterie na limitu, nebo wallbox hlásí „dokončeno" a dopočet je do 5 % pod ním
+// (samotné „dokončeno" nestačí, wallbox ho může hlásit i po STOP)
+function evNabite(soc, limit) {
+  return soc !== null && (soc >= limit || (!!state.wallbox && state.wallbox.status === 3 && soc >= limit - 5));
 }
 
-// Rezerva: jakmile se dosáhne cíle, nabíjení se samo zapne znovu až o 5 % níž — auto stáním
-// ztrácí po procentech a wallbox by ho dobíjel pořád dokola. Zvednutý cíl rezervu ruší
-// (nabije se na nový), „Do práce 100 %" a ruční režim ji neřeší.
-const EV_REZERVA_PCT = 5;
-function evNabitoHlidej(at = Date.now()) {
-  const s = evSocOdhad(at);
-  if (!s) return;
-  const cil = evCile(at).zaklad, n = state.evNabito;
-  if (s.pct >= cil) { if (!n || n.cil !== cil) state.evNabito = { cil }; }
-  else if (n && (cil > n.cil || s.pct <= cil - EV_REZERVA_PCT)) state.evNabito = null;
-}
-// Stojí se kvůli rezervě? (cíl už byl dosažený a baterie ještě neklesla dost)
-function evVRezerve(soc, cil) {
-  return !!(soc !== null && state.evNabito && cil <= state.evNabito.cil && soc > cil - EV_REZERVA_PCT);
+// Léto: stačí dnešní slunce na zbytek do limitu? Odhad výroby (forecastBand: co dnes zbyde po
+// nabití domácí baterie) proti chybějícím kWh. Zpátky na GREEN až s rezervou 3 kWh, ať režim necvaká.
+const EV_FVE_REZERVA_KWH = 3;
+let evSlunceNestaci = false;
+function evSlunceHlidej(at = Date.now()) {
+  const s = evSocOdhad(at), w = state.weather;
+  const den = !!w && typeof w.sunriseMs === 'number' && typeof w.sunsetMs === 'number' && at >= w.sunriseMs && at < w.sunsetMs;
+  const fve = typeof forecastBand === 'function' && state.solax ? forecastBand(state.solax.batterySoc).volny : null;
+  if (!s || !den || fve === null) { evSlunceNestaci = false; return; }
+  const chybi = Math.max(0, evLimit().pct - s.pct) / 100 * evAuto().kapacita / EV_UCINNOST;
+  evSlunceNestaci = chybi > 0 && fve < chybi + (evSlunceNestaci ? EV_FVE_REZERVA_KWH : 0);
 }
 
 // Čtvrthodiny, kdy nabíjet, aby bylo v `deadline` `cil` %: co nejpozději, NT napřed
@@ -11530,27 +11525,25 @@ function evPlan(at, soc, cil, deadline) {
 // Cílový režim + proč (pro nápovědu v appce)
 function evTarget(at = Date.now()) {
   const r = state.wbRucne;
-  if (r && r.mode) return { mode: r.mode, proc: r.zdroj === 'hned' ? 'hned' : 'rucne', plan: null };
+  if (r && r.mode) return { mode: r.mode, proc: 'rucne', plan: null };
   const s = evSocOdhad(at);
-  const soc = s ? s.pct : null;
-  const c = evCile(at);
-  // Kvůli pár procentům pod cílem se nezapíná ani před cestou
-  const plan = evVRezerve(soc, c.cilCesta) ? null : evPlan(at, soc, c.cilCesta, c.cesta);
+  const soc = s ? s.pct : null, limit = evLimit().pct;
+  const plan = evNabite(soc, limit) ? null : evPlan(at, soc, limit, evPristiCesta(at));
   if (plan && plan.nabijTed) return { mode: 'fast', proc: 'cesta', plan };
-  if (soc !== null && (soc >= c.zaklad || evVRezerve(soc, c.zaklad))) return { mode: 'stop', proc: 'cil', plan };
   if (isWinter()) return evNt(at) ? { mode: 'fast', proc: 'zima-nt', plan } : { mode: 'stop', proc: 'zima-vt', plan };
   if (soc !== null && soc < EV_LETO_MIN_PCT && evNt(at)) return { mode: 'fast', proc: 'leto-min', plan };
+  if (evSlunceNestaci && evNt(at)) return { mode: 'eco', proc: 'leto-eco', plan };
   return { mode: 'green', proc: 'leto-fve', plan };
 }
 
 function evPayload(at = Date.now()) {
   const s = evSocOdhad(at);
-  const c = evCile(at);
+  const limit = evLimit();
   const t = evTarget(at);
   const r = state.wbRucne;
   return {
     soc: s ? Math.round(s.pct) : null, socOdhad: s ? s.odhad : false,
-    cil: c.zaklad, znovuOd: c.zaklad - EV_REZERVA_PCT, pryc: c.pryc, cesta: c.cesta, cilCesta: c.cilCesta, prace100: c.prace100,
+    limit: limit.pct, limitZAuta: limit.zAuta, nabito: evNabite(s ? s.pct : null, limit.pct), cesta: evPristiCesta(at),
     rucne: r ? { mode: r.mode, zdroj: r.zdroj, od: r.od } : null,
     mode: t.mode, proc: t.proc,
     plan: t.plan && t.plan.sloty.length ? { kwh: Math.round(t.plan.kwh * 10) / 10, od: t.plan.sloty[0],
@@ -11586,12 +11579,11 @@ let evPrevKlic = null;
 async function evRizeni(at = Date.now()) {
   const st = state.wallbox && typeof state.wallbox.status === 'number' ? state.wallbox.status : null;
   if (state.wbRucne && st === 0) evRucneZrus('auto odpojené');
-  else if (state.wbRucne && state.wbRucne.zdroj === 'hned' && st === 3) evRucneZrus('auto dobito');
   evHlidejRucne(at);
-  evNabitoHlidej(at);
+  evSlunceHlidej(at);
   const t = evTarget(at);
   const p = evPayload(at);
-  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.prace100}|${p.pryc}|${p.cil}|${p.cilCesta}`;
+  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
   if (t.mode && state.wbLastTarget !== t.mode) {
@@ -11603,47 +11595,6 @@ async function evRizeni(at = Date.now()) {
     broadcast('wallbox', { wallbox: state.wallbox });
   }
 }
-
-// Tlačítka „Do práce 100 %" a „100 % hned", nebo číslo = cíl posunutý na ose
-app.post('/api/wallbox/cil', async (req, res) => {
-  if (!requireAuth(req, res)) return;
-  if (!wallboxEnabled) return res.status(500).json({ error: 'Wallbox není nakonfigurován.' });
-  if (!evAktivni()) return res.status(400).json({ error: 'Funguje jen s BMW i5 (přepínač nahoře).' });
-  const cil = req.body && req.body.cil;
-  const now = Date.now();
-  if (cil === 'prace100') {
-    const cesta = evPristiCesta(now);
-    if (!cesta) return res.status(400).json({ error: 'V kalendáři není žádná cesta do práce.' });
-    const uz = state.evPrace100 && state.evPrace100.cesta === cesta;
-    state.evPrace100 = uz ? null : { cesta };
-    addLog(`Wallbox: na cestu ${fmtPragueTime(cesta)} ${uz ? `zase ${evCil()} %` : '100 %'}`);
-  } else if (evCilOk(cil)) {
-    // Posunutý cíl na ose: ukázaných 100 % z tlačítek tím přestává platit
-    if (typeof awayActive === 'function' && awayActive(now)) state.evCilPryc = cil; else state.evCil = cil;
-    state.evPrace100 = null;
-    evNabitoHlidej(now);
-    if (state.wbRucne && state.wbRucne.zdroj === 'hned') evRucneZrus('posunutý cíl');
-    addLog(`Wallbox: cíl nabíjení ${cil} %`);
-  } else if (cil === 'hned100') {
-    if (state.wbRucne && state.wbRucne.zdroj === 'hned') {
-      evRucneZrus('100 % hned zrušeno');
-    } else {
-      try { await wbSetMode('fast'); } catch (err) { return res.status(502).json({ error: err.message }); }
-      state.wbRucne = { mode: 'fast', od: now, zdroj: 'hned' };
-      state.wbLastTarget = 'fast';
-      state.wbLastSetAt = now;
-      state.wallbox = { ...state.wallbox, mode: 'fast' };
-      recordWbMode('fast');
-      addLog('Wallbox: 100 % hned — FAST, dokud se auto nedobije nebo neodpojí');
-    }
-  } else {
-    return res.status(400).json({ error: `Cíl musí být ${EV_CIL_MIN_PCT}–100 %, prace100 nebo hned100.` });
-  }
-  evPrevKlic = null;
-  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
-  res.json(wbSwitchPayload());
-  runEnergyControl();
-});
 
 // ---------- AI asistent (Claude API, ovládání v přirozené řeči) ----------
 
@@ -16145,21 +16096,6 @@ function bmwStreamPripoj() {
   });
 }
 
-// i5 nabíjí a auto 15 minut neposlalo procenta → zeptat se samo, ať se cíl trefí. Po 20 min
-// a nejvýš 20× za den: BMW dovolí 50 dotazů denně na celý účet a pravidelné berou ~16.
-const BMW_NAB_TICHO_MS = 15 * 60000, BMW_NAB_PO_MS = 20 * 60000, BMW_NAB_DENNE = 20;
-let bmwNab = { d: '', n: 0, kdy: 0 };
-function bmwDotazPriNabijeni(now = Date.now()) {
-  if (!state.bmwOauth.vinEv || typeof wallboxWatts !== 'function' || !(wallboxWatts() > 300)) return false;
-  const s = evSoc(), d = new Date(now).toISOString().slice(0, 10);
-  if (s && now - s.t < BMW_NAB_TICHO_MS) return false;
-  if (bmwNab.d !== d) bmwNab = { d, n: 0, kdy: bmwNab.kdy };
-  if (bmwNab.n >= BMW_NAB_DENNE || now - bmwNab.kdy < BMW_NAB_PO_MS) return false;
-  bmwNab.n++;
-  bmwNab.kdy = now;
-  return true;
-}
-
 // Pravidelně: token, stream, občas dotaz
 async function bmwTik(now = Date.now()) {
   if (!bmwPrihlasen() || bmwBezi) return;
@@ -16170,10 +16106,6 @@ async function bmwTik(now = Date.now()) {
     if (now - (bmwPosledniDotaz || state.bmwPosledniDotaz || 0) >= BMW_DOTAZ_MS) {
       try { await bmwDotaz(now); if (bmwChyba) { bmwChyba = null; broadcast('bmw', { bmw: bmwPayload() }); } }
       catch (e) { bmwPosledniDotaz = now; bmwNastavChybu(String(e.message).slice(0, 160)); }
-    } else if (bmwDotazPriNabijeni(now)) {
-      // Nepovedený dotaz navíc není problém — jede se dál podle dopočtu z wallboxu
-      try { await bmwDotazAuto(state.bmwOauth.vinEv, 'kontejnerEv', [BMW_KONTEJNER_EV, BMW_KONTEJNER_EV_BATERIE, BMW_KONTEJNER_EV_OVERENE], now); }
-      catch { /* zkusí se za 20 min */ }
     }
   } catch (e) {
     bmwNastavChybu(`spojení s BMW selhalo (${String(e.message).slice(0, 100)}).`);
@@ -17958,10 +17890,6 @@ function storeSnapshot() {
     parkVzorky: state.parkVzorky || [],
     problemy: state.problemy || [],
     cestySmazane: state.cestySmazane || {},
-    evPrace100: state.evPrace100 || null,
-    evNabito: state.evNabito || null,
-    evCil: state.evCil || null,
-    evCilPryc: state.evCilPryc || null,
     evSocRef: state.evSocRef || null,
     bmwPosledniDotaz: state.bmwPosledniDotaz || 0,
     bmwPopisovace: state.bmwPopisovace || {},
@@ -18096,9 +18024,6 @@ function storeApplyPrimo(p) {
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
-  if (p.evPrace100 && typeof p.evPrace100 === 'object' && !state.evPrace100) state.evPrace100 = p.evPrace100;
-  if (p.evNabito && typeof p.evNabito.cil === 'number' && !state.evNabito) state.evNabito = { cil: p.evNabito.cil };
-  for (const k of ['evCil', 'evCilPryc']) if (Number.isInteger(p[k]) && p[k] >= 30 && p[k] <= 100 && !state[k]) state[k] = p[k];
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;
   if (p.sensorBaterieVarovano && typeof p.sensorBaterieVarovano === 'object') {
     state.sensorBaterieVarovano = { ...p.sensorBaterieVarovano, ...(state.sensorBaterieVarovano || {}) };

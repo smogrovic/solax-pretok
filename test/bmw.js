@@ -280,23 +280,6 @@ nadpis('4c) Načíst teď');
   check('i5 v účtu není → řekne to', (await h.volej('/api/bmw/nacti', {})).text, 'BMW pod tímhle přihlášením vrací aut: 1, i5 mezi nimi není.');
 }
 
-nadpis('4d) Dotaz navíc při nabíjení i5');
-{
-  const h = build(), now = Date.now(), M = 60000;
-  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 90 * 3600e3, vin: 'WBA420', kontejner: 'C1', vinEv: 'WBAI5', kontejnerEv: 'CEV' };
-  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
-  h.api.nastavPosledni(now);
-  const tik = async (min, w) => { globalThis.wallboxWatts = () => w; const n = h.dotazy.length; h.odpovedi.push({ status: 200, j: { telematicData: {} } }); await h.api.bmwTik(now + min * M); h.odpovedi.length = 0; h.api.nastavPosledni(now + min * M); return h.dotazy.length - n; };
-  check('nenabíjí → neptá se', await tik(1, 0), 0);
-  check('nabíjí a procenta nejsou → zeptá se jen na i5', await tik(5, 11000) + ' ' + /WBAI5/.test(h.dotazy[h.dotazy.length - 1].url), '1 true');
-  check('  za 5 min ne, za 20 ano', await tik(10, 11000) + ' ' + await tik(25, 11000), '0 1');
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 60, timestamp: new Date(now + 44 * M).toISOString() } }, now + 44 * M, 'WBAI5');
-  check('  auto poslalo procenta samo → neptá se', await tik(46, 11000), 0);
-  let n = 0; for (let i = 1; i <= 40; i++) n += await tik(60 + i * 20, 11000);
-  check('  strop dotazů (den se může překlopit)', n <= 38, true);
-  delete globalThis.wallboxWatts;
-}
-
 nadpis('5) Tik: limit dotazů a stream');
 {
   const h = build();
