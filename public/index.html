@@ -13103,6 +13103,8 @@ const AUTO_NABIJENI_CZ = {
   conservation: 'udržuje baterii', error: 'chyba nabíjení', discharging: 'vybíjí se'
 };
 
+// VW nádrž: litry a dojezd na naftu/benzín jsou odhad z procent (údaje uživatele 24. 12. 2026)
+const VW_NADRZ_L = 50, VW_L_NA_100 = 7;
 // Shrnutí VW pro kartu na Auta/Wallbox (null = data nejsou): dlaždice s čísly
 // a řádky popisek → hodnota
 function autoShrnuti(a) {
@@ -13112,7 +13114,8 @@ function autoShrnuti(a) {
   const je = n => typeof n === 'number';
   const dlazdice = [];
   if (je(s.soc)) dlazdice.push({ popis: 'Baterie', hodnota: `${Math.round(s.soc)} %`, pozn: je(s.elDojezdKm) ? `${c(s.elDojezdKm)} km na elektřinu` : '' });
-  if (je(s.palivoPct)) dlazdice.push({ popis: 'Nádrž', hodnota: `${Math.round(s.palivoPct)} %` });
+  if (je(s.palivoPct)) dlazdice.push({ popis: 'Nádrž', hodnota: `${Math.round(s.palivoPct)} %`,
+    pozn: `${c(s.palivoPct / 100 * VW_NADRZ_L)} l · ${c(Math.round(s.palivoPct / 100 * VW_NADRZ_L / VW_L_NA_100 * 10) * 10)} km` });
   if (je(s.dojezdKm)) dlazdice.push({ popis: 'Dojezd', hodnota: `${c(s.dojezdKm)} km` });
   if (je(s.km)) dlazdice.push({ popis: 'Najeto', hodnota: `${c(s.km)} km` });
   const radky = [];
@@ -15754,7 +15757,7 @@ async function termPost(adresa, telo) {
   termHintEl.textContent = '';
   try {
     const res = await fetch(adresa, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(telo || {})
+      method: 'POST', headers: { 'Content-Type': 'application/json', ...(authToken ? { 'X-Auth-Token': authToken } : {}) }, body: JSON.stringify(telo || {})
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || 'Nepodařilo se uložit.');
@@ -16365,6 +16368,27 @@ function termAutaMapa(karty) {
   return mapa;
 }
 
+function termSmazanaEl(k) {
+  const c = termEl('div', 'card jen-full');
+  c.dataset.smazana = k.id;
+  const h = termEl('div', 'term-hlava');
+  h.appendChild(termEl('div', 'graph-title', `${k.nazev} — smazané`));
+  c.appendChild(h);
+  if (k.udaje) c.appendChild(termUdaje(k.udaje));
+  for (const x of k.terminy) {
+    c.appendChild(termEl('div', 'bmw-radek', [`${x.nazev}: ${x.datum ? termDatumCz(x.datum) : 'bez data'}`,
+      x.naposledy ? 'naposledy ' + x.naposledy : '', x.pozn].filter(Boolean).join(' · ')));
+  }
+  const b = termEl('button', 'term-hotovo', 'Smazat nadobro');
+  b.type = 'button';
+  b.addEventListener('click', async () => {
+    if (!(await zeptejSe('Smazat nadobro?', `Údaje ${k.nazev} se smažou ze serveru a nepůjdou vrátit.`))) return;
+    await termPost('/api/terminy/smazane/smazat', {});
+    renderTerminy();
+  });
+  c.appendChild(b);
+  return c;
+}
 function renderTerminy() {
   if (!termKartyEl || !termBlizkeEl) return;
   const karty = (terminyData && terminyData.karty) || [];
@@ -16385,6 +16409,8 @@ function renderTerminy() {
   if (!blizke.length) termBlizkeEl.appendChild(termEl('div', 'term-prazdno', 'V příštích dvou měsících nic nekončí.'));
 
   termKartyEl.textContent = '';
+  // Karty smazaných aut čekající na opsání a smazání nadobro
+  for (const k of (terminyData && terminyData.smazane) || []) termKartyEl.appendChild(termSmazanaEl(k));
   for (const k of karty) {
     const cil = auta.get(k.id) || termKartyEl;
     if (termUprava && termUprava.id === k.id) { cil.appendChild(termFormular(termUprava)); continue; }

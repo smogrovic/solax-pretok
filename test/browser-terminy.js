@@ -317,6 +317,20 @@ setTimeout(async () => {
   check('  Zrušit ji zavře', !!bt.querySelector('.term-form'), false);
   check('připomínky aut dál chodí', termPripominky().map(p => p.nazev).join(), 'BMW i5: Pojištění');
 
+  // Smazané auto: údaje k opsání a smazání nadobro
+  terminyData = { predemDni: 14, karty: [], smazane: [{ id: 'bmw4', nazev: 'BMW 4', ikona: '', udaje: 'SPZ: 5SP', terminy: [{ id: 'q', nazev: 'STK', datum: '2028-08-03', naposledy: '3. 8. 2026', pozn: '' }] }] };
+  renderTerminy();
+  const sk = document.querySelector('[data-smazana]');
+  check('smazané auto: údaje i termíny k opsání', /SPZ: 5SP/.test(sk.textContent) + ' ' + /STK: 3\\. 8\\. 2028 · naposledy 3\\. 8\\. 2026/.test(sk.textContent), 'true true');
+  {
+    const z = zeptejSe, tp = termPost; let vol = []; zeptejSe = async () => vol.length > 0; termPost = async u => { vol.push(u); terminyData = { karty: [] }; return true; };
+    sk.querySelector('.term-hotovo').click(); await new Promise(r => setTimeout(r, 20));
+    check('  bez potvrzení se nic nesmaže', vol.length, 0);
+    zeptejSe = async () => true; sk.querySelector('.term-hotovo').click(); await new Promise(r => setTimeout(r, 20));
+    check('  po potvrzení zavolá server a zmizí', vol.join() + ' ' + document.querySelector('[data-smazana]'), '/api/terminy/smazane/smazat null');
+    zeptejSe = z; termPost = tp;
+  }
+
   // Uložené karty můžou mít jiná id (založené znovu nebo vložením) — pozná se podle názvu
   terminyData = { predemDni: 14, karty: [
     { id: 'kab12cd', nazev: 'BMW i5', ikona: '🚗', udaje: 'SPZ: 5SP', terminy: [{ id: 'x1', nazev: 'STK', datum: den(500), opakovani: 24, pozn: '' }] },

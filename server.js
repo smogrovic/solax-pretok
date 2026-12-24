@@ -3826,7 +3826,7 @@ const TERMINY_MIGRACE = {
   bmw4pryc(t) {
     const pryc = t.karty.filter(k => k.id === 'bmw4' || /^\s*bmw\s*(4\b|420)/i.test(k.nazev || ''));
     t.karty = t.karty.filter(k => !pryc.includes(k));
-    if (pryc.length) t.smazane = pryc;      // odložené (ručně dopsané údaje), appka je neukazuje; po potvrzení uživatele smazat
+    if (pryc.length) t.smazane = pryc;      // odložené (ručně dopsané údaje): appka je ukáže v Termínech s tlačítkem „Smazat nadobro“
     const ids = new Set(pryc.flatMap(k => k.terminy.map(x => x.id)));
     for (const kl of Object.keys(t.upozorneno || {})) if (ids.has(kl.split('|')[0])) delete t.upozorneno[kl];
   },
@@ -3899,7 +3899,7 @@ function terminyData() {
 
 function terminyPayload() {
   const t = terminyData();
-  return { karty: t.karty, predemDni: TERMINY_PREDEM_DNI };
+  return { karty: t.karty, predemDni: TERMINY_PREDEM_DNI, ...(t.smazane && t.smazane.length ? { smazane: t.smazane } : {}) };
 }
 
 // Ověří karty z appky. → { karty } nebo { chyba }
@@ -4018,6 +4018,17 @@ app.post('/api/terminy', (req, res) => {
   // Upozornění na termíny, které už neexistují nebo mají jiné datum, se zahodí
   const plati = new Set(o.karty.flatMap(k => k.terminy.map(x => x.id + '|' + x.datum)));
   for (const kl of Object.keys(t.upozorneno)) if (!plati.has(kl.split('|').slice(0, 2).join('|'))) delete t.upozorneno[kl];
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  broadcast('terminy', { terminy: terminyPayload() });
+  res.json({ ok: true, terminy: terminyPayload() });
+});
+
+// Odložené karty smazaných aut (BMW 420d) nadobro pryč, až si je člověk opíše
+app.post('/api/terminy/smazane/smazat', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  delete terminyData().smazane;
+  state.terminyUpraveno = true;
+  addLog('Termíny: odložené údaje smazané nadobro');
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   broadcast('terminy', { terminy: terminyPayload() });
   res.json({ ok: true, terminy: terminyPayload() });

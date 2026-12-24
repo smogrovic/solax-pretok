@@ -9,10 +9,10 @@ const CODE = fn('function pragueTime(at) {') + '\n' + fn('function pragueDateStr
 
 function build() {
   const h = { state: {}, routy: {}, push: [], log: [], zpravy: [], ulozeni: 0, plan: [] };
-  h.api = new Function('state', 'app', 'sendPushToAll', 'addLog', 'broadcast', 'storeUlozBrzy', 'scheduleEvery',
+  h.api = new Function('state', 'app', 'sendPushToAll', 'addLog', 'broadcast', 'storeUlozBrzy', 'scheduleEvery', 'requireAuth',
     CODE + '\n; return { terminyVychozi, terminyData, terminyPayload, terminyOver, terminyDni, terminyPosun, terminyKontrola, TERMINY_PREDEM_DNI };'
   )(h.state, { post: (c, f) => { h.routy[c] = f; } }, (a, b) => h.push.push(a + ' — ' + b), t => h.log.push(t),
-    (typ, d) => h.zpravy.push({ typ, d }), () => { h.ulozeni++; }, (f, ms) => h.plan.push(ms));
+    (typ, d) => h.zpravy.push({ typ, d }), () => { h.ulozeni++; }, (f, ms) => h.plan.push(ms), () => true);
   h.volej = (cesta, body = {}, params = {}) => {
     let out = null;
     const res = { status(s) { this.s = s; return this; }, json(j) { out = { s: this.s || 200, ...j }; return this; } };
@@ -160,10 +160,12 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
     { id: 'gs', nazev: 'BMW R 1300 GS', ikona: '', udaje: '', terminy: [] }] };
   const m6 = h6.api.terminyData();
   check('420d pryč, i5 a motorka zůstanou', m6.karty.map(k => k.id).join() + ' ' + Object.keys(m6.upozorneno).join(), 'i5,gs gs-poj|2027-09-03|predem');
-  check('  karta 420d je jen odložená, appka ji nedostane', m6.smazane.map(k => k.id).join() + ' ' + JSON.stringify(h6.api.terminyPayload()).includes('Gran'), 'bmw4,kab false');
+  check('  karta 420d je odložená k opsání', h6.api.terminyPayload().smazane.map(k => k.id).join(), 'bmw4,kab');
   const h7 = build();
   h7.volej('/api/terminy/restore', { terminy: JSON.parse(JSON.stringify(m6)) });
   check('  a přežije restart', h7.api.terminyData().smazane.map(k => k.nazev).join() + ' ' + h7.api.terminyData().karty.length, 'Moje auto,BMW 4 Gran Coupé 2');
+  const sm = h7.volej('/api/terminy/smazane/smazat');
+  check('  Smazat nadobro: pryč, ostatní zůstane, uloží se', sm.s + ' ' + /Gran|Moje auto/.test(JSON.stringify(h7.state)) + ' ' + sm.terminy.karty.length + ' ' + (h7.ulozeni > 0), '200 false 2 true');
   // Stará data bez oleje i STK: obě migrace (STK už nese zápis, olej se přesto přidá)
   const h5 = build();
   h5.state.terminy = { upozorneno: {}, karty: [

@@ -151,5 +151,6 @@
 - **Pruhy v grafu Výkon a režimy** (`pruhZapis`, opraveno 24. 12. 2026): BMW stojí na místě i podle kabelu ve wallboxu (nejen kamery);
   prvních 10 min po startu serveru se spojí mezera do 25 min, jinak by každé nasazení udělalo v pruhu díru. Nový pruh vždy přes `pruhZapis`.
 - **BMW 420d je z appky smazané** (přání uživatele 24. 12. 2026): karta, termíny (`bmw4pryc`), data, fotka i VIN (`bmw420Uklid`). Karta termínů s ručně
-  dopsanými údaji je jen odložená v `state.terminy.smazane` — smazat, až to uživatel potvrdí. Zprávy jiných
+  dopsanými údaji je odložená v `state.terminy.smazane`: appka ji ukáže v Termínech, uživatel si ji opíše a smaže tlačítkem „Smazat nadobro“. Zprávy jiných
   aut z účtu BMW se zahazují (`bmwPrijmi`). Připojení a odpojení BMW je na kartě i5. Nevracet.
+- **VW nádrž:** litry a dojezd na nádrž jsou dopočet z % (`VW_NADRZ_L` 50 l, `VW_L_NA_100` 7 l/100 km, údaje uživatele 24. 12. 2026).
