@@ -51,7 +51,7 @@ function build(zaklad = false) {
   h.posun = ms => { ted += ms; };
   // Skutečný snímek podle popisu vzorku (nebo hotová mřížka)
   h.skut = (co, svetlo = 1) => {
-    ted += 60000;
+    ted += 30000;
     h.api.parkVyfot(null, ted);
     h.api.parkSnimek('7', jpegZ(typeof co === 'string' ? vzor(co) : co, svetlo), ted += 400);
     return h.state.parkovani.vw + ' ' + h.state.parkovani.bmw;
@@ -100,7 +100,7 @@ nadpis('2) Učení čtyřmi tlačítky a rozpoznání');
   check('druhý stejný za sebou ano → uloží a vyšle', h.skut('23. 9:47') + ' ' + h.ulozeno + ' ' + (h.vysila.length > 0), 'false true 1 true');
   check('  odjezd v logu', h.log.some(t => /VW odjelo/.test(t)), true);
   h.vysila.length = 0; h.ulozeno = 0;
-  for (let i = 0; i < 10; i++) h.skut('23. 9:47');
+  for (let i = 0; i < 20; i++) h.skut('23. 9:47');
   check('10 min beze změny: 2× vyslat, 0× uložit', h.vysila.length + ' ' + h.ulozeno, '2 0');
   h.skut('23. 10:20');
   check('prázdné parkoviště', h.skut('23. 10:20'), 'false false');
@@ -120,11 +120,11 @@ nadpis('2b) Večer: světlo na pohybové čidlo přepíná kameru');
   check('přepínání kamery (skoro černý snímek) se nepočítá', h.skut(tma) + ' ' + h.skut(tma) + ' ' + h.api.parkSvetlo(tma), 'true false true false null');
   h.skut('22. 21:22');
   check('BMW přijelo pod lampou', h.skut('22. 22:34'), 'true true');
-  // VW v noci odjede: prázdné místo v noci nikdo nenaučil → odhad „úplně jiný obraz", pět snímků
+  // VW v noci odjede: prázdné místo v noci nikdo nenaučil → odhad „úplně jiný obraz", deset snímků (5 min)
   const bez = vzor('22. 22:01'), sada = h.api.PARK_POLICKA.vw;
   for (const i of sada) { const v = 30 + ((i * 7919) % 23); bez[i] = [v, v, v]; }
-  const po = [1, 2, 3, 4, 5].map(() => h.skut(bez));
-  check('noční odjezd VW až po 5 snímcích', po.join(' | '), 'true true | true true | true true | true true | false true');
+  const po = Array.from({ length: 10 }, () => h.skut(bez));
+  check('noční odjezd VW až po 10 snímcích', po.indexOf('false true') + ' ' + po[8], '9 true true');
 }
 {
   const h = build(true);

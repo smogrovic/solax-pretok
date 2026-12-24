@@ -5561,7 +5561,7 @@ function analyzaNavod() {
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, podleRezimu (od 24. 12. 2026) = pro každý režim z čeho se nabíjelo: slunceWh, baterieWh = z domácí baterie, sitWh, min = minuty nabíjení, minW = nejnižší výkon, prebytekW = průměrný přebytek FVE bez auta (záporný = dům bral víc, než střecha dávala). Úkol: bere si auto v GREEN a ECO z domácí baterie nebo ze sítě a od jakého přebytku GREEN jede?kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 = samo auto (stream), i5Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
-    'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 22. 12. 2026 každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
+    'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 24. 12. 2026 každých 30 s, od 22. 12. každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
 function analyzaPayload(now = Date.now()) {
@@ -14703,7 +14703,7 @@ app.post('/api/bazen/kryt/uc', (req, res) => {
 if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);
 
 // ---------- Parkování: která auta stojí (kamera Parkování) ----------
-// Stejný princip jako zastřešení: každých 5 min jeden snímek, mřížka barev přes celý
+// Stejný princip jako zastřešení: každých 30 s jeden snímek, mřížka barev přes celý
 // záběr, žádná AI. Dvě místa = dva mnohoúhelníky (podíly šířky/výšky záběru podle
 // snímků od uživatele 21. 12. 2026): VW vlevo vpředu (červené pole), BMW i5 vpravo
 // vzadu (modré pole). Každé místo se rozpoznává zvlášť — nejbližší vzorek „auto stojí"
@@ -14711,7 +14711,7 @@ if (KAMERY_KLIC) scheduleEvery(() => { krytVyfot(); }, KRYT_INTERVAL_MS, 75000);
 // Učení: tlačítka „Ani jedno auto" / „Obě auta" / „Jen VW" / „Jen BMW i5".
 // Výsledek (state.parkovani.vw / .bmw) poslouží k řízení nabíjení VW ze zásuvky.
 const PARK_KAMERA = (process.env.PARK_KAMERA || 'parkov').trim().toLowerCase();
-const PARK_INTERVAL_MS = 60000;          // snímek ~100 kB z NASu, server ho hned zahodí
+const PARK_INTERVAL_MS = 30000;         // snímek ~100 kB z NASu, server ho hned zahodí
 const PARK_SLOUPCU = 32, PARK_RADKU = 18;
 const PARK_VZORKU_MAX = 12;              // na každou kombinaci (4 kombinace × ~1,7 kB)
 const PARK_VERZE = 1;
@@ -14819,10 +14819,10 @@ function parkPodleNabijeni(v) {
   return v;
 }
 
-// Změna platí až po dvou stejných snímcích (~1 min) — projíždějící auto, člověk nebo rozsvícené
-// světlo v jednom snímku stav nepřepnou. Odhad (jen „vypadá to úplně jinak") musí vydržet pět.
+// Změna platí až po dvou stejných snímcích (30–60 s) — projíždějící auto, člověk nebo rozsvícené
+// světlo v jednom snímku stav nepřepnou. Odhad (jen „vypadá to úplně jinak") musí vydržet deset (~5 min).
 // Nejistý snímek mezi nimi se přeskočí. Učení a první rozpoznání platí hned.
-const PARK_POTVRDIT = 2, PARK_POTVRDIT_ODHAD = 5;
+const PARK_POTVRDIT = 2, PARK_POTVRDIT_ODHAD = 10;
 const parkKandidat = { vw: null, bmw: null };
 function parkZapis(vysledek, now = Date.now(), hned = false) {
   const p = state.parkovani;

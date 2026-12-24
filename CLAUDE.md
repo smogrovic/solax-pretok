@@ -98,7 +98,7 @@
   všechno hlásil offline / `device_not_found`. Když vypadnou všechna relé naráz, napřed porovnat adresu
   serveru v aplikaci Shelly s `SHELLY_SERVER_URI` na Renderu.
 - **Parkování z kamery** (od 21. 12. 2026, `parkRozpoznej` v `server.js`): kamera s „parkov“ v názvu
-  (env `PARK_KAMERA`), každou 1 min snímek (změna platí po 2 stejných za sebou; appce a do Upstashe
+  (env `PARK_KAMERA`), každých 30 s snímek (od 24. 12. 2026; změna platí po 2 stejných za sebou; appce a do Upstashe
   se posílá hned jen změna — šetří limity: Render Hobby 5 GB odchozích dat/měsíc, Upstash 10 GB a 500 tis. příkazů) → mřížka 32×18 přes celý záběr, dvě místa jako mnohoúhelníky
   (`PARK_MISTA`, env `PARK_VW` / `PARK_BMW` = „x,y,x,y,…“ v podílech záběru): VW vlevo vpředu (červené pole),
   BMW i5 vpravo vzadu (modré). Každé místo zvlášť kNN „stojí / prázdné“. Učení v Log/Nastavení → **Kamery**
@@ -108,7 +108,7 @@
   `PARK_ZAKLAD=0`), zastřešení v `data/kryt-vzorky.json`. **Od 23. 12. 2026 se neporovnávají barvy, ale hrany**
   (`hranyVektor`, `hranyRozhodni`): den zvlášť od tmy (`parkSvetlo`); „tma“ = černobílý noční obraz i barevný večer pod
   **lampou na pohybové čidlo**, která kameru přepíná tam a zpět; skoro černý snímek při přepínání se zahodí. Stav, který
-  pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 5 snímků. Vzorky VW se zkoušejí i posunuté o ±2 políčka
+  pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 10 snímků (~5 min). Vzorky VW se zkoušejí i posunuté o ±2 políčka
   (`PARK_POSUN`; auto nestojí vždy stejně), u BMW ne. Cizí auto na místě VW se
   bere jako VW — přání uživatele, nerozlišovat. Nabíjení ze zásuvky =
   VW doma, z wallboxu = i5 doma (`parkPodleNabijeni`). Data z učení kopíruje tlačítko v kartě Kamery
