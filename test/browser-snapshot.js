@@ -132,7 +132,11 @@ setTimeout(() => {
     parkData = { vw: true, bmw: false, odVW: Date.now() - 60000, odBMW: null, kdy: Date.now(), kamera: true };
     renderPark();
     check('  VW doma zeleně, i5 pryč červeně', doma('vw') + ' ' + doma('bmw'), 'traffic-light on|Zaparkované doma traffic-light off|Není doma');
+    const okraj = () => [...document.querySelectorAll('[data-doma-okraj]')].map(x => x.dataset.domaOkraj + ' ' + x.className.replace(/auto-cast( vw)?/, '').trim()).join(', ');
+    renderDoma();
+    check('okraj v boxu: VW doma zeleně, BMW pryč červeně', okraj(), 'bmw pryc, vw doma');
     parkData.kdy -= 30 * 60000; renderDoma();
+    check('  neví se → bez barvy', okraj(), 'bmw , vw ');
     check('  stará data z kamery = nevím', doma('vw'), 'traffic-light|Parkování: nevím');
   }
   check('odkud šla spotřeba se načetla', usageDaysData.length, 1);

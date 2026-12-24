@@ -2558,9 +2558,17 @@
     line-height:1.45;
     margin-top:6px;
   }
+  /* Okraj sleduje zaoblení karty (poloměr 24, vnitřní okraj 18 × 16) */
+  .auto-cast{position:relative;width:100%;display:flex;flex-direction:column;align-items:center;}
+  .auto-cast.vw{margin-top:22px;}
+  .auto-cast::before{content:'';position:absolute;left:-16px;top:-18px;bottom:-16px;width:24px;border-left:6px solid transparent;
+    border-top-left-radius:24px;pointer-events:none;transition:border-color .2s ease;}
+  .auto-cast.vw::before{top:6px;bottom:-18px;border-top-left-radius:0;border-bottom-left-radius:24px;}
+  .auto-cast.doma::before{border-left-color:var(--green);}
+  .auto-cast.pryc::before{border-left-color:var(--red);}
   .wb-pruhy-info{margin-top:6px;font-size:11px;color:var(--grey-text);text-align:center;}
   .wb-auto-nadpis{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:10px;font-size:19px;font-weight:700;color:var(--navy);}
-  .wb-auto-nadpis.vw{margin-top:22px;padding-top:18px;border-top:1px solid rgba(44,62,80,.12);}
+  .wb-auto-nadpis.vw{padding-top:18px;border-top:1px solid rgba(44,62,80,.12);}
   .wb-auto-nadpis .traffic-light{width:14px;height:14px;}
   /* Semafor je zároveň vypínač zásuvky — dotyková plocha 44 × 44 */
   .vw-spinac{width:44px;height:44px;margin:-10px -12px -10px -15px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -3768,6 +3776,8 @@
         <div class="lock-error"></div>
       </div>
       <div class="card lockable" data-emoji="⚡">
+        <!-- Barevný okraj části = auto stojí doma podle kamery (zelený) / je pryč (červený) / neví se (žádný) -->
+        <div class="auto-cast" data-doma-okraj="bmw">
         <div class="wb-auto-nadpis">BMW i5</div>
         <div class="wb-stats">
           <div class="wb-stat">
@@ -3811,12 +3821,15 @@
           </div>
         </div>
         <div class="updated" id="wbHint" style="margin-top:10px;text-align:center"></div>
+        </div>
         <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
              Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). Semafor = zásuvka zapnutá. -->
+        <div class="auto-cast vw" data-doma-okraj="vw">
         <div class="wb-auto-nadpis vw"><button type="button" class="vw-spinac" id="vwZasSpinac" aria-label="Zapnout nebo vypnout zásuvku VW"><span class="traffic-light" id="vwZasLight"></span></button>VW Multivan</div>
         <div class="wb-stats">
           <div class="wb-stat"><div class="wb-stat-label">Výkon</div><div class="wb-stat-val" id="vwZasW">–</div></div>
           <div class="wb-stat"><div class="wb-stat-label">Stav</div><div class="wb-stat-val" id="vwZasStav">–</div></div>
+        </div>
         </div>
       </div>
 
@@ -10484,6 +10497,11 @@ function renderDoma() {
     el.querySelector('.auto-doma-text').textContent = typeof v !== 'boolean' ? 'Parkování: nevím'
       : (v ? 'Zaparkované doma' : 'Není doma')
         + (od ? ' od ' + (logDenKlic(od) === logDenKlic(now) ? '' : denNadpis(od) + ' ') + logCas(od) : '');
+  }
+  for (const el of document.querySelectorAll('[data-doma-okraj]')) {
+    const v = parkStoji(el.dataset.domaOkraj, now);
+    el.classList.toggle('doma', v === true);
+    el.classList.toggle('pryc', v === false);
   }
 }
 setInterval(() => { bezpecne(renderDoma); bezpecne(renderKalAuta); }, 60000);
