@@ -148,3 +148,5 @@
   + i5 (odhad uživatele 2000 km/měs. po 20 kWh/100 km, + 10 % ztráty; jen o podíl, který v loňských datech ještě není) + sauna (zimní spotřeba z naměřených
   měsíců × sezóna, léto 0,5). Auto navíc ze slunce nejvýš 70 % loňského přetoku, zbytek NT. „Doporučená záloha“ = zbytek nákladů / zbývající měsíce,
   „Dlouhodobě“ = celý rok s i5. Po pár měsících porovnat odhad i5 se skutečností (`nabijeni`) a `CENIK.i5` upravit.
+- **Pruhy v grafu Výkon a režimy** (`pruhZapis`, opraveno 24. 12. 2026): BMW stojí na místě i podle kabelu ve wallboxu (nejen kamery);
+  prvních 10 min po startu serveru se spojí mezera do 25 min, jinak by každé nasazení udělalo v pruhu díru. Nový pruh vždy přes `pruhZapis`.

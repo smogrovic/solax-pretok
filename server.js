@@ -409,12 +409,17 @@ function vwZasOnZapis(now = Date.now()) {
 // Horní půlka pruhu BMW: i5 stojí na místě podle kamery (nebo zrovna nabíjí z wallboxu)
 function bmwDomaZapis(now = Date.now(), wbW = 0) {
   const p = state.parkovani;
-  if (wbW > 300 || (p && p.bmw === true && now - (p.kdy || 0) <= 15 * 60000)) pruhZapis('bmwDoma', now);
+  const wb = state.wallbox || {}, kabel = [1, 2, 3].includes(wb.status) && !wb.error;   // zapojené = stojí tam
+  if (kabel || wbW > 300 || (p && p.bmw === true && now - (p.kdy || 0) <= 15 * 60000)) pruhZapis('bmwDoma', now);
 }
+// Mezera do 6 min se spojí. Prvních 10 min po startu serveru až 25 min: záloha pruhů je po
+// nasazení až 10 min stará a v grafu by po každém zůstala díra.
+const PRUH_PO_STARTU_MS = 10 * 60000, PRUH_MEZERA_STARTU_MS = 25 * 60000;
 function pruhZapis(klic, now) {
   if (!state.timeline[klic]) state.timeline[klic] = [];
   const segs = state.timeline[klic], last = segs[segs.length - 1];
-  if (last && now - last.to <= TIMELINE_GAP_MS) last.to = now;
+  const poStartu = typeof SERVER_START_TS === 'number' && now - SERVER_START_TS < PRUH_PO_STARTU_MS;
+  if (last && now - last.to <= (poStartu ? PRUH_MEZERA_STARTU_MS : TIMELINE_GAP_MS)) last.to = now;
   else segs.push({ from: now, to: now });
 }
 
@@ -426,8 +431,17 @@ function vwPruhDopln() {
   pruhDoplnZHodin('bmwStoji', 'bmwDoma', Date.UTC(2026, 11, 21, 23));
   // Než se zapnutí začalo zapisovat, byla zásuvka VW zapnutá pořád (potvrdil uživatel 24. 12. 2026).
   // Starší než 4 dny se maže samo, po 28. 12. tohle nic nedělá.
-  const doT = Date.UTC(2026, 11, 24, 11, 57), odT = Math.max(Date.UTC(2026, 11, 19, 12), Date.now() - HISTORY_MAX_AGE_MS);
-  if (odT < doT) state.timeline.vwZasOn = mergeSegments((state.timeline.vwZasOn || []).concat({ from: odT, to: doT }));
+  const oprav = (klic, od, doT) => {
+    const odT = Math.max(od, Date.now() - HISTORY_MAX_AGE_MS);
+    if (odT < doT) state.timeline[klic] = mergeSegments((state.timeline[klic] || []).concat({ from: odT, to: doT }));
+  };
+  oprav('vwZasOn', Date.UTC(2026, 11, 19, 12), Date.UTC(2026, 11, 24, 12, 25));
+  // 24. 12. stálo BMW doma celý den i s kabelem (uživatel); díry udělala nasazení
+  oprav('bmwDoma', Date.UTC(2026, 11, 23, 22, 20), Date.UTC(2026, 11, 24, 14, 55));
+  oprav('wbPlugged', Date.UTC(2026, 11, 23, 22, 20), Date.UTC(2026, 11, 24, 14, 55));
+  // Kabel ve wallboxu = i5 stojí na místě
+  const kabel = (state.timeline.wbPlugged || []).filter(s => s.from >= Date.UTC(2026, 11, 21, 23));
+  if (kabel.length) state.timeline.bmwDoma = mergeSegments((state.timeline.bmwDoma || []).concat(kabel));
 }
 function pruhDoplnZHodin(pole, klic, odT = 0) {
   const H = 3600000;
@@ -4840,11 +4854,7 @@ function updateRuntimes() {
   // zastrčený kabel. Když nabíječka bere, doma je určitě, i kdyby kamera nešla.
   if (typeof vwZasOnZapis === 'function') { vwZasOnZapis(now); bmwDomaZapis(now, wbW); }
   if (zasW > 0 || vwStojiDoma(now)) {
-    if (!state.timeline.vwZas) state.timeline.vwZas = [];
-    const segs = state.timeline.vwZas;
-    const last = segs[segs.length - 1];
-    if (last && now - last.to <= TIMELINE_GAP_MS) last.to = now;
-    else segs.push({ from: now, to: now });
+    pruhZapis('vwZas', now);
   }
   // Rozdělení „ze sítě / z FVE" potřebuje OBA zdroje najednou. Když o odběru ze sítě
   // nevíme, vzorek se přeskočí — tvrdit, že to bylo z FVE, by byla lež. Denní součet
@@ -10935,12 +10945,7 @@ function recordWbMode(mode) {
 function recordWbPlugged(status) {
   const pripojeno = status === 1 || status === 2 || status === 3;
   if (!pripojeno) return;
-  if (!state.timeline.wbPlugged) state.timeline.wbPlugged = [];
-  const segs = state.timeline.wbPlugged;
-  const now = Date.now();
-  const last = segs[segs.length - 1];
-  if (last && now - last.to <= TIMELINE_GAP_MS) last.to = now;
-  else segs.push({ from: now, to: now });
+  pruhZapis('wbPlugged', Date.now());
   pruneTimeline();
   broadcast('timeline', { timeline: state.timeline });
 }
