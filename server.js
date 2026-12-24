@@ -4391,7 +4391,8 @@ const SPOTREBA_MESICU = 14;
 // Měsíčně: stálá platba 163,35 + jistič 3×25 A 671,55 + nesíťová infrastruktura 15,57.
 const CENIK = { vt: 4.32625, nt: 3.42394, mesicne: 163.35 + 671.55 + 15.57, nazev: 'ČEZ D56d, jistič 3×25 A',
   // Zálohy a začátek zúčtovacího období (vyúčtování vždy od 1. 9.) — odhad doplatku na stránce Spotřeba
-  zaloha: 4500, obdobiOd: 9,
+  // `zaloha` platí do první změny v `zalohyZmeny` (od měsíce, Kč/měs.); novou změnu připsat na konec
+  zaloha: 4500, zalohyZmeny: [{ od: '2027-01', kc: 6000 }], obdobiOd: 9,
   // Odhady do výpočtu záloh (uživatel 24. 12. 2026), než budou vlastní data: BMW i5 od 22. 12. 2026
   // 2000 km měsíčně po 20 kWh/100 km (+ 10 % ztráty nabíjení), sauna v létě napůl proti zimě,
   // jaro a podzim postupně (leden … prosinec)

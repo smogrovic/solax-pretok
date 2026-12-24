@@ -87,6 +87,14 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
     check('  dlouhodobě s i5 víc než bez ní', w.rocni > v.rocni, true);
   }
   check('  leden: období od loňského září', spVyuctovani(sada, C, new Date(2027, 0, 10)).od, '2026-09');
+  {
+    // Záloha zvednutá od ledna: 4 × 1000 + 8 × 1500, zaplaceno po lednu 5500
+    const Cz = { ...C, zalohyZmeny: [{ od: '2027-01', kc: 1500 }] };
+    const z = spVyuctovani(sada, Cz, new Date(2026, 10, 15));
+    check('  změna zálohy od ledna', [z.zalohyCelkem, z.zaplaceno, Math.round(z.rozdil)].join(' '), '16000 3000 -7375');
+    check('    zaplaceno v lednu', spVyuctovani(sada, Cz, new Date(2027, 0, 10)).zaplaceno, 5500);
+    check('    další období už celé nově', spVyuctovani(sada, Cz, new Date(2027, 9, 1)).zalohyCelkem, 18000);
+  }
   check('  bez zálohy nic', spVyuctovani(sada, { ...C, zaloha: 0 }), null);
   const statky = [...souhrn.querySelectorAll('.sp-statky .stat-row')].map(r => r.children[0].textContent + ': ' + r.children[1].textContent);
   check('  výroba, soběstačnost, peníze, teplota, loňsko', statky.join(' / '),

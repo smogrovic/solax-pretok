@@ -12526,6 +12526,8 @@ function spSaunaZima(mesice, cenik, dnes) {
   const dil = v.reduce((a, r) => a + spSezona(r.m, cenik) * (r.bezi ? dnes.getDate() / spDnuMesice(r.m) : 1), 0);
   return dil > 0 ? v.reduce((a, r) => a + r.sauna, 0) / dil : 0;
 }
+// Záloha platná v měsíci `m` (změny od měsíce v `cenik.zalohyZmeny`)
+const spZaloha = (m, cenik) => (cenik.zalohyZmeny || []).reduce((a, z) => (m >= z.od ? z.kc : a), cenik.zaloha);
 function spVyuctovani(mesice, cenik, dnes = new Date()) {
   if (!cenik || !cenik.zaloha || !Array.isArray(mesice) || !mesice.length) return null;
   const odM = cenik.obdobiOd || 1;
@@ -12576,14 +12578,16 @@ function spVyuctovani(mesice, cenik, dnes = new Date()) {
     const mes = '-' + String(i + 1).padStart(2, '0'), vzor = uzavrene.filter(r => r.m.endsWith(mes)).pop();
     return celyMesic('0000' + mes, vzor, 1).naklady;
   }).reduce((a, b) => a + b, 0);
+  const zalohy = obdobi.map(m => spZaloha(m, cenik));
+  const zalohyCelkem = zalohy.reduce((a, b) => a + b, 0), zaplaceno = zalohy.slice(0, zaplacenoMesicu).reduce((a, b) => a + b, 0);
   const nahoru = v => Math.max(0, Math.ceil(v / 100) * 100);
   return {
     od: obdobi[0], do: obdobi[11], polozky, celkem, i5Kc: soucet('i5Kc'), saunaKc: soucet('saunaKc'),
-    zalohyCelkem: 12 * cenik.zaloha,
-    zaplacenoMesicu, zbyvaMesicu, zaplaceno: zaplacenoMesicu * cenik.zaloha,
-    rozdil: celkem - 12 * cenik.zaloha,
+    zalohy, zalohyCelkem,
+    zaplacenoMesicu, zbyvaMesicu, zaplaceno,
+    rozdil: celkem - zalohyCelkem,
     // Kolik platit od příštího měsíce, aby na konci období vyšel doplatek nula
-    doporucena: zbyvaMesicu ? nahoru((celkem - zaplacenoMesicu * cenik.zaloha) / zbyvaMesicu) : nahoru(celkem / 12),
+    doporucena: zbyvaMesicu ? nahoru((celkem - zaplaceno) / zbyvaMesicu) : nahoru(celkem / 12),
     odKdy: zbyvaMesicu ? obdobi[zaplacenoMesicu] : null, rocni: nahoru(rocne / 12)
   };
 }
@@ -12716,7 +12720,7 @@ function renderSpotreba() {
       ['Odhad nákladů za období', '~' + kc(vy.celkem)],
       ['z toho odhad BMW i5', '~' + kc(vy.i5Kc)],
       ['z toho odhad sauny do konce období', '~' + kc(vy.saunaKc)],
-      ['Zálohy 12 × ' + spFormat(cenik.zaloha, 'kc'), spFormat(vy.zalohyCelkem, 'kc')],
+      ['Zálohy ' + [...new Set(vy.zalohy)].map(z => vy.zalohy.filter(x => x === z).length + ' × ' + spFormat(z, 'kc')).join(' + '), spFormat(vy.zalohyCelkem, 'kc')],
       ['Zaplaceno zálohami zatím (' + vy.zaplacenoMesicu + ' měs.)', spFormat(vy.zaplaceno, 'kc')],
       [vy.rozdil > 0 ? 'Odhad doplatku' : 'Odhad přeplatku', '~' + kc(Math.abs(vy.rozdil)), vy.rozdil > 0 ? 's' : 'p'],
       ['Doporučená záloha' + (vy.odKdy ? ' od ' + datum(vy.odKdy) : ''), '~' + spFormat(vy.doporucena, 'kc') + '/měs.'],
