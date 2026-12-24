@@ -119,7 +119,13 @@ function stav(d) {
     nt: true, hdoNt: [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], kapacita: 81 } });
   check('s i5 blok vidět', box.hidden, false);
   check('  starý přepínač i Pracovní den schované', document.getElementById('wbAutoSwitch').closest('.wb-mode-toggle').hidden + ' ' + document.getElementById('wbMorningBox').hidden, 'true true');
-  check('  baterie a limit z auta', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvLimit').textContent + ' ' + document.getElementById('wbEvBarLimit').style.left, 'BMW i5 · 46 % | limit v autě 80 % 80%');
+  check('  baterie a limit z auta', document.getElementById('wbEvSoc').textContent + ' | ' + document.getElementById('wbEvLimit').textContent + ' ' + document.getElementById('wbEvBarLimit').style.left, 'Baterie 46 % | limit v autě 80 % 80%');
+  check('  údaj z auta plně', !!document.querySelector('#wbEvSoc i'), false);
+  stav({ ev: { ...wbEvData, soc: 48, socOdhad: true } });
+  check('  odhad světleji, bez slova odhad', document.querySelector('#wbEvSoc i').textContent + ' ' + document.getElementById('wbEvSoc').textContent, '48 % Baterie 48 %');
+  stav({ ev: { ...wbEvData, chyba: 'Auto nebere proud.' } });
+  check('  chyba nabíjení na kartě červeně', document.getElementById('wbEvPlan').className + ' ' + document.getElementById('wbEvPlan').textContent, 'wb-ev-plan chyba NenabíjíAuto nebere proud.');
+  stav({ ev: { ...wbEvData, chyba: null } });
   check('  tlačítka 100 % ani posuvník nejsou', !!document.getElementById('wbEvPrace100') + ' ' + !!document.getElementById('wbEvHned100') + ' ' + !!box.querySelector('[role=slider]'), 'false false false');
   check('  Automatika svítí', document.getElementById('wbEvAuto').classList.contains('on'), true);
   check('  plán zmíní zimu a cestu', /Zima · nabíjí v NT/.test(document.getElementById('wbEvPlan').textContent) && /Cesta do práce/.test(document.getElementById('wbEvPlan').textContent), true);
@@ -157,7 +163,11 @@ function stav(d) {
   check('přepínač VW | BMW i5 je pryč', document.getElementById('wbAutoUSwitch'), null);
 
   OUT.push('\\n6) VW zásuvka a graf');
-  check('box VW: jen Výkon a Stav', [...document.querySelectorAll('#vwZasKarta .wb-stat-label')].map(x => x.textContent).join(','), 'Výkon,Stav');
+  check('box VW: jen Výkon a Stav', [...document.getElementById('vwZasW').closest('.wb-stats').querySelectorAll('.wb-stat-label')].map(x => x.textContent).join(','), 'Výkon,Stav');
+  check('  v jednom boxu s i5, nadpisy BMW i5 a VW Multivan', (document.getElementById('vwZasW').closest('.card') === document.getElementById('wbPower').closest('.card')) + ' ' + [...document.querySelectorAll('.wb-auto-nadpis')].map(x => x.textContent.trim()).join(','), 'true BMW i5,VW Multivan');
+  vwZasData = { online: true, powerW: 0, zapnuto: true, fetchedAt: new Date().toISOString() };
+  renderVwZas();
+  check('  zapnutá zásuvka = zelený semafor', document.getElementById('vwZasLight').className, 'traffic-light on');
   vwZasData = { online: true, powerW: 2300, fetchedAt: new Date().toISOString() };
   renderVwZas();
   check('  nabíjí 2,3 kW', document.getElementById('vwZasW').textContent + ' ' + document.getElementById('vwZasStav').textContent, '2,3 kW Nabíjí');
@@ -176,7 +186,19 @@ function stav(d) {
   let chyba = null;
   try { renderWallboxChart(); } catch (e) { chyba = e.message; }
   check('graf se dvěma čarami se vykreslí bez chyby', chyba, null);
-  check('  pod grafem kWh BMW i VW', /BMW .*kWh, VW .*kWh/.test(document.getElementById('wbEnergyTotal').textContent), true);
+  wbChart.draw();
+  check('  pod grafem už kWh nejsou', document.getElementById('wbEnergyTotal').textContent, '');
+  {
+    const okna = [];
+    const puv = WB_PANELS[0].draw;
+    WB_PANELS[0].draw = (c, g) => { okna.push(g); puv(c, g); };
+    wbChart.draw();
+    WB_PANELS[0].draw = puv;
+    const g = okna[0], h = ms => Math.round((ms - Date.now()) / 3600000);
+    check('  osa jako proužek: 12 h zpět, 24 h dopředu', h(g.start) + ' ' + h(g.end), '-12 24');
+    const a = wbChartCanvas.getBoundingClientRect(), b = document.getElementById('wbEvPruh').getBoundingClientRect();
+    check('  a stejná šířka', a.width > 100 ? (Math.abs(a.left - b.left) < 1.5) + ' ' + (Math.abs(a.right - b.right) < 1.5) : 'skryté', 'true true');
+  }
  } catch (e) { OUT.push('CHYBA výjimka: ' + e.message); }
 
   const bad = OUT.filter(l => l.startsWith('CHYBA')).length;

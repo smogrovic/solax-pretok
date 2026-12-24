@@ -1824,7 +1824,7 @@ function nabijeniVen(n, podrobne = false) {
   const kwh = (n.pv + n.nt + n.vt) / 1000;
   const out = { od: n.od, do: n.do, kwh: Math.round(kwh * 100) / 100, pvWh: r(n.pv), ntWh: r(n.nt), vtWh: r(n.vt), maxW: n.maxW || 0,
     cenaKc: Math.round((n.nt / 1000 * CENIK.nt + n.vt / 1000 * CENIK.vt) * 100) / 100, hod,
-    ...(typeof n.socOd === 'number' ? { socOd: n.socOd, socDo: n.socDo } : {}) };
+    ...(typeof n.socOd === 'number' ? { socOd: n.socOd, socDo: n.socDo } : {}), ...(n.auto ? { auto: n.auto } : {}) };
   if (!podrobne) return out;
   // Jen do analýzy (křivka je dlouhá): auto, proč, minuty nabíjení, průměrný výkon,
   // teploty, režimy wallboxu a kolik kWh skončilo v baterii (účinnost)
@@ -11483,7 +11483,7 @@ function evSocOdhad(at = Date.now()) {
     if (kwh === null) kwh = energie !== null && typeof r.kwh === 'number' && energie >= r.kwh ? energie - r.kwh : 0;
   } else if (!s) return null;
   const pct = Math.min(100, r.pct + kwh * EV_UCINNOST / evAuto().kapacita * 100);
-  return { pct, odhad: pct - r.pct >= 0.5 || at - r.t > EV_SOC_CERSTVE_MS };
+  return { pct, odhad: pct - r.pct >= 0.5 || at - r.t > EV_SOC_CERSTVE_MS, auto: r.pct, t: r.t };
 }
 // Kolik kWh dal wallbox od času `od` (z historie výkonu, vzorek po ~2 min); null = historie chybí
 function evKwhOd(od, at) {
@@ -11596,8 +11596,10 @@ function evPayload(at = Date.now()) {
   const limit = evLimit();
   const t = evTarget(at);
   const r = state.wbRucne;
+  // Na kartě přednostně číslo z auta; dopočet, jen když od něj přiteklo aspoň 1 % a je starší 10 min
+  const odhad = !!s && at - s.t > 10 * 60000 && s.pct - s.auto >= 1;
   return {
-    soc: s ? Math.round(s.pct) : null, socOdhad: s ? s.odhad : false,
+    soc: s ? Math.round(odhad ? s.pct : s.auto) : null, socOdhad: odhad, chyba: state.evChyba ? state.evChyba.text : null,
     limit: limit.pct, limitZAuta: limit.zAuta, nabito: evNabite(s ? s.pct : null, limit.pct), cesta: evPristiCesta(at),
     rucne: r ? { mode: r.mode, zdroj: r.zdroj, od: r.od } : null,
     mode: t.mode, proc: t.proc,
@@ -11631,6 +11633,35 @@ function evHlidejRucne(at = Date.now()) {
   return true;
 }
 
+// Má nabíjet, ale nebere: upozornění na telefon, červeně na kartě a řádek v Logu problémů. Jen když
+// wallbox stojí ve FAST, auto je připojené a pod limitem, který samo poslalo — STOP ve VT, dobito
+// ani GREEN bez slunce chyba není. Hlásí-li chybu i auto (důvod ukončení, stav), nečeká se 20 min.
+const EV_STOJI_MS = 20 * 60000, EV_STOJI_CHYBA_MS = 4 * 60000;
+let evStojiOd = 0;
+function evHlidejNenabiji(at, t, limit) {
+  const wb = state.wallbox || {}, s = evSocOdhad(at);
+  const w = typeof wallboxWatts === 'function' ? wallboxWatts() : null;
+  const porucha = wb.status === 4 && !wb.error;
+  const ma = porucha || (t.mode === 'fast' && state.wbLastTarget === 'fast' && [1, 2, 3].includes(wb.status) && !wb.error
+    && w !== null && !!s && limit.zAuta && s.pct < limit.pct - 3);
+  if (!ma || w > 300) {
+    evStojiOd = 0;
+    if (state.evChyba) { state.evChyba = null; if (typeof problemOk === 'function') problemOk('i5-nabijeni', at); }
+    return;
+  }
+  if (!evStojiOd) evStojiOd = at;
+  const h = state.bmwHodnotyEv || {};
+  const zAuta = ['hvpmFinishReason', 'status'].map(k => h['vehicle.drivetrain.electricEngine.charging.' + k])
+    .filter(x => x && typeof x.v === 'string' && x.t > evStojiOd - 30 * 60000).map(x => x.v.slice(0, 60));
+  const chybaAuta = zAuta.some(x => /ERR|FAULT|FAIL|ABORT/i.test(x));
+  if (state.evChyba || at - evStojiOd < (porucha || chybaAuta ? EV_STOJI_CHYBA_MS : EV_STOJI_MS)) return;
+  const text = porucha ? 'Wallbox hlásí poruchu.'
+    : `Baterie ${Math.round(s.pct)} %, limit ${limit.pct} %, wallbox je ve FAST, ale auto nebere proud.${chybaAuta ? ' Auto hlásí chybu.' : ''}`;
+  state.evChyba = { text, od: at };
+  if (typeof problem === 'function') problem('i5-nabijeni', { zdroj: 'BMW i5 – nabíjení', zprava: text, kod: zAuta.join(' / ') || null }, at);
+  if (typeof sendPushToAll === 'function') sendPushToAll('⚠️ BMW i5 nenabíjí', text);
+}
+
 let evPrevKlic = null, evLimitMinule = null;
 async function evRizeni(at = Date.now()) {
   const st = state.wallbox && typeof state.wallbox.status === 'number' ? state.wallbox.status : null;
@@ -11645,8 +11676,9 @@ async function evRizeni(at = Date.now()) {
   evHlidejRucne(at);
   evSlunceHlidej(at);
   const t = evTarget(at);
+  evHlidejNenabiji(at, t, limit);
   const p = evPayload(at);
-  const klic = `${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
+  const klic = `${!!p.chyba}|${p.socOdhad}|${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
   if (t.mode && state.wbLastTarget !== t.mode) {

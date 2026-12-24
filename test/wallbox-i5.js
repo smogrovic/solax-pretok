@@ -33,7 +33,7 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
     solax: { batterySoc: 50 }, weather: { sunriseMs: now - 5 * H, sunsetMs: now + 5 * H },
     calendar: { days: cesta ? [{ udalosti: [{ cesta: true, od: cesta, do: cesta + 90 * MIN }] }] : [] }
   };
-  h.soc = soc; h.fve = fve; h.limit = limit;
+  h.push = []; h.problemy = []; h.soc = soc; h.fve = fve; h.limit = limit;
   const RealDate = Date;
   class FakeDate extends RealDate {
     constructor(...a) { super(...(a.length ? a : [ted])); }
@@ -41,13 +41,13 @@ function build({ now, soc = 50, socT = null, zima = false, pryc = false, cesta =
   }
   h.api = new Function('state', 'hdoNizky', 'HDO_NT', 'evSoc', 'awayActive', 'isWinter', 'addLog', 'WB_MODE_LABELS',
     'broadcast', 'wbSwitchPayload', 'wbSetMode', 'recordWbMode', 'app', 'requireAuth', 'wallboxEnabled',
-    'fmtPragueTime', 'storeUlozBrzy', 'runEnergyControl', 'Date', 'bmwShrnutiEv', 'forecastBand',
+    'fmtPragueTime', 'storeUlozBrzy', 'runEnergyControl', 'Date', 'bmwShrnutiEv', 'forecastBand', 'wallboxWatts', 'sendPushToAll', 'problem', 'problemOk',
     CODE + '\n; return { evTarget, evPlan, evPayload, evRizeni, evHlidejRucne, evSocOdhad, evPristiCesta, evAktivni };'
   )(h.state, hdoNizky, HDO_NT, () => (h.soc === null ? null : { pct: h.soc, t: socT === null ? ted : socT }), () => pryc, () => zima,
     t => h.log.push(t), { fast: 'FAST', eco: 'ECO', green: 'GREEN', stop: 'STOP' },
     (typ, d) => h.zpravy.push(typ), () => ({}), async m => { h.prikazy.push(m); }, () => {},
     { post: (c, f) => { h.routy[c] = f; } }, () => true, true, t => new RealDate(t).toISOString(), () => {}, () => {}, FakeDate,
-    () => ({ cilAutaPct: h.limit }), () => ({ volny: h.fve }));
+    () => ({ cilAutaPct: h.limit }), () => ({ volny: h.fve }), () => h.w ?? 0, (n, x) => h.push.push(x), k => h.problemy.push(k), k => h.problemy.push(k + ' ok'));
   h.posun = ms => { ted += ms; };
   h.ted = () => ted;
   return h;
@@ -196,6 +196,44 @@ nadpis('4a2) Zvednutý limit v autě → režim se pošle znovu');
   h.limit = 70;
   await h.api.evRizeni(h.ted());
   check('snížení nic neposílá', h.prikazy.join(), 'fast,fast');
+}
+
+nadpis('4a3) Má nabíjet, ale nebere → upozornění');
+{
+  const jed = async (h, min) => { for (let m = 0; m < min; m += 2) { await h.api.evRizeni(h.ted()); h.posun(2 * MIN); } };
+  const h = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80 });
+  h.w = 11000; await jed(h, 40);
+  check('nabíjí → ticho', h.push.length, 0);
+  h.w = 0; await jed(h, 16);
+  check('15 min pauza → ještě ticho', h.push.length, 0);
+  await jed(h, 60);
+  check('přes 20 min → jedno upozornění', h.push.length + ' ' + h.push[0], '1 Baterie 50 %, limit 80 %, wallbox je ve FAST, ale auto nebere proud.');
+  check('  na kartě i v Logu problémů', !!h.api.evPayload().chyba + ' ' + h.problemy.join(), 'true i5-nabijeni');
+  h.w = 11000; await jed(h, 4);
+  check('  rozjede se → zmizí', h.api.evPayload().chyba + ' ' + h.problemy.join(), 'null i5-nabijeni,i5-nabijeni ok');
+  const a = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80 });
+  await jed(a, 4);
+  a.state.bmwHodnotyEv = { 'vehicle.drivetrain.electricEngine.charging.status': { v: 'CHARGINGERROR', t: a.ted() } };
+  await jed(a, 6);
+  check('auto hlásí chybu → nečeká 20 min', a.push.length + ' ' + /Auto hlásí chybu/.test(a.push[0]), '1 true');
+  for (const [co, o] of [['ve VT', { now: zitra('19:00') }], ['na limitu', { soc: 79 }], ['bez limitu z auta', { limit: null }], ['odpojené', { status: 0 }], ['léto GREEN', { zima: false, soc: 60 }]]) {
+    const t = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80, ...o });
+    await jed(t, 50);
+    check('  ' + co + ' → ticho', t.push.length, 0);
+  }
+}
+
+nadpis('4a4) Procenta na kartě: napřed z auta');
+{
+  const t0 = zitra('22:00'), h = build({ now: t0, soc: 50, socT: t0 });
+  h.state.wallboxHistory = Array.from({ length: 31 }, (_, i) => ({ t: t0 + i * 2 * MIN, w: 10800 }));
+  const p = () => { const x = h.api.evPayload(); return x.soc + ' ' + x.socOdhad; };
+  h.posun(8 * MIN);
+  check('8 min starý údaj z auta platí', p(), '50 false');
+  h.posun(22 * MIN);
+  check('půl hodiny mlčí → dopočet', p(), '56 true');
+  h.state.wallboxHistory = [{ t: t0, w: 0 }, { t: t0 + 29 * MIN, w: 0 }];
+  check('nenabíjí se → starší údaj z auta není odhad', p(), '50 false');
 }
 
 nadpis('4b) Wallbox je jen pro BMW i5');

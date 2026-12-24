@@ -66,10 +66,9 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // Tlačítko na Asistentovi dělá víc věcí naráz — ať se nemusí hádat které
   check('  i co udělá tlačítko Zapni saunu', /Zapni saunu/.test(txt) && /žaluzie v ložnici/.test(txt), 'true');
   check('  včetně zahrady po západu', /po západu zahrada dole/.test(txt), 'true');
-  check('wallbox má plán pracovního dne', /GREEN 0:00–4:00 · FAST 4:00–7:00/.test(txt), 'true');
-  check('  i víkend', /Víkend o 4 h později/.test(txt), 'true');
-  check('  a hysterezi s prahy', /10 min nad 3,5 kW/.test(txt) && /10 min pod 2,5 kW/.test(txt), 'true');
-  check('  a že přebytek je před autem', /před autem/.test(txt), 'true');
+  check('wallbox: zima NT FAST, ve VT stojí', /Zima: v nízkém tarifu FAST, ve vysokém stojí/.test(txt), 'true');
+  check('  léto GREEN, při málu slunce ECO', /Léto: GREEN .*nestačí, v nízkém tarifu ECO/.test(txt), 'true');
+  check('  cesta do práce a ručně do odpojení', /Cesta do práce: začne včas/.test(txt) && /Ručně drží, dokud auto neodpojíš/.test(txt), 'true');
 
   OUT.push('\\n1b) Zpoždění po západu');
   // Jedno číslo pro všechna pravidla rozvrhu. Bez něj by se posun musel přepisovat
@@ -107,8 +106,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('  s oknem 13–15', /13:00 a 15:00/.test(txt), 'true');
   check('solinátor jede s bazénem', /Jede s bazénem/.test(txt), 'true');
   check('  nejpozději ve 13:00', /nejpozději ve 13:00/.test(txt), 'true');
-  check('wallbox má západku na vybitou baterku', /Baterie pod 20 % po 12:00/.test(txt), 'true');
-  check('  a je znát dokdy drží', /do ranního FAST okna/.test(txt), 'true');
 
   // Wallbox byl nejdelší sekce v appce — po zeštíhlení nesmí zase nabobtnat
   const wbIdx = sekce.findIndex(x => x.startsWith('Wallbox'));

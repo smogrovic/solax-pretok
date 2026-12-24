@@ -854,6 +854,8 @@
     -webkit-touch-callout:none;
   }
   .pan-chart.dragging{cursor:grabbing;}
+  /* Stejně široký jako proužek nabíjení nad ním (karta grafu má o 4 px menší okraj) */
+  #wbChart{width:calc(100% - 8px);margin:0 4px;}
   #airconChart{
     width:100%;
     height:160px;
@@ -1054,6 +1056,7 @@
   .wbsrc-note{font-size:11px;color:var(--grey-text);margin-top:10px;line-height:1.35;}
   .wbsrc-nt{background:#2e86c1;}
   .wbsrc-legend .n{color:#2e86c1;}
+  .nab-auta{margin-top:3px;font-size:12px;font-weight:600;color:var(--navy);}
   .nab-cenik{display:flex;gap:8px;margin:2px 0 10px;}
   .nab-cenik div{flex:1;text-align:center;border-radius:10px;padding:8px 4px;background:rgba(44,62,80,0.05);}
   .nab-cenik b{display:block;font-size:17px;color:var(--navy);}
@@ -2555,6 +2558,11 @@
     line-height:1.45;
     margin-top:6px;
   }
+  .wb-auto-nadpis{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:10px;font-size:19px;font-weight:700;color:var(--navy);}
+  .wb-auto-nadpis.vw{margin-top:22px;padding-top:18px;border-top:1px solid rgba(44,62,80,.12);}
+  .wb-auto-nadpis .traffic-light{width:14px;height:14px;}
+  .wb-ev-soc b i{font-style:normal;font-weight:400;opacity:.55;}
+  .wb-ev-plan.chyba{background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.5);}
   .wb-manual{margin-top:16px;width:100%;}
   /* Wallbox s BMW i5: baterie, Automatika | Ručně, plán, proužek noci */
   .wb-ev{width:100%;margin-top:14px;display:flex;flex-direction:column;gap:10px;}
@@ -2588,7 +2596,6 @@
   .i5-mrizka div{background:rgba(127,127,127,.10);border-radius:10px;padding:8px 10px;}
   .i5-mrizka small{display:block;font-size:12px;color:var(--grey-text);}
   .i5-mrizka b{font-size:18px;}
-  .wb-manual-label{font-size:11px;color:var(--grey-text);text-align:center;margin-bottom:6px;font-weight:600;}
   .wb-manual-btns{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;}
   .blind-tilt{
     display:flex;
@@ -3754,7 +3761,7 @@
         <div class="lock-error"></div>
       </div>
       <div class="card lockable" data-emoji="⚡">
-        <div class="graph-title">BMW i5 — wallbox</div>
+        <div class="wb-auto-nadpis">BMW i5</div>
         <div class="wb-stats">
           <div class="wb-stat">
             <div class="wb-stat-label">Výkon</div>
@@ -3789,7 +3796,6 @@
           <div class="wb-morning-hint" id="wbMorningHint"></div>
         </div>
         <div class="wb-manual">
-          <div class="wb-manual-label">Ruční přepnutí režimu</div>
           <div class="wb-manual-btns" id="wbManualBtns">
             <button class="wb-mode-btn" data-mode="stop">STOP</button>
             <button class="wb-mode-btn" data-mode="eco">ECO</button>
@@ -3798,15 +3804,9 @@
           </div>
         </div>
         <div class="updated" id="wbHint" style="margin-top:10px;text-align:center"></div>
-      </div>
-
-      <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
-           Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). -->
-      <div class="card" id="vwZasKarta">
-        <div class="shelly-row">
-          <div class="traffic-light" id="vwZasLight"></div>
-          <div class="shelly-label">VW — zásuvka <span class="state" id="vwZasZap">–</span></div>
-        </div>
+        <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
+             Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). Semafor = zásuvka zapnutá. -->
+        <div class="wb-auto-nadpis vw"><div class="traffic-light" id="vwZasLight"></div>VW Multivan</div>
         <div class="wb-stats">
           <div class="wb-stat"><div class="wb-stat-label">Výkon</div><div class="wb-stat-val" id="vwZasW">–</div></div>
           <div class="wb-stat"><div class="wb-stat-label">Stav</div><div class="wb-stat-val" id="vwZasStav">–</div></div>
@@ -4458,7 +4458,7 @@
           <div class="logic-h">Zima</div>
           <ul class="logic-list">
             <li><b>Bazén a solinátor stojí.</b> Bojler 1 topí z přebytku i bez bazénu.</li>
-            <li><b>Wallbox</b> pořád FAST, <b>klimatizace</b> drží nastavenou teplotu.</li>
+            <li><b>Wallbox</b> FAST jen v nízkém tarifu, <b>klimatizace</b> drží nastavenou teplotu.</li>
             <li><b>Světlo u bazénu</b> se drží zhasnuté.</li>
           </ul>
         </div>
@@ -4518,12 +4518,12 @@
         </div>
 
         <div class="logic-sec" data-rezim="full">
-          <div class="logic-h">Wallbox</div>
+          <div class="logic-h">Wallbox — BMW i5</div>
           <ul class="logic-list">
-            <li><b>Pracovní den</b>: GREEN 0:00–4:00 · FAST 4:00–7:00 · pak podle přebytku. <b>Víkend</b> o 4 h později.</li>
-            <li><b>Podle přebytku</b> (před autem): 10 min nad <b>3,5 kW</b> → FAST, 10 min pod <b>2,5 kW</b> → ECO.</li>
-            <li><b>Baterie pod 20 % po 12:00</b> → FAST až do ranního FAST okna.</li>
-            <li><b>Zima</b> = pořád FAST. Ruční přepnutí drží <b>3 h</b>.</li>
+            <li><b>Zima:</b> v nízkém tarifu <b>FAST</b>, ve vysokém stojí. Kolik nabít, hlídá <b>limit v autě</b>.</li>
+            <li><b>Léto:</b> <b>GREEN</b> (jen přebytek), když dnešní slunce nestačí, v nízkém tarifu <b>ECO</b>. Pod 50 % v nízkém <b>FAST</b>.</li>
+            <li><b>Cesta do práce:</b> začne včas, s rezervou do 100 %. Vysoký tarif jen když nízký nestačí.</li>
+            <li><b>Ručně</b> drží, dokud auto neodpojíš. Když nenabíjí, i když má, přijde <b>upozornění</b>.</li>
           </ul>
         </div>
 
@@ -5507,14 +5507,17 @@ function panNextTick(t) {
 // footer(g): volitelný popisek pod grafem (rozsah okna, součty…)
 function makePanChart(canvas, opts) {
   const stav = { end: null, dragging: false, timer: null, raf: 0 };
+  // okno = šířka v ms, dopredu = kolik z něj je budoucnost, padL/padR = okraje plochy
+  const OKNO = opts.okno || PAN_WINDOW_MS, DOPREDU = opts.dopredu || 0;
+  const PAD_L = opts.padL ?? PAN_PAD_L, PAD_R = opts.padR ?? PAN_PAD_R;
   if (!canvas) return { draw() {}, stav };
 
   function draw() {
     stav.raf = 0;
     const now = Date.now();
     const live = stav.end === null;
-    const end = live ? now : stav.end;
-    const start = end - PAN_WINDOW_MS;
+    const end = live ? now + DOPREDU : stav.end;
+    const start = end - OKNO;
     const w = canvas.clientWidth || 300;
     const panels = opts.panels;
     const h = PAN_PAD_T + panels.reduce((a, p) => a + p.h, 0)
@@ -5528,8 +5531,8 @@ function makePanChart(canvas, opts) {
     ctx.clearRect(0, 0, w, h);
     ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
 
-    const plotW = Math.max(1, w - PAN_PAD_L - PAN_PAD_R);
-    const x = t => PAN_PAD_L + ((t - start) / PAN_WINDOW_MS) * plotW;
+    const plotW = Math.max(1, w - PAD_L - PAD_R);
+    const x = t => PAD_L + ((t - start) / OKNO) * plotW;
     const telo = h - PAN_AXIS_H;
 
     // Svislé značky přes všechny panely + popisky dole. Půlnoc dostane den.
@@ -5543,20 +5546,22 @@ function makePanChart(canvas, opts) {
       ctx.lineTo(x(t), telo);
       ctx.stroke();
       ctx.fillStyle = PAN_GREY;
-      ctx.fillText(pulnoc ? denNadpis(t) : new Date(t).getHours() + ':00', x(t), h - 4);
+      const popis = pulnoc ? (DOPREDU && t > now ? 'zítra' : denNadpis(t)) : new Date(t).getHours() + ':00';
+      const pul = ctx.measureText(popis).width / 2;       // krajní popisek se nesmí uříznout
+      ctx.fillText(popis, Math.min(w - pul, Math.max(pul, x(t))), h - 4);
     }
 
     let top = PAN_PAD_T;
     for (const p of panels) {
       const vrch = top;
       const g = {
-        x, start, end, now, live, w, plotW, padL: PAN_PAD_L, padR: PAN_PAD_R, top, h: p.h,
+        x, start, end, now, live, w, plotW, padL: PAD_L, padR: PAD_R, top, h: p.h,
         // Ořez na plochu panelu — křivka nesmí přetéct do popisků ani k sousedům.
         // Popisky osy Y se kreslí vlevo mimo, takže si o ořez řekne jen kreslení dat.
         clip(fn) {
           ctx.save();
           ctx.beginPath();
-          ctx.rect(PAN_PAD_L, vrch - 1, plotW, p.h + 2);
+          ctx.rect(PAD_L, vrch - 1, plotW, p.h + 2);
           ctx.clip();
           fn();
           ctx.restore();
@@ -5565,6 +5570,11 @@ function makePanChart(canvas, opts) {
       p.draw(ctx, g);
       panPopisek(ctx, { ...g, label: p.label });
       top += p.h + PAN_GAP;
+    }
+
+    if (DOPREDU && now > start && now < end) {
+      ctx.fillStyle = '#2c3e50';
+      ctx.fillRect(x(now) - 1, PAN_PAD_T, 2, telo - PAN_PAD_T);
     }
 
     if (opts.footer) opts.footer({ x, start, end, now, live });
@@ -5596,7 +5606,7 @@ function makePanChart(canvas, opts) {
     if (e.button) return;
     pointerId = e.pointerId;
     startX = e.clientX;
-    startEnd = stav.end === null ? Date.now() : stav.end;
+    startEnd = stav.end === null ? Date.now() + DOPREDU : stav.end;
     stav.dragging = true;
     clearTimeout(stav.timer);
     try { canvas.setPointerCapture(pointerId); } catch {}
@@ -5606,13 +5616,13 @@ function makePanChart(canvas, opts) {
   });
   canvas.addEventListener('pointermove', e => {
     if (!stav.dragging || e.pointerId !== pointerId) return;
-    const plotW = Math.max(1, (canvas.clientWidth || 300) - PAN_PAD_L - PAN_PAD_R);
+    const plotW = Math.max(1, (canvas.clientWidth || 300) - PAD_L - PAD_R);
     const now = Date.now();
-    const posun = (e.clientX - startX) * (PAN_WINDOW_MS / plotW);
-    const nejdal = now - PAN_MAX_BACK_MS + PAN_WINDOW_MS;
-    const end = Math.min(now, Math.max(nejdal, startEnd - posun));
+    const posun = (e.clientX - startX) * (OKNO / plotW);
+    const nejdal = now - PAN_MAX_BACK_MS + OKNO;
+    const end = Math.min(now + DOPREDU, Math.max(nejdal, startEnd - posun));
     // U pravého okraje se graf zase chytne „teď" a jede živě
-    stav.end = now - end < 60000 ? null : end;
+    stav.end = now + DOPREDU - end < 60000 ? null : end;
     schedule();
   });
   canvas.addEventListener('pointerup', konec);
@@ -10077,7 +10087,10 @@ function renderWbEv() {
   }
   if (!ev) return;
   const soc = typeof ev.soc === 'number' ? ev.soc : null;
-  document.getElementById('wbEvSoc').textContent = `${ev.auto || 'Auto'} · ${soc === null ? '–' : soc + ' %'}${ev.socOdhad && soc !== null ? ' (odhad)' : ''}`;
+  // Procenta z auta plně, dopočet z wallboxu světleji
+  const pct = document.createElement(ev.socOdhad ? 'i' : 'span');
+  pct.textContent = soc === null ? '–' : soc + ' %';
+  document.getElementById('wbEvSoc').replaceChildren('Baterie ', pct);
   document.getElementById('wbEvLimit').textContent = typeof ev.limit === 'number' ? `limit ${ev.limitZAuta ? 'v autě ' : ''}${ev.limit} %` : '';
   document.getElementById('wbEvBarLimit').style.left = (typeof ev.limit === 'number' ? ev.limit : 80) + '%';
   document.getElementById('wbEvBarFill').style.width = (soc === null ? 0 : Math.min(100, soc)) + '%';
@@ -10088,6 +10101,7 @@ function renderWbEv() {
   bR.classList.toggle('rucne', !!r);
   const plan = document.getElementById('wbEvPlan');
   plan.classList.toggle('rucne', !!r);
+  plan.classList.toggle('chyba', !!ev.chyba);
   const nadpis = document.createElement('b');
   let text = '';
   if (r) {
@@ -10103,6 +10117,8 @@ function renderWbEv() {
     } else casti.push('V kalendáři teď není cesta do práce.');
     text = casti.join(' ');
   }
+  if (wbChart) wbChart.schedule();      // výhled je i v grafu pod tím
+  if (ev.chyba) { nadpis.textContent = 'Nenabíjí'; text = ev.chyba; }
   plan.replaceChildren(nadpis, document.createTextNode(text));
   wbEvPruh(ev);
 }
@@ -10337,7 +10353,6 @@ function renderVwZas() {
   // Semafor: zásuvka sepnutá (zelená) / vypnutá (červená) / nevíme (šedá)
   const zap = d && d.online && typeof d.zapnuto === 'boolean' ? d.zapnuto : null;
   el('vwZasLight').className = 'traffic-light' + (zap === true ? ' on' : zap === false ? ' off' : '');
-  el('vwZasZap').textContent = zap === true ? 'zapnutá' : zap === false ? 'vypnutá' : '–';
 }
 
 // ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----
@@ -10783,13 +10798,14 @@ function renderWbToday() {
 
 let wbChart = null;
 const WB_PANELS = [
-  { h: 84, label: 'Výkon (kW)', draw: panelWbPower },
-  { h: 56, label: '', draw: panelWbLanes }
+  { h: 84, label: '', draw: panelWbPower },
+  { h: 60, label: '', draw: panelWbLanes }
 ];
 
 function renderWallboxChart() {
   renderWbToday();
-  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter });
+  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter,
+    okno: WB_PRUH_MS, dopredu: WB_PRUH_MS - WB_PRUH_ZPET_MS, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);
   wbChart.draw();
@@ -10797,13 +10813,8 @@ function renderWallboxChart() {
 
 function wbFooter(g) {
   if (!wbEnergyTotalEl) return;
-  const vRozsahu = h => (h || []).filter(p => p && typeof p.w === 'number' && p.t >= g.start && p.t <= g.end);
-  const kwh = pts => integrateWbKwh(pts).toFixed(1).replace('.', ',') + ' kWh';
-  const bmw = vRozsahu(wallboxHistory), vw = vRozsahu(vwZasHistory);
-  const casti = [];
-  if (bmw.length >= 2) casti.push('BMW ' + kwh(bmw));
-  if (vw.length >= 2) casti.push('VW ' + kwh(vw));
-  wbEnergyTotalEl.textContent = panRozsah(g) + (casti.length ? ' · nabito ' + casti.join(', ') : '');
+  // Kolik se nabilo, je v kartě Nabíjení auta; tady jen kam se odjelo prstem
+  wbEnergyTotalEl.textContent = g.live ? '' : panRozsah(g);
 }
 
 // Dvě čáry v jednom grafu: modrá BMW i5 (wallbox), oranžová VW (zásuvka)
@@ -10814,15 +10825,28 @@ function panelWbPower(ctx, g) {
   if (bmw.length < 2 && vw.length < 2) return panPrazdny(ctx, g);
   let max = 0.5;
   for (const p of bmw.concat(vw)) if (p.w / 1000 > max) max = p.w / 1000;
-  const y = panY(g, 0, max);
+  const vyhled = ((wbEvData && wbEvData.vyhled) || []).map(v => ({ ...v, kw: v.mode === 'fast' ? 11 : 4.1 }));
+  for (const v of vyhled) max = Math.max(max, v.kw);
+  const y = panY(g, 0, max * 1.17);      // nahoře místo na popisek
   panNula(ctx, g, y(0));
-  panOsaY(ctx, g, [[max, panCis(max)], [0, '0']], y);
+  // Výhled nabíjení BMW: světlá plocha s předpokládaným výkonem
+  g.clip(() => {
+    ctx.fillStyle = 'rgba(47,111,219,0.10)';
+    for (const v of vyhled) {
+      const a = g.x(Math.max(v.od, g.now)), b = g.x(v.do);
+      if (b > a) ctx.fillRect(a, y(v.kw), b - a, y(0) - y(v.kw));
+    }
+  });
   if (vw.length >= 2) g.clip(() => drawSmoothArea(ctx, vw, p => p.w / 1000, g.x, y, {
     half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(245,147,61,0.16)'
   }));
   if (bmw.length >= 2) g.clip(() => drawSmoothArea(ctx, bmw, p => p.w / 1000, g.x, y, {
     half: 5, baseV: 0, stroke: WB_BARVA_BMW, fill: 'rgba(47,111,219,0.14)'
   }));
+  // Popisek osy uvnitř plochy vlevo
+  ctx.fillStyle = PAN_GREY;
+  ctx.textAlign = 'left';
+  ctx.fillText(panCis(max) + ' kW', g.padL + 4, g.top + 9);
 }
 
 // Dvě dráhy pod křivkou: nahoře kdy visel kabel, pod ním jeden pruh s režimem.
@@ -10841,6 +10865,9 @@ function wbLaneRows(g) {
       color: WB_MODE_COLORS[hist[i].mode] || WB_MODE_COLORS.stop
     });
   }
+  for (const v of ((wbEvData && wbEvData.vyhled) || [])) {
+    rezim.push({ from: Math.max(v.od, g.now), to: v.do, color: WB_MODE_COLORS[v.mode] || WB_MODE_COLORS.stop, vyhled: true });
+  }
   // Dvě linky nad sebou — BMW (kabel ve wallboxu) a VW (stojí doma podle kamery, tehdy
   // má nejspíš kabel; samotné nabíjení je vidět na křivce výkonu)
   const kabel = ((timelineData && timelineData.wbPlugged) || [])
@@ -10851,21 +10878,31 @@ function wbLaneRows(g) {
 }
 
 function panelWbLanes(ctx, g) {
-  const laneH = 12, laneGap = 8;
+  const laneH = 15, laneGap = 7;
   wbLaneRows(g).forEach((radek, i) => {
     const yTop = g.top + i * (laneH + laneGap);
-    ctx.fillStyle = 'rgba(44,62,80,0.55)';
-    ctx.textAlign = 'left';
-    ctx.fillText(radek.label, 2, yTop + laneH / 2 + 3);
+    // Název uvnitř pruhu vlevo: na prázdném šedě, na barvě bíle
+    const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.5); };
     ctx.fillStyle = 'rgba(44,62,80,0.06)';
     ctx.fillRect(g.padL, yTop, g.plotW, laneH);
+    ctx.fillStyle = PAN_GREY;
+    popis();
     for (const sg of radek.segs) {
       const from = Math.max(sg.from, g.start);
       const to = Math.min(sg.to, g.end);
       if (to <= from) continue;
-      const x1 = g.x(from), x2 = g.x(to);
+      const x1 = g.x(from), sirka = Math.max(g.x(to) - x1, 2);
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x1, yTop, sirka, laneH);
+      ctx.clip();
+      ctx.globalAlpha = sg.vyhled ? 0.6 : 1;
       ctx.fillStyle = sg.color;
-      ctx.fillRect(x1, yTop, Math.max(x2 - x1, 2), laneH);
+      ctx.fillRect(x1, yTop, sirka, laneH);
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      popis();
+      ctx.restore();
     }
   });
 }
@@ -12171,24 +12208,35 @@ const prahaHod = ms => Number(new Date(ms).toLocaleTimeString('en-GB', { timeZon
 
 // Nabíjení → součty po dnech (nejnovější první). Nabíjení přes půlnoc se rozdělí
 // podle hodin (n.hod); bez nich nebo přes víc dní patří celé ke dni začátku.
-function nabPoDnech(nabijeni, cen) {
+function nabPoDnech(nabijeni, cen, denni) {
   const dny = new Map();
-  const pridej = (ms, pv, nt, vt, kc) => {
+  const pridej = (ms, pv, nt, vt, kc, auto) => {
     const d = prahaDen(ms);
-    const x = dny.get(d) || { d, ms, pv: 0, nt: 0, vt: 0, kc: 0 };
+    const x = dny.get(d) || { d, ms, pv: 0, nt: 0, vt: 0, kc: 0, bmw: 0, vw: 0 };
     x.pv += pv; x.nt += nt; x.vt += vt; x.kc += kc;
+    x[auto === 'vw' ? 'vw' : 'bmw'] += pv + nt + vt;
     dny.set(d, x);
   };
   for (const n of nabijeni || []) {
     const hod = Object.entries(n.hod || {});
     if (prahaDen(n.od) === prahaDen(n.do) || !hod.length || n.do - n.od >= 23 * 3600000) {
-      pridej(n.od, n.pvWh, n.ntWh, n.vtWh, n.cenaKc || 0);
+      pridej(n.od, n.pvWh, n.ntWh, n.vtWh, n.cenaKc || 0, n.auto);
       continue;
     }
     const zac = prahaHod(n.od);
     for (const [h, [pv, nt, vt]] of hod) {
-      pridej(Number(h) >= zac ? n.od : n.do, pv, nt, vt, nt / 1000 * (cen.nt || 0) + vt / 1000 * (cen.vt || 0));
+      pridej(Number(h) >= zac ? n.od : n.do, pv, nt, vt, nt / 1000 * (cen.nt || 0) + vt / 1000 * (cen.vt || 0), n.auto);
     }
+  }
+  // Celý den obou aut (wallbox + zásuvka VW) i s tarify má denní řada; co nešlo z wallboxu, je VW
+  for (const w of denni || []) {
+    if (!w || typeof w.gridNt !== 'number') continue;
+    const celkem = w.grid + w.pv, x = dny.get(w.d) || { d: w.d, ms: new Date(w.d + 'T12:00:00').getTime(), bmw: 0, vw: 0 };
+    if (celkem < 100 || celkem < x.bmw + x.vw) continue;
+    x.vw += celkem - x.bmw - x.vw;
+    x.pv = w.pv; x.nt = w.gridNt; x.vt = Math.max(0, w.grid - w.gridNt);
+    x.kc = x.nt / 1000 * (cen.nt || 0) + x.vt / 1000 * (cen.vt || 0);
+    dny.set(w.d, x);
   }
   return [...dny.values()].sort((a, b) => (a.d < b.d ? 1 : -1));
 }
@@ -12208,7 +12256,7 @@ function renderNabijeni() {
   }
   if (!nabListEl) return;
   const frag = document.createDocumentFragment();
-  const posl = nabPoDnech(nabData.nabijeni, cen).slice(0, NAB_DNU);
+  const posl = nabPoDnech(nabData.nabijeni, cen, wbDaysData).slice(0, NAB_DNU);
   const kwh = wh => (wh / 1000).toFixed(1).replace('.', ',');
   for (const n of posl) {
     const row = document.createElement('div');
@@ -12243,6 +12291,10 @@ function renderNabijeni() {
         leg.appendChild(s);
       }
       row.appendChild(leg);
+      const auta = document.createElement('div');
+      auta.className = 'nab-auta';
+      auta.textContent = [['BMW', n.bmw], ['VW', n.vw]].filter(x => x[1] >= 50).map(x => `${x[0]} ${kwh(x[1])} kWh`).join(' · ');
+      row.appendChild(auta);
     }
     frag.appendChild(row);
   }
@@ -14837,6 +14889,7 @@ function connectStream() {
   });
   es.addEventListener('wbDays', e => {
     wbDaysData = mergeWbDays(JSON.parse(e.data).wbDays || [], wbDaysData);
+    bezpecne(renderNabijeni);
     renderUsageSrc();       // celý dům na FVE auto zahrnuje
     saveWbDaysLocal();
   });

@@ -50,6 +50,10 @@
   Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`), jen pro informaci a plán před cestou.
   Po zvednutí limitu v autě se režim pošle znovu (wallbox po dobití spadne do STOP). Proužek na kartě: 12 h historie + 24 h výhled
   (`evVyhled` = jen kdy se opravdu bude nabíjet, ne rezerva), barvy GREEN zelená, ECO modrá, FAST červená.
+  „Má nabíjet, ale nebere“ (`evHlidejNenabiji`): 20 min ve FAST pod limitem z auta → push, červeně na kartě, Log problémů (surový
+  `hvpmFinishReason` v `kod`; jeho možné hodnoty BMW nikde nepopisuje, doplnit podle dat). % na kartě: číslo z auta, dopočet světleji.
+  Stránka Auta/Wallbox: i5 a VW v jednom boxu, graf Výkon a režimy má stejnou osu jako proužek (−12 h až +24 h, `makePanChart` okno/dopredu),
+  kWh BMW / VW po dnech jsou jen v kartě Nabíjení auta (denní řada obou aut − wallbox = VW).
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),
