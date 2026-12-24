@@ -1,8 +1,9 @@
 // Pruh „VW" v grafu Výkon a režimy: kdy auto stojí doma podle kamery, i zpětně z hodin.
 const { fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('vw-pruh');
-const build = state => new Function('state', 'const TIMELINE_GAP_MS = 360000;\n' + ['function mergeSegments(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
-  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis };')(state);
+let ted = Date.UTC(2026, 11, 24, 13);
+const build = state => new Function('state', 'Date', 'const TIMELINE_GAP_MS = 360000, HISTORY_MAX_AGE_MS = 4 * 86400000;\n' + ['function mergeSegments(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
+  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis };')(state, class extends Date { static now() { return ted; } });
 
 nadpis('Teď');
 const T = 1e12;
@@ -41,5 +42,13 @@ check('podruhé beze změny', pruh(), '0.5-3.25 8-9');
   const D = Date.UTC(2026, 11, 21, 22), s = { timeline: {}, topeni: { zaznamy: [0, 1, 2].map(h => ({ t: D + h * H, bmwStoji: 1 })) } };
   build(s).vwPruhDopln();
   check('BMW zpětně až od 22. 12. (předtím tam stálo 420d)', JSON.stringify(s.timeline.bmwDoma), JSON.stringify([{ from: D + H, to: D + 3 * H }]));
+}
+{
+  const od = Date.UTC(2026, 11, 24, 12, 30), s = { timeline: { vwZasOn: [{ from: od, to: od + H }] } };
+  build(s).vwPruhDopln(); build(s).vwPruhDopln();
+  check('zásuvka zapnutá i zpětně, ručně vypnutá mezera zůstane', s.timeline.vwZasOn.map(x => new Date(x.from).toISOString().slice(5, 16) + '–' + new Date(x.to).toISOString().slice(5, 16)).join(' '), '12-20T13:00–12-24T11:57 12-24T12:30–12-24T13:30');
+  ted = Date.UTC(2026, 11, 29); const n = { timeline: {} };
+  build(n).vwPruhDopln();
+  check('  po 28. 12. už nic', n.timeline.vwZasOn, undefined);
 }
 konec();

@@ -424,6 +424,10 @@ function pruhZapis(klic, now) {
 function vwPruhDopln() {
   pruhDoplnZHodin('vwStoji', 'vwZas');
   pruhDoplnZHodin('bmwStoji', 'bmwDoma', Date.UTC(2026, 11, 21, 23));
+  // Než se zapnutí začalo zapisovat, byla zásuvka VW zapnutá pořád (potvrdil uživatel 24. 12. 2026).
+  // Starší než 4 dny se maže samo, po 28. 12. tohle nic nedělá.
+  const doT = Date.UTC(2026, 11, 24, 11, 57), odT = Math.max(Date.UTC(2026, 11, 19, 12), Date.now() - HISTORY_MAX_AGE_MS);
+  if (odT < doT) state.timeline.vwZasOn = mergeSegments((state.timeline.vwZasOn || []).concat({ from: odT, to: doT }));
 }
 function pruhDoplnZHodin(pole, klic, odT = 0) {
   const H = 3600000;
