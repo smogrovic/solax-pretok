@@ -11569,26 +11569,32 @@ function evTarget(at = Date.now()) {
 const EV_VYHLED_MS = 24 * 3600000, EV_ECO_KW = 4.1;
 function evVyhled(at, soc, limit, plan) {
   const st = state.wallbox && state.wallbox.status, r = state.wbRucne;
-  if (soc === null || !(st === 1 || st === 2 || st === 3) || evNabite(soc, limit)) return [];
+  // `rezimy` = jaký režim bude nastavený (i bez auta a po dobití), `nabijeni` = kdy opravdu poteče proud
+  const nabiji = soc !== null && (st === 1 || st === 2 || st === 3) && !evNabite(soc, limit);
+  const rezimy = [], pridej = (pole, od, konec, mode) => {
+    const p = pole[pole.length - 1];
+    if (p && p.mode === mode && p.do === od) p.do = konec; else pole.push({ od, do: konec, mode });
+  };
   const w = state.weather, D = 24 * 3600000, vPlanu = new Set(plan ? plan.sloty : []), out = [];
   const slunce = !!w && typeof w.sunriseMs === 'number' && typeof w.sunsetMs === 'number';
   // Východ a západ jsou dnešní; na zítra stačí posun o den
   const sviti = (t, okraj) => slunce && [0, D].some(d => t >= w.sunriseMs + d + okraj && t < w.sunsetMs + d - okraj);
-  for (let t = Math.floor(at / EV_SLOT_MS) * EV_SLOT_MS; t < at + EV_VYHLED_MS && soc < limit; t += EV_SLOT_MS) {
+  for (let t = Math.floor(at / EV_SLOT_MS) * EV_SLOT_MS; t < at + EV_VYHLED_MS; t += EV_SLOT_MS) {
     let mode;
     if (r && r.mode) mode = r.mode;
     else if (vPlanu.has(t)) mode = 'fast';
     else if (isWinter()) mode = evNt(t) ? 'fast' : 'stop';
-    else if (soc < EV_LETO_MIN_PCT && evNt(t)) mode = 'fast';
+    else if (soc !== null && soc < EV_LETO_MIN_PCT && evNt(t)) mode = 'fast';
     else mode = evSlunceNestaci && evNt(t) && t < w.sunsetMs ? 'eco' : 'green';
-    if (mode === 'stop' || (mode === 'green' && !sviti(t, 2 * 3600000))) continue;
-    const od = Math.max(t, at), hodPct = (mode === 'fast' ? evAuto().kw : EV_ECO_KW) * EV_UCINNOST / evAuto().kapacita * 100;
+    const od = Math.max(t, at);
+    pridej(rezimy, od, t + EV_SLOT_MS, mode);
+    if (!nabiji || soc >= limit || mode === 'stop' || (mode === 'green' && !sviti(t, 2 * 3600000))) continue;
+    const hodPct = (mode === 'fast' ? evAuto().kw : EV_ECO_KW) * EV_UCINNOST / evAuto().kapacita * 100;
     const konec = Math.min(t + EV_SLOT_MS, Math.round(od + (limit - soc) / hodPct * 3600000));
     soc += (konec - od) / 3600000 * hodPct + 1e-6;
-    const p = out[out.length - 1];
-    if (p && p.mode === mode && p.do === od) p.do = konec; else out.push({ od, do: konec, mode });
+    pridej(out, od, konec, mode);
   }
-  return out;
+  return { nabijeni: out, rezimy };
 }
 
 function evPayload(at = Date.now()) {
@@ -11598,6 +11604,7 @@ function evPayload(at = Date.now()) {
   const r = state.wbRucne;
   // Na kartě přednostně číslo z auta; dopočet, jen když od něj přiteklo aspoň 1 % a je starší 10 min
   const odhad = !!s && at - s.t > 10 * 60000 && s.pct - s.auto >= 1;
+  const vyhled = evVyhled(at, s ? s.pct : null, limit.pct, t.plan);
   return {
     soc: s ? Math.round(odhad ? s.pct : s.auto) : null, socOdhad: odhad, chyba: state.evChyba ? state.evChyba.text : null,
     limit: limit.pct, limitZAuta: limit.zAuta, nabito: evNabite(s ? s.pct : null, limit.pct), cesta: evPristiCesta(at),
@@ -11605,7 +11612,7 @@ function evPayload(at = Date.now()) {
     mode: t.mode, proc: t.proc,
     plan: t.plan && t.plan.sloty.length ? { kwh: Math.round(t.plan.kwh * 10) / 10, od: t.plan.sloty[0],
       do: t.plan.sloty[t.plan.sloty.length - 1] + EV_SLOT_MS, stihne: t.plan.stihne } : null,
-    vyhled: evVyhled(at, s ? s.pct : null, limit.pct, t.plan),
+    vyhled: vyhled.nabijeni, rezimy: vyhled.rezimy,
     nt: evNt(at), hdoNt: typeof HDO_NT !== 'undefined' ? HDO_NT : null,
     auto: evAuto().nazev, kapacita: evAuto().kapacita
   };

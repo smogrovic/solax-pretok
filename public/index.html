@@ -3814,7 +3814,7 @@
       </div>
 
       <div class="card graph-card">
-        <div class="graph-title">Výkon a režimy — posuň prstem do minulosti</div>
+        <div class="graph-title">Výkon a režimy — posuň prstem</div>
         <canvas id="wbChart" class="pan-chart"></canvas>
         <div class="graph-total" id="wbEnergyTotal"></div>
         <div class="timeline-legend" id="wbModeLegend"></div>
@@ -5507,7 +5507,7 @@ function panNextTick(t) {
 // footer(g): volitelný popisek pod grafem (rozsah okna, součty…)
 function makePanChart(canvas, opts) {
   const stav = { end: null, dragging: false, timer: null, raf: 0 };
-  // okno = šířka v ms, dopredu = kolik z něj je budoucnost, padL/padR = okraje plochy
+  // okno = šířka v ms, dopredu = o kolik jde prstem odjet za „teď" (výchozí pohled na něm končí), padL/padR = okraje plochy
   const OKNO = opts.okno || PAN_WINDOW_MS, DOPREDU = opts.dopredu || 0;
   const PAD_L = opts.padL ?? PAN_PAD_L, PAD_R = opts.padR ?? PAN_PAD_R;
   if (!canvas) return { draw() {}, stav };
@@ -5516,7 +5516,7 @@ function makePanChart(canvas, opts) {
     stav.raf = 0;
     const now = Date.now();
     const live = stav.end === null;
-    const end = live ? now + DOPREDU : stav.end;
+    const end = live ? now : stav.end;
     const start = end - OKNO;
     const w = canvas.clientWidth || 300;
     const panels = opts.panels;
@@ -5606,7 +5606,7 @@ function makePanChart(canvas, opts) {
     if (e.button) return;
     pointerId = e.pointerId;
     startX = e.clientX;
-    startEnd = stav.end === null ? Date.now() + DOPREDU : stav.end;
+    startEnd = stav.end === null ? Date.now() : stav.end;
     stav.dragging = true;
     clearTimeout(stav.timer);
     try { canvas.setPointerCapture(pointerId); } catch {}
@@ -5621,8 +5621,8 @@ function makePanChart(canvas, opts) {
     const posun = (e.clientX - startX) * (OKNO / plotW);
     const nejdal = now - PAN_MAX_BACK_MS + OKNO;
     const end = Math.min(now + DOPREDU, Math.max(nejdal, startEnd - posun));
-    // U pravého okraje se graf zase chytne „teď" a jede živě
-    stav.end = now + DOPREDU - end < 60000 ? null : end;
+    // U „teď" se graf zase chytne „teď" a jede živě
+    stav.end = Math.abs(now - end) < (DOPREDU ? 10 : 1) * 60000 ? null : end;
     schedule();
   });
   canvas.addEventListener('pointerup', konec);
@@ -10805,7 +10805,7 @@ const WB_PANELS = [
 function renderWallboxChart() {
   renderWbToday();
   if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter,
-    okno: WB_PRUH_MS, dopredu: WB_PRUH_MS - WB_PRUH_ZPET_MS, padL: 0, padR: 0 });
+    okno: WB_PRUH_MS, dopredu: 24 * 3600000, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);
   wbChart.draw();
@@ -10825,18 +10825,8 @@ function panelWbPower(ctx, g) {
   if (bmw.length < 2 && vw.length < 2) return panPrazdny(ctx, g);
   let max = 0.5;
   for (const p of bmw.concat(vw)) if (p.w / 1000 > max) max = p.w / 1000;
-  const vyhled = ((wbEvData && wbEvData.vyhled) || []).map(v => ({ ...v, kw: v.mode === 'fast' ? 11 : 4.1 }));
-  for (const v of vyhled) max = Math.max(max, v.kw);
   const y = panY(g, 0, max * 1.17);      // nahoře místo na popisek
   panNula(ctx, g, y(0));
-  // Výhled nabíjení BMW: světlá plocha s předpokládaným výkonem
-  g.clip(() => {
-    ctx.fillStyle = 'rgba(47,111,219,0.10)';
-    for (const v of vyhled) {
-      const a = g.x(Math.max(v.od, g.now)), b = g.x(v.do);
-      if (b > a) ctx.fillRect(a, y(v.kw), b - a, y(0) - y(v.kw));
-    }
-  });
   if (vw.length >= 2) g.clip(() => drawSmoothArea(ctx, vw, p => p.w / 1000, g.x, y, {
     half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(245,147,61,0.16)'
   }));
@@ -10865,7 +10855,7 @@ function wbLaneRows(g) {
       color: WB_MODE_COLORS[hist[i].mode] || WB_MODE_COLORS.stop
     });
   }
-  for (const v of ((wbEvData && wbEvData.vyhled) || [])) {
+  for (const v of ((wbEvData && wbEvData.rezimy) || [])) {      // dopředu jen odhad režimu
     rezim.push({ from: Math.max(v.od, g.now), to: v.do, color: WB_MODE_COLORS[v.mode] || WB_MODE_COLORS.stop, vyhled: true });
   }
   // Dvě linky nad sebou — BMW (kabel ve wallboxu) a VW (stojí doma podle kamery, tehdy
@@ -10881,11 +10871,11 @@ function panelWbLanes(ctx, g) {
   const laneH = 15, laneGap = 7;
   wbLaneRows(g).forEach((radek, i) => {
     const yTop = g.top + i * (laneH + laneGap);
-    // Název uvnitř pruhu vlevo: na prázdném šedě, na barvě bíle
+    // Název uvnitř pruhu vlevo: na prázdném tmavě, na barvě bíle
     const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.5); };
     ctx.fillStyle = 'rgba(44,62,80,0.06)';
     ctx.fillRect(g.padL, yTop, g.plotW, laneH);
-    ctx.fillStyle = PAN_GREY;
+    ctx.fillStyle = 'rgba(44,62,80,0.85)';
     popis();
     for (const sg of radek.segs) {
       const from = Math.max(sg.from, g.start);

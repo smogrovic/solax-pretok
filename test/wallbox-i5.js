@@ -170,6 +170,10 @@ nadpis('4a) Výhled nabíjení na 24 h');
   // 18:00, 50 → 80 % = 27 kWh = 147 min; 19–20 je VT
   const t0 = zitra('18:00');
   check('zima: přeruší se ve VT, skončí na limitu', kdy(build({ now: t0, soc: 50, zima: true }), t0), '0:60:fast 120:207:fast');
+  const rez = (h, t0) => h.api.evPayload().rezimy.map(x => [(x.od - t0) / H, (x.do - t0) / H, x.mode].join(':')).join(' ');
+  check('odhad režimu běží dál i po dobití', rez(build({ now: t0, soc: 80, zima: true }), t0), '0:1:fast 1:2:stop 2:14:fast 14:15:stop 15:18:fast 18:19:stop 19:21:fast 21:22:stop 22:24:fast');
+  check('  i bez připojeného auta', rez(build({ now: t0, soc: null, zima: true, status: 0 }), t0).startsWith('0:1:fast 1:2:stop'), true);
+  check('  léto GREEN celý den', rez(build({ now: t0, soc: 70 }), t0), '0:24:green');
   check('nabito → nic, i když má plán do 100 %', kdy(build({ now: t0, soc: 80, zima: true, cesta: t0 + 10 * H }), t0), '');
   check('auto není připojené → nic', kdy(build({ now: t0, soc: 50, zima: true, status: 0 }), t0), '');
   const r = build({ now: t0, soc: 50, zima: true }); r.state.wbRucne = { mode: 'fast', zdroj: 'appka', od: t0 };
