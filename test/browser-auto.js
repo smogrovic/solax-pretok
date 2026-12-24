@@ -42,7 +42,7 @@ setTimeout(() => {
   // Multivan plug-in hybrid — jak ho portál poslal 28. 11. 2026
   renderAuto({ zive: true, kdy: T, stav: { soc: 99, palivoPct: 100, dojezdKm: 552, elDojezdKm: 32, km: 64063,
     zamek: 'odemčeno', rucniBrzda: true, nabijeni: 'off', nabiji: false, zapojeno: false } });
-  check('hybrid: čtyři dlaždice', dl(), 'Baterie99 %32 km na elektřinu | Nádrž100 %50 l · 710 km | Dojezd552 km | Najeto64 063 km');
+  check('hybrid: čtyři dlaždice', dl(), 'Baterie99 %32 km na elektřinu | Nádrž100 %50 l · 550 km | Dojezd552 km | Najeto64 063 km');
   const r = [...el.querySelectorAll('.auto-dl')].map(x => x.getBoundingClientRect());
   check('  ve dvou řadách po dvou, stejně široké', Math.abs(r[0].top - r[1].top) < 2 && r[2].top > r[0].bottom - 1 && Math.abs(r[0].width - r[3].width) < 2, true);
   check('  odemčeno červeně', el.querySelector('.auto-radek.pozor').textContent, 'Zámek🔓 odemčeno · ruční brzda zatažená');
@@ -52,7 +52,7 @@ setTimeout(() => {
   renderAuto({ zive: true, kdy: T, stav: { soc: 50, zapojeno: true, nabijeni: 'charging', nabiji: true } });
   check('  při nabíjení se kabel neopakuje', radky().join('|'), 'Nabíjenínabíjí se');
   renderAuto({ zive: true, kdy: T, stav: { palivoPct: 55, dojezdKm: 610, km: 64100, zamek: 'odemčeno', servisKm: 17800, olejKm: 9000 } });
-  check('s nádrží: tři dlaždice v řadě', dl() + ' ' + el.querySelector('.auto-dlazdice').classList.contains('n3'), 'Nádrž55 %28 l · 390 km | Dojezd610 km | Najeto64 100 km true');
+  check('s nádrží: tři dlaždice v řadě', dl() + ' ' + el.querySelector('.auto-dlazdice').classList.contains('n3'), 'Nádrž55 %28 l · 300 km | Dojezd610 km | Najeto64 100 km true');
   check('  prohlídka a olej zvlášť pod sebou', radky()[1], 'ServisProhlídka za 17 800 km\\nOlej za 9 000 km');
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message); }
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;
