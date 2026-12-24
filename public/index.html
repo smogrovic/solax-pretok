@@ -10805,7 +10805,7 @@ const WB_PANELS = [
 function renderWallboxChart() {
   renderWbToday();
   if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter,
-    okno: WB_PRUH_MS, dopredu: 24 * 3600000, padL: 0, padR: 0 });
+    dopredu: 24 * 3600000, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);
   wbChart.draw();

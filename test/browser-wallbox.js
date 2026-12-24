@@ -195,14 +195,14 @@ function stav(d) {
     wbChart.draw();
     WB_PANELS[0].draw = puv;
     const g = okna[0], h = ms => Math.round((ms - Date.now()) / 3600000);
-    check('  teď vpravo, 36 h zpět', h(g.start) + ' ' + h(g.end), '-36 0');
+    check('  teď vpravo, 24 h zpět', h(g.start) + ' ' + h(g.end), '-24 0');
     wbChart.stav.end = Date.now() + 24 * 3600000;
     wbEvData = { ...wbEvData, rezimy: [{ od: Date.now(), do: Date.now() + 3600000, mode: 'fast' }, { od: Date.now() + 3600000, do: Date.now() + 7200000, mode: 'stop' }] };
     okna.length = 0;
     WB_PANELS[0].draw = (c, x) => { okna.push(x); puv(c, x); };
     wbChart.draw();
     WB_PANELS[0].draw = puv;
-    check('  posunem do budoucna 12 h zpět a 24 dopředu', h(okna[0].start) + ' ' + h(okna[0].end), '-12 24');
+    check('  posunem do budoucna až 24 h dopředu', h(okna[0].start) + ' ' + h(okna[0].end), '0 24');
     check('  tam jen odhad režimu', wbLaneRows(okna[0]).map(r => r.segs.filter(x => x.vyhled).length).join(), '0,0,2');
     wbChart.stav.end = null;
     wbChart.draw();
