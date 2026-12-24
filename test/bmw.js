@@ -38,7 +38,7 @@ function build() {
   h.api = new Function('state', 'app', 'requireAuth', 'addLog', 'broadcast', 'storeUlozBrzy', 'fetch', 'require', 'setTimeout', 'clearTimeout',
     'storeFetch', 'storeEnabled', 'STORE_KEY', 'storeDecode',
     CODE + '\n; return { bmwPrijmi, bmwShrnuti, bmwPayload, bmwPrihlasitStart, bmwPrihlasitCekej, bmwObnovToken, bmwDotaz, bmwTik, bmwStreamPripoj,'
-      + ' bmwHodnota, bmwShrnutiEv, evSoc, bmwJeEv, BMW_DOTAZ_MS, BMW_EV_HLEDEJ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
+      + ' bmwHodnota, bmw420Uklid, bmwShrnutiEv, evSoc, bmwJeEv, BMW_DOTAZ_MS, BMW_EV_HLEDEJ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
   )(h.state, { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, t => h.log.push(t),
     (typ, d) => h.zpravy.push([typ, d]), () => { h.ulozeni++; }, h.fetch, req,
     (f, ms) => { h.casovace.push([f, ms]); if (ms === 12000) f(); return h.casovace.length; }, () => {},
@@ -94,15 +94,15 @@ nadpis('1) Přihlášení kódem');
 nadpis('2) Obnova tokenu');
 {
   const h = build();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', id: 'I1', gcid: 'G', exp: 1000000 + 30 * 60000, vin: 'V', kontejner: 'K' };
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', id: 'I1', gcid: 'G', exp: 1000000 + 30 * 60000, vinEv: 'V', kontejnerEv: 'K' };
   check('dost času → bez dotazu', (await h.api.bmwObnovToken(1000000)) + ' ' + h.dotazy.length, 'true 0');
   h.odpovedi.push({ status: 200, j: { access_token: 'A2', refresh_token: 'R2', id_token: jwt({ sub: 'G' }), expires_in: 3600 } });
   check('10 min před koncem → obnoví', await h.api.bmwObnovToken(1000000 + 20 * 60000), true);
-  check('  refresh_token grant, nové tokeny, VIN zůstane', h.dotazy[0].telo.grant_type + ' ' + h.state.bmwOauth.access + ' ' + h.state.bmwOauth.refresh + ' ' + h.state.bmwOauth.vin, 'refresh_token A2 R2 V');
+  check('  refresh_token grant, nové tokeny, VIN zůstane', h.dotazy[0].telo.grant_type + ' ' + h.state.bmwOauth.access + ' ' + h.state.bmwOauth.refresh + ' ' + h.state.bmwOauth.vinEv, 'refresh_token A2 R2 V');
   h.state.bmwOauth.exp = 0;
   h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
   check('propadlé přihlášení → odhlásí', await h.api.bmwObnovToken(5e6), false);
-  check('  tokeny pryč, VIN a Client ID zůstanou, chyba', [h.state.bmwOauth.refresh, h.state.bmwOauth.clientId, h.state.bmwOauth.vin, h.api.bmwPayload().pripojeno, /vypršelo/.test(h.api.bmwPayload().chyba)].join(' '),
+  check('  tokeny pryč, VIN a Client ID zůstanou, chyba', [h.state.bmwOauth.refresh, h.state.bmwOauth.clientId, h.state.bmwOauth.vinEv, h.api.bmwPayload().pripojeno, /vypršelo/.test(h.api.bmwPayload().chyba)].join(' '),
     ' cid12345 V false true');
   check('  propadlé přihlášení se zapíše do logu', h.log.some(t => /BMW: přihlášení k BMW vypršelo/.test(t)), true);
   check('  než odhlásí, podívá se 2× do zálohy (s čekáním)', h.cteniZalohy + ' ' + h.casovace.some(c => c[1] === 12000), '2 true');
@@ -110,12 +110,12 @@ nadpis('2) Obnova tokenu');
 {
   // Druhá instance (nasazení) obnovila přihlášení dřív — náš refresh token propadl
   const h = build();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vin: 'V' };
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vinEv: 'V' };
   h.zaloha = [{ primo: { bmwOauth: { clientId: 'cid12345', access: 'A9', refresh: 'R9', exp: 9e12 } } }];
   h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
   h.odpovedi.push({ status: 200, j: { access_token: 'A10', refresh_token: 'R10', expires_in: 3600 } });
   check('novější token v záloze → převezme a obnoví', await h.api.bmwObnovToken(5e6), true);
-  check('  druhá obnova už s tokenem ze zálohy', h.dotazy[1].telo.refresh_token + ' ' + h.state.bmwOauth.refresh + ' ' + h.state.bmwOauth.vin, 'R9 R10 V');
+  check('  druhá obnova už s tokenem ze zálohy', h.dotazy[1].telo.refresh_token + ' ' + h.state.bmwOauth.refresh + ' ' + h.state.bmwOauth.vinEv, 'R9 R10 V');
   check('  bez chyby, zapsáno do logu', h.api.bmwPayload().pripojeno + ' ' + h.log.some(t => /druhá instance/.test(t)), 'true true');
 }
 {
@@ -130,11 +130,11 @@ nadpis('2) Obnova tokenu');
 {
   // Ani token ze zálohy neprojde → odhlásí (a podruhé už zálohu nečte)
   const h = build();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vin: 'V' };
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'A1', refresh: 'R1', exp: 0, vinEv: 'V' };
   h.zaloha = [{ primo: { bmwOauth: { clientId: 'cid12345', refresh: 'R9' } } }];
   h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
   h.odpovedi.push({ status: 400, j: { error: 'invalid_grant' } });
-  check('token ze zálohy taky propadlý → odhlásí', (await h.api.bmwObnovToken(5e6)) + ' ' + (h.state.bmwOauth.refresh || '-') + ' ' + h.state.bmwOauth.vin + ' ' + h.cteniZalohy, 'false - V 1');
+  check('token ze zálohy taky propadlý → odhlásí', (await h.api.bmwObnovToken(5e6)) + ' ' + (h.state.bmwOauth.refresh || '-') + ' ' + h.state.bmwOauth.vinEv + ' ' + h.cteniZalohy, 'false - V 1');
 }
 {
   // Jiné Client ID v záloze (auto připojené znovu jinak) se nepřebírá
@@ -148,12 +148,13 @@ nadpis('2) Obnova tokenu');
 nadpis('3) Data z auta');
 {
   const h = build();
+  h.state.bmwOauth = { vinEv: 'V' };
+  const prijmi = (d, now = Date.now()) => h.api.bmwPrijmi(d, now, 'V');
   check('převod hodnot', [h.api.bmwHodnota('42'), h.api.bmwHodnota('2.5'), h.api.bmwHodnota('true'), JSON.stringify(h.api.bmwHodnota('[{"a":1}]')), h.api.bmwHodnota('LOCKED')].join(' '), '42 2.5 true [{"a":1}] LOCKED');
   const T = '2026-11-27T10:00:00Z';
-  h.api.bmwPrijmi({
+  prijmi({
     'vehicle.drivetrain.lastRemainingRange': { value: '612', unit: 'km', timestamp: T },
-    'vehicle.drivetrain.fuelSystem.level': { value: '68', unit: '%', timestamp: T },
-    'vehicle.drivetrain.fuelSystem.remainingFuel': { value: '40', unit: 'l', timestamp: T },
+    'vehicle.drivetrain.batteryManagement.header': { value: '68', unit: '%', timestamp: T },
     'vehicle.vehicle.travelledDistance': { value: '98412', unit: 'km', timestamp: T },
     'vehicle.cabin.door.lock.status': { value: 'SECURED', timestamp: T },
     'vehicle.cabin.window.row1.driver.status': { value: 'CLOSED', timestamp: T },
@@ -166,104 +167,81 @@ nadpis('3) Data z auta');
     'vehicle.cabin.infotainment.navigation.currentLocation.latitude': { value: '50.1', timestamp: T },
     'vehicle.neznamy.udaj': { value: '1', timestamp: T }
   });
-  check('poloha ani neznámé se neuloží', Object.keys(h.state.bmwHodnoty).some(k => /currentLocation|neznamy/.test(k)), false);
-  const s = h.api.bmwShrnuti();
-  check('shrnutí: dojezd, palivo, km', [s.dojezdKm, s.palivoPct, s.palivoL, s.km].join(' '), '612 68 40 98412');
+  check('poloha ani neznámé se neuloží', Object.keys(h.state.bmwHodnotyEv).some(k => /currentLocation|neznamy/.test(k)), false);
+  const s = h.api.bmwShrnutiEv();
+  check('shrnutí: dojezd, baterie, km', [s.dojezdKm, s.socPct, s.km].join(' '), '612 68 98412');
   check('  zámek, otevřené okno', s.zamek + ' | ' + s.otevreno.join(','), 'zamčeno | okno vzadu vpravo');
   check('  pneu v barech (kPa převedené)', JSON.stringify(s.pneu), '{"lp":2.5,"pp":null,"lz":null,"pz":2.7}');
   check('  servis', s.servisKm + ' ' + JSON.stringify(s.servis), '8400 [{"typ":"OIL","stav":"OK","datum":"2027-08-01","km":null}]');
   check('  kdy', new Date(s.kdy).toISOString(), '2026-11-27T10:00:00.000Z');
   check('appka se dozví', h.zpravy.some(z => z[0] === 'bmw'), true);
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.fuelSystem.level': { value: '10', timestamp: '2026-11-26T10:00:00Z' } });
-  check('starší údaj nepřepíše novější', h.api.bmwShrnuti().palivoPct, 68);
-  h.api.bmwPrijmi({ 'vehicle.cabin.door.lock.status': { value: 'UNLOCKED', timestamp: '2026-11-27T11:00:00Z' },
+  prijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: '10', timestamp: '2026-11-26T10:00:00Z' } });
+  check('starší údaj nepřepíše novější', h.api.bmwShrnutiEv().socPct, 68);
+  prijmi({ 'vehicle.cabin.door.lock.status': { value: 'UNLOCKED', timestamp: '2026-11-27T11:00:00Z' },
     'vehicle.cabin.door.row1.driver.isOpen': { value: 'true', timestamp: '2026-11-27T11:00:00Z' } });
-  check('odemčeno a otevřené dveře', h.api.bmwShrnuti().zamek + ' | ' + h.api.bmwShrnuti().otevreno.join(','), 'odemčeno | dveře řidič,okno vzadu vpravo');
+  check('odemčeno a otevřené dveře', h.api.bmwShrnutiEv().zamek + ' | ' + h.api.bmwShrnutiEv().otevreno.join(','), 'odemčeno | dveře řidič,okno vzadu vpravo');
 }
 
-nadpis('4) Dotaz: VIN a kontejner jednou, pak telematika');
+nadpis('4) Dotaz: i5 a kontejner jednou, pak telematika');
 {
   const h = build();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: Date.now() + 3600e3 };
-  h.state.bmwHodnoty = {};
-  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA123', mappingType: 'PRIMARY' }] },
-    { status: 200, j: { modelName: '420d Gran Coupé' } },
-    { status: 400, j: { error: 'neznámý popisovač' } },
-    { status: 201, j: { containerId: 'C1' } },
-    { status: 200, j: { telematicData: { 'vehicle.vehicle.travelledDistance': { value: '98500', unit: 'km', timestamp: '2026-11-27T12:00:00Z' } } } });
-  await h.api.bmwDotaz(1000);
-  check('adresy', h.dotazy.map(d => d.url.replace('https://api-cardata.bmwgroup.com', '')).join(' | '),
-    '/customers/vehicles/mappings | /customers/vehicles/WBA123/basicData | /customers/containers | /customers/containers | /customers/vehicles/WBA123/telematicData?containerId=C1');
-  check('  hlavičky', h.dotazy[0].hlavicky.Authorization + ' ' + h.dotazy[0].hlavicky['x-version'], 'Bearer AT v1');
-  check('  kontejner: napoprvé plný, pak jen ověřené', h.dotazy[2].telo.technicalDescriptors.length + ' ' + h.dotazy[3].telo.technicalDescriptors.length
-    + ' ' + h.dotazy[3].telo.technicalDescriptors.includes('vehicle.drivetrain.lastRemainingRange'), '17 15 false');
-  check('  data, VIN, model', h.api.bmwShrnuti().km + ' ' + h.state.bmwOauth.vin + ' ' + h.api.bmwPayload().model, '98500 WBA123 420d Gran Coupé');
-  check('VIN do appky nejde', JSON.stringify(h.api.bmwPayload()).includes('WBA123'), false);
-  h.dotazy.length = 0;
-  h.odpovedi.push({ status: 200, j: { telematicData: {} } });
-  await h.api.bmwDotaz(2000);
-  check('podruhé jen telematika', h.dotazy.length, 1);
-}
-
-nadpis('4b) Elektrické i5 vedle 420d');
-{
-  const h = build();
-  const now = Date.now();
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3,
-    vin: 'WBA420', model: '420d Gran Coupé', kontejner: 'C1', evHledano: now - h.api.BMW_EV_HLEDEJ_MS - 1 };
-  h.state.bmwHodnoty = {};
+  const now = Date.now(), ts = new Date(now).toISOString();
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3 };
   h.state.bmwHodnotyEv = {};
   check('bez i5 payload nic nehlásí', h.api.bmwPayload().ev, null);
   check('elektrické podle pohonu', h.api.bmwJeEv({ driveTrain: 'BEV', modelName: 'X' }), true);
   check('  i podle modelu', h.api.bmwJeEv({ modelName: 'i5 eDrive40' }), true);
   check('  420d ani 530e ne', h.api.bmwJeEv({ modelName: '420d Gran Coupé', driveTrain: 'COMBUSTION' }) || h.api.bmwJeEv({ modelName: '530e', driveTrain: 'PHEV' }), false);
-  const ts = new Date(now).toISOString();
   h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }, { vin: 'WBAI5', mappingType: 'SECONDARY' }] },
+    { status: 200, j: { modelName: '420d Gran Coupé', driveTrain: 'COMBUSTION' } },
     { status: 200, j: { modelName: 'i5 eDrive40', driveTrain: 'BEV' } },
-    { status: 200, j: { telematicData: { 'vehicle.vehicle.travelledDistance': { value: '99000', timestamp: ts } } } },
+    { status: 400, j: { error: 'neznámý popisovač' } },
     { status: 201, j: { containerId: 'CEV' } },
     { status: 200, j: { telematicData: { 'vehicle.drivetrain.batteryManagement.header': { value: '46', unit: '%', timestamp: ts },
       'vehicle.drivetrain.electricEngine.kombiRemainingElectricRange': { value: '231', unit: 'km', timestamp: ts },
       'vehicle.vehicle.travelledDistance': { value: '1240', unit: 'km', timestamp: ts } } } });
   await h.api.bmwDotaz(now);
-  check('našlo i5 v účtu', h.state.bmwOauth.vinEv + ' ' + h.state.bmwOauth.modelEv, 'WBAI5 i5 eDrive40');
-  check('  420d zůstala', h.state.bmwOauth.vin + ' ' + h.api.bmwShrnuti().km, 'WBA420 99000');
-  check('  i5 má vlastní kontejner', h.state.bmwOauth.kontejnerEv, 'CEV');
+  check('adresy: na jiné auto z účtu se data neptají', h.dotazy.map(d => d.url.replace('https://api-cardata.bmwgroup.com/customers', '')).join(' | '),
+    '/vehicles/mappings | /vehicles/WBA420/basicData | /vehicles/WBAI5/basicData | /containers | /containers | /vehicles/WBAI5/telematicData?containerId=CEV');
+  check('  hlavičky', h.dotazy[0].hlavicky.Authorization + ' ' + h.dotazy[0].hlavicky['x-version'], 'Bearer AT v1');
+  check('našlo i5 v účtu', h.state.bmwOauth.vinEv + ' ' + h.state.bmwOauth.modelEv + ' ' + h.state.bmwOauth.kontejnerEv, 'WBAI5 i5 eDrive40 CEV');
+  check('  VIN druhého auta se neuloží', JSON.stringify(h.state).includes('WBA420'), false);
   const ev = h.api.bmwPayload().ev;
   check('  baterie, dojezd a km i5', ev && [ev.model, ev.stav.socPct, ev.stav.dojezdKm, ev.stav.km].join(' '), 'i5 eDrive40 46 231 1240');
   check('  pro wallbox baterie i5', h.api.evSoc().pct, 46);
   check('  VIN i5 do appky nejde', JSON.stringify(h.api.bmwPayload()).includes('WBAI5'), false);
   check('  v logu, že je napojené', h.log.some(t => /elektrické auto \(i5 eDrive40\)/.test(t)), true);
   h.dotazy.length = 0;
-  h.odpovedi.push({ status: 200, j: { telematicData: {} } }, { status: 200, j: { telematicData: {} } });
+  h.odpovedi.push({ status: 200, j: { telematicData: {} } });
   await h.api.bmwDotaz(now + 1000);
-  check('příště už bez seznamu aut', h.dotazy.map(d => d.url.replace(/.*vehicles\//, '').split('/')[0]).join(','), 'WBA420,WBAI5');
-  // Stream: zprávy podle VIN
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 52, timestamp: new Date(now + 5000).toISOString() } }, now + 5000, 'WBAI5');
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.fuelSystem.level': { value: 40, timestamp: new Date(now + 5000).toISOString() } }, now + 5000, 'WBA420');
-  check('stream: baterie jde k i5', h.api.evSoc().pct, 52);
-  check('  palivo k 420d', h.api.bmwShrnuti().palivoPct, 40);
-  check('  a palivo se do i5 nepřimíchá', h.api.bmwShrnutiEv().palivoPct, undefined);
+  check('podruhé jen telematika', h.dotazy.length, 1);
+  // Stream: jen zprávy i5
+  const za5 = new Date(now + 5000).toISOString();
+  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 52, timestamp: za5 } }, now + 5000, 'WBAI5');
+  check('stream: baterie i5', h.api.evSoc().pct, 52);
+  const pred = JSON.stringify(h.state);
+  h.api.bmwPrijmi({ 'vehicle.vehicle.travelledDistance': { value: 99000, timestamp: za5 } }, now + 5000, 'WBA420');
+  h.api.bmwPrijmi({ 'vehicle.vehicle.travelledDistance': { value: 99000, timestamp: za5 } }, now + 5000);
+  check('  jiné auto nebo zpráva bez VIN se zahodí', JSON.stringify(h.state) === pred, true);
 }
 {
-  // i5 se ozve ve streamu dřív, než ho najde seznam aut
   const h = build();
-  h.state.bmwOauth = { clientId: 'c', refresh: 'RT', vin: 'WBA420' };
-  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: 70, timestamp: new Date().toISOString() } }, Date.now(), 'NOVY');
-  check('neznámý VIN vedle 420d = i5', h.state.bmwOauth.vinEv + ' ' + h.api.evSoc().pct, 'NOVY 70');
-  check('  420d nic nedostala', Object.keys(h.state.bmwHodnoty).length, 0);
+  h.state.bmwOauth = { clientId: 'c', refresh: 'RT', vin: 'WBA420', model: '420d', kontejner: 'C1', vinEv: 'WBAI5', kontejnerEv: 'CEV' };
+  h.state.bmwPopisovace = { a: { n: 1 } };
+  h.api.bmw420Uklid();
+  check('úklid po 420d: přihlášení a i5 zůstanou', JSON.stringify(h.state.bmwOauth) + ' ' + JSON.stringify(h.state.bmwPopisovace), '{"clientId":"c","refresh":"RT","vinEv":"WBAI5","kontejnerEv":"CEV"} {}');
+  check('  podruhé nic', h.api.bmw420Uklid(), false);
 }
 
 nadpis('4c) Načíst teď');
 {
   const h = build(), now = Date.now(), ts = new Date(now).toISOString();
   check('nepřipojené → 409', (await h.volej('/api/bmw/nacti', {})).s, 409);
-  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, vin: 'WBA420', kontejner: 'C1', evHledano: now };
-  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
+  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, evHledano: now };
+  h.state.bmwHodnotyEv = {};
   h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }, { vin: 'WBAI5', mappingType: 'PRIMARY' }] },
-    { status: 403, j: {} },                       // údaje o autě BMW nevydalo → druhé auto je i5
-    { status: 200, j: { telematicData: {} } },
+    { status: 200, j: { modelName: '420d', driveTrain: 'COMBUSTION' } },
+    { status: 403, j: {} },                       // údaje o autě BMW nevydalo → je to i5
     { status: 400, j: {} }, { status: 201, j: { containerId: 'CEV' } },   // plný seznam odmítlo, baterii vzalo
     { status: 200, j: { telematicData: { 'vehicle.drivetrain.batteryManagement.header': { value: '61', timestamp: ts } } } });
   const o = await h.volej('/api/bmw/nacti', {});
@@ -274,9 +252,9 @@ nadpis('4c) Načíst teď');
 }
 {
   const h = build(), now = Date.now();
-  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, vin: 'WBA420', kontejner: 'C1', evHledano: now };
-  h.state.bmwHodnoty = {}; h.state.bmwHodnotyEv = {};
-  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }] }, { status: 200, j: { telematicData: {} } });
+  h.state.bmwOauth = { clientId: 'c', access: 'AT', refresh: 'RT', id: 'I', gcid: 'G', exp: now + 3600e3, evHledano: now };
+  h.state.bmwHodnotyEv = {};
+  h.odpovedi.push({ status: 200, j: [{ vin: 'WBA420', mappingType: 'PRIMARY' }] }, { status: 200, j: { modelName: '420d', driveTrain: 'COMBUSTION' } });
   check('i5 v účtu není → řekne to', (await h.volej('/api/bmw/nacti', {})).text, 'BMW pod tímhle přihlášením vrací aut: 1, i5 mezi nimi není.');
 }
 
@@ -284,9 +262,8 @@ nadpis('5) Tik: limit dotazů a stream');
 {
   const h = build();
   const now = Date.now();
-  // evHledano: seznam aut se dnes už prošel (i5 v účtu není) — ptá se jen telematika
-  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'IDT', gcid: 'G7', exp: now + 3600e3, vin: 'V', kontejner: 'K', evHledano: now };
-  h.state.bmwHodnoty = {};
+  h.state.bmwOauth = { clientId: 'cid12345', access: 'AT', refresh: 'RT', id: 'IDT', gcid: 'G7', exp: now + 3600e3, vinEv: 'V', kontejnerEv: 'K' };
+  h.state.bmwHodnotyEv = {};
   h.odpovedi.push({ status: 200, j: { telematicData: {} } });
   await h.api.bmwTik(now);
   check('stream: adresa, gcid, heslo id_token', [h.mqtt[0].url, h.mqtt[0].opt.username, h.mqtt[0].opt.clientId, h.mqtt[0].opt.password].join(' '),
@@ -296,10 +273,10 @@ nadpis('5) Tik: limit dotazů a stream');
   check('  hned další už ne (limit 50/den)', h.dotazy.length + ' ' + h.mqtt.length, '1 1');
   h.mqtt[0].emit('connect');
   check('  přihlášení k topicu gcid/+ a appka vidí spojeno', h.mqtt[0].sub.join() + ' ' + h.api.bmwPayload().stream, 'G7/+ true');
-  h.mqtt[0].emit('message', 'G7/V', Buffer.from(JSON.stringify({ vin: 'V', data: { 'vehicle.drivetrain.fuelSystem.level': { value: 55, timestamp: new Date(now).toISOString() } } })));
-  check('  zpráva ze streamu se ukáže', h.api.bmwShrnuti().palivoPct, 55);
+  h.mqtt[0].emit('message', 'G7/V', Buffer.from(JSON.stringify({ vinEv: 'V', data: { 'vehicle.drivetrain.batteryManagement.header': { value: 55, timestamp: new Date(now).toISOString() } } })));
+  check('  zpráva ze streamu se ukáže', h.api.bmwShrnutiEv().socPct, 55);
   h.mqtt[0].emit('message', 'G7/V', Buffer.from('nesmysl'));
-  check('  nečitelná zpráva nic nerozbije', h.api.bmwShrnuti().palivoPct, 55);
+  check('  nečitelná zpráva nic nerozbije', h.api.bmwShrnutiEv().socPct, 55);
   h.state.bmwOauth.id = 'IDT2';
   h.mqtt[0].emit('close');
   check('  po výpadku odpojeno a za 30 s znovu', h.api.bmwPayload().stream + ' ' + h.casovace[h.casovace.length - 1][1], 'false 30000');
@@ -317,17 +294,18 @@ nadpis('5) Tik: limit dotazů a stream');
 nadpis('5b) Co auto posílá (jen názvy)');
 {
   const h = build();
-  h.state.bmwHodnoty = {};
+  h.state.bmwHodnotyEv = {};
+  h.state.bmwOauth = { vinEv: 'V' };
   const T = '2026-11-27T10:00:00Z';
   h.api.bmwPrijmi({ 'vehicle.cabin.infotainment.navigation.currentLocation.latitude': { value: '50.123', unit: 'deg', timestamp: T },
-    'vehicle.drivetrain.fuelSystem.level': { value: '60', unit: '%', timestamp: T },
-    'vehicle.status.checkControlMessages': { value: '[{"type":"ADBLUE"}]', timestamp: T } }, 1000);
-  h.api.bmwPrijmi({ 'vehicle.drivetrain.fuelSystem.level': { value: '59', unit: '%', timestamp: T }, 'divny klic!': { value: 1 } }, 2000);
+    'vehicle.drivetrain.batteryManagement.header': { value: '60', unit: '%', timestamp: T },
+    'vehicle.status.checkControlMessages': { value: '[{"type":"ADBLUE"}]', timestamp: T } }, 1000, 'V');
+  h.api.bmwPrijmi({ 'vehicle.drivetrain.batteryManagement.header': { value: '59', unit: '%', timestamp: T }, 'divny klic!': { value: 1 } }, 2000, 'V');
   const r = await h.volej('/api/bmw/popisovace');
-  check('zaznamená i neukládaná pole, neplatný název ne', r.popisovace.map(x => x.nazev.split('.').pop()).join(','), 'latitude,level,checkControlMessages');
-  check('  typ, jednotka, počet, kdy', JSON.stringify(r.popisovace[1]), '{"nazev":"vehicle.drivetrain.fuelSystem.level","n":2,"od":1000,"t":2000,"typ":"číslo","u":"%"}');
+  check('zaznamená i neukládaná pole, neplatný název ne', r.popisovace.map(x => x.nazev.split('.').pop()).join(','), 'latitude,header,checkControlMessages');
+  check('  typ, jednotka, počet, kdy', JSON.stringify(r.popisovace[1]), '{"nazev":"vehicle.drivetrain.batteryManagement.header","n":2,"od":1000,"t":2000,"typ":"číslo","u":"%"}');
   check('  žádné hodnoty (ani poloha)', /50\.123|ADBLUE|"59"|"60"/.test(JSON.stringify(r)), false);
-  check('  poloha se mezi hodnoty neuloží', Object.keys(h.state.bmwHodnoty).some(k => /Location/.test(k)), false);
+  check('  poloha se mezi hodnoty neuloží', Object.keys(h.state.bmwHodnotyEv).some(k => /Location/.test(k)), false);
   check('  uloží se do zálohy stavu', h.ulozeni > 0, true);
 }
 
@@ -335,9 +313,9 @@ nadpis('6) Odpojení');
 {
   const h = build();
   h.state.bmwOauth = { clientId: 'c', refresh: 'R' };
-  h.state.bmwHodnoty = { 'vehicle.vehicle.travelledDistance': { v: 1, t: 1 } };
+  h.state.bmwHodnotyEv = { 'vehicle.vehicle.travelledDistance': { v: 1, t: 1 } };
   const r = await h.volej('/api/bmw/odpojit', {});
-  check('smaže přihlášení i data', [r.s, h.state.bmwOauth, Object.keys(h.state.bmwHodnoty).length, r.bmw.pripojeno].join(' '), '200  0 false');
+  check('smaže přihlášení i data', [r.s, h.state.bmwOauth, Object.keys(h.state.bmwHodnotyEv).length, r.bmw.pripojeno].join(' '), '200  0 false');
 }
 
 konec();

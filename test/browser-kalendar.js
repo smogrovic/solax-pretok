@@ -690,7 +690,7 @@ setTimeout(async () => {
     check('  vedle sebe, stejně velké', Math.abs(r0.top - r1.top) < 2 && r1.left > r0.right && Math.abs(r0.width - r1.width) < 2, true);
     check('  s fotkami', ka.map(k => k.querySelector('img').getAttribute('src')).join(','), '/i5.jpg,/vw.jpg');
     const bmwPuv = bmwData, autoPuv = autoData;
-    renderBmw({ pripojeno: true, stream: true, model: 'BMW 420d', stav: { dojezdKm: 612, palivoPct: 55, km: 48211, zamek: 'zamčeno', otevreno: [] },
+    renderBmw({ pripojeno: true, stream: true, 
       ev: { stav: { socPct: 46, dojezdKm: 210, nabijeni: 'NOCHARGING' } } });
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 81, dojezdKm: 395 } });
     const ka2 = [...auta.querySelectorAll('.kal-auto')];

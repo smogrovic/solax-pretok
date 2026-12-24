@@ -300,26 +300,26 @@ setTimeout(async () => {
 
   R.push('\\n6i) Auta: termíny a údaje v kartách na Wallboxu');
   terminyData = { predemDni: 14, karty: [
-    { id: 'bmw4', nazev: 'BMW 4 Gran Coupé', ikona: '🚗', udaje: 'SPZ: 5SP', terminy: [{ id: 'b1', nazev: 'Pojištění', datum: den(5), opakovani: 0, pozn: '' }] },
+    { id: 'i5', nazev: 'BMW i5', ikona: '🚗', udaje: 'SPZ: 5SP', terminy: [{ id: 'b1', nazev: 'Pojištění', datum: den(5), opakovani: 0, pozn: '' }] },
     { id: 'vw', nazev: 'VW Multivan', ikona: '🚐', udaje: '', terminy: [{ id: 'v1', nazev: 'STK', datum: den(400), opakovani: 24, pozn: '' }] },
     { id: 'gs', nazev: 'BMW R 1300 GS', ikona: '🏍️', udaje: '', terminy: [] }, { id: 'eso', nazev: 'Eso', ikona: '🐕', udaje: '', terminy: [] }] };
   renderTerminy();
   check('v Termínech zůstane jen Eso', [...document.querySelectorAll('#termKarty > .card')].map(k => k.dataset.karta).join(), 'eso');
   check('  ani v blízkých auta nejsou', /Pojištění/.test(document.getElementById('termBlizke').textContent), false);
-  const bt = document.getElementById('bmwTerminy'), vt = document.getElementById('vwTerminy');
+  const bt = document.getElementById('i5Terminy'), vt = document.getElementById('vwTerminy');
   check('BMW a VW mají termíny ve své kartě na Wallboxu', !!bt.closest('.slide[data-title="Auta/Wallbox"]') + ' ' + bt.querySelectorAll('.term-radek').length + ' ' + vt.querySelectorAll('.term-radek').length, 'true 1 1');
-  check('  sbalené pod tlačítkem „Termíny a údaje“, údaje uvnitř', document.querySelector('#bmwKarta .auto-sbal').textContent.replace('▾', '') + ' | ' + /5SP/.test(bt.textContent) + ' | ' + bt.dataset.sbalObsah, 'Termíny a údaje | true | auto-bmw4');
+  check('  sbalené pod tlačítkem „Termíny a údaje“, údaje uvnitř', document.querySelector('#i5Karta .auto-sbal').textContent.replace('▾', '') + ' | ' + /5SP/.test(bt.textContent) + ' | ' + bt.dataset.sbalObsah, 'Termíny a údaje | true | auto-i5');
   check('  VW má fotku', document.querySelector('#vwKarta img').getAttribute('src'), '/vw.jpg');
   check('  motorka má kartu s fotkou a termíny', document.querySelector('#gsKarta img').getAttribute('src') + ' ' + document.querySelector('#gsKarta .auto-sbal').textContent.replace('▾', ''), '/gs.jpg Termíny a údaje');
   bt.querySelector('.term-upravit').click();
   check('úprava se otevře přímo v kartě auta', !!bt.querySelector('.term-form') + ' ' + !!document.querySelector('#termKarty .term-form'), 'true false');
   bt.querySelector('.zrusit').click();
   check('  Zrušit ji zavře', !!bt.querySelector('.term-form'), false);
-  check('připomínky aut dál chodí', termPripominky().map(p => p.nazev).join(), 'BMW 4 Gran Coupé: Pojištění');
+  check('připomínky aut dál chodí', termPripominky().map(p => p.nazev).join(), 'BMW i5: Pojištění');
 
   // Uložené karty můžou mít jiná id (založené znovu nebo vložením) — pozná se podle názvu
   terminyData = { predemDni: 14, karty: [
-    { id: 'kab12cd', nazev: 'BMW 4 Gran Coupé', ikona: '🚗', udaje: 'SPZ: 5SP', terminy: [{ id: 'x1', nazev: 'STK', datum: den(500), opakovani: 24, pozn: '' }] },
+    { id: 'kab12cd', nazev: 'BMW i5', ikona: '🚗', udaje: 'SPZ: 5SP', terminy: [{ id: 'x1', nazev: 'STK', datum: den(500), opakovani: 24, pozn: '' }] },
     { id: 'kef34gh', nazev: 'VW Multivan', ikona: '🚐', udaje: '', terminy: [] },
     { id: 'kij56kl', nazev: 'BMW R 1300 GS', ikona: '🏍️', udaje: 'Servis po 10 000 km', terminy: [] },
     { id: 'eso', nazev: 'Eso', ikona: '🐕', udaje: '', terminy: [] }] };
@@ -331,9 +331,9 @@ setTimeout(async () => {
   // Vozidlo bez karty: hláška a založení
   terminyData = { predemDni: 14, karty: [{ id: 'eso', nazev: 'Eso', ikona: '🐕', udaje: '', terminy: [] }] };
   renderTerminy();
-  check('bez karty: vozidlo to řekne', /zatím nejsou žádné termíny/.test(bt.textContent) + ' ' + /BMW 420d Gran Coupé/.test(bt.textContent), 'true true');
+  check('bez karty: vozidlo to řekne', /zatím nejsou žádné termíny/.test(bt.textContent) + ' ' + /BMW i5 eDrive40/.test(bt.textContent), 'true true');
   bt.querySelector('.term-hotovo').click();
-  check('  Založit otevře formulář v kartě vozidla', !!bt.querySelector('.term-form') + ' ' + bt.querySelector('.term-f-nazev').value, 'true BMW 420d Gran Coupé');
+  check('  Založit otevře formulář v kartě vozidla', !!bt.querySelector('.term-form') + ' ' + bt.querySelector('.term-f-nazev').value, 'true BMW i5 eDrive40');
   bt.querySelector('.zrusit').click();
   check('  Zrušit ho zavře', !!bt.querySelector('.term-form'), false);
 

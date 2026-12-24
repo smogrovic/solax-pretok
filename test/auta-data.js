@@ -1,4 +1,4 @@
-// Data z aut k analýze: řada změn všeho, co i5, 420d a VW posílají, bez polohy a VIN;
+// Data z aut k analýze: řada změn všeho, co i5 a VW posílají, bez polohy a VIN;
 // záloha a obnova; počty zpráv po dnech.
 const { between, fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('data z aut');
@@ -12,29 +12,29 @@ const rada = (a, nazev) => { const i = a.pole.findIndex(x => x.nazev === nazev);
 nadpis('BMW');
 {
   const h = build();
-  h.autaZBmw(true, { [SOC]: p('80', T, '%'), 'vehicle.cabin.door.lock.status': p('SECURED', T), 'vehicle.cabin.infotainment.navigation.currentLocation.latitude': p('49.1', T),
+  h.autaZBmw({ [SOC]: p('80', T, '%'), 'vehicle.cabin.door.lock.status': p('SECURED', T), 'vehicle.cabin.infotainment.navigation.currentLocation.latitude': p('49.1', T),
     'vehicle.vin': p('WBYTAJNE', T), 'vehicle.cabin.infotainment.navigation.destinationSet.distance': p('12', T) }, T, 'stream');
-  h.autaZBmw(true, { [SOC]: p('80', T + 5 * MIN) }, T + 5 * MIN, 'stream');
-  for (const [m, v] of [[20, 79], [23, 78], [28, 77], [31, 76]]) h.autaZBmw(true, { [SOC]: p(String(v), T + m * MIN) }, T + m * MIN, 'stream');
-  h.autaZBmw(true, { [SOC]: p('90', T + 2 * MIN) }, T + 40 * MIN, 'dotaz');       // starší údaj z dotazu
-  for (const [m, v] of [[32, 'UNLOCKED'], [33, 'SECURED']]) h.autaZBmw(true, { 'vehicle.cabin.door.lock.status': p(v, T + m * MIN) }, T + m * MIN, 'stream');
-  h.autaZBmw(false, { 'vehicle.drivetrain.fuelSystem.level': p('55', T, '%') }, T, 'stream');
+  h.autaZBmw({ [SOC]: p('80', T + 5 * MIN) }, T + 5 * MIN, 'stream');
+  for (const [m, v] of [[20, 79], [23, 78], [28, 77], [31, 76]]) h.autaZBmw({ [SOC]: p(String(v), T + m * MIN) }, T + m * MIN, 'stream');
+  h.autaZBmw({ [SOC]: p('90', T + 2 * MIN) }, T + 40 * MIN, 'dotaz');       // starší údaj z dotazu
+  for (const [m, v] of [[32, 'UNLOCKED'], [33, 'SECURED']]) h.autaZBmw({ 'vehicle.cabin.door.lock.status': p(v, T + m * MIN) }, T + m * MIN, 'stream');
   const e = h.autaExport();
   check('baterie: jen změny, číslo nejvýš po 10 min', rada(e.i5, 'drivetrain.batteryManagement.header'), '0:80 28:77 31:76');
   check('  zámek každá změna', rada(e.i5, 'cabin.door.lock.status'), '0:SECURED 32:UNLOCKED 33:SECURED');
   check('  jednotka a poslední hodnota', JSON.stringify(e.i5.pole[0]), JSON.stringify({ nazev: 'drivetrain.batteryManagement.header', jednotka: '%', ted: 76, zmereno: T + 31 * MIN }));
   check('poloha, cíl navigace ani VIN nikde', /latitude|navigation|TAJNE|49\.1/.test(JSON.stringify(h.state)), false);
-  check('420d zvlášť', rada(e.bmw420, 'drivetrain.fuelSystem.level'), '0:55');
-  check('zprávy po dnech: stream a dotaz zvlášť', JSON.stringify(e.zpravyDny), '[{"d":"2026-12-24","i5":8,"i5Dotaz":1,"bmw420":1}]');
+  check('zprávy po dnech: stream a dotaz zvlášť', JSON.stringify(e.zpravyDny), '[{"d":"2026-12-24","i5":8,"i5Dotaz":1}]');
 
   nadpis('Záloha');
   const z = JSON.parse(JSON.stringify(h.state.auta));
+  z.bmw420 = { pole: [{ k: 'x', t: T, v: 1 }], rady: [[T, 0, 1]] }; z.zpravy[0].bmw420 = 5; z.zpravy[0].bmw420Dotaz = 2;
   const n = build();
-  n.autaZBmw(true, { [SOC]: p('70', T + 90 * MIN) }, T + 90 * MIN, 'stream');      // přišlo dřív než záloha
+  n.autaZBmw({ [SOC]: p('70', T + 90 * MIN) }, T + 90 * MIN, 'stream');      // přišlo dřív než záloha
   n.autaObnov(z);
-  n.autaZBmw(true, { [SOC]: p('70', T + 95 * MIN) }, T + 95 * MIN, 'stream');
+  n.autaZBmw({ [SOC]: p('70', T + 95 * MIN) }, T + 95 * MIN, 'stream');
   check('po nasazení řada pokračuje', rada(n.autaExport().i5, 'drivetrain.batteryManagement.header'), '0:80 28:77 31:76 90:70');
   check('  i počty zpráv', n.autaExport().zpravyDny[0].i5, 10);
+  check('  420d ze staré zálohy se zahodí', JSON.stringify(n.state.auta).includes('bmw420'), false);
   n.autaObnov({ i5: 'nesmysl' });
   check('  vadná záloha nic nesmaže', n.autaExport().i5.rady.length > 3, true);
 }

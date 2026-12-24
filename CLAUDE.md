@@ -37,9 +37,9 @@
   nástupem, UID `smghome-cesta-…`, `cestyPlan` / `cestySynchronizuj`). Nástup = první služba bloku
   začínající v Praze (`PRG-XXX`: lety i školení CRM/UPRT/SEC/ATT/TRI… `PRG-PRG`); CBT je doma, lety
   odjinud a zpáteční lety cestu nemají. V appce modře šrafovaně. Vypnout `CESTA_DO_PRACE=0`.
-- **BMW i5 a wallbox:** i5 je druhé auto ve stejném BMW CarData (`state.bmwOauth.vinEv`, hodnoty
-  `state.bmwHodnotyEv`, karta `#i5Karta`). Najde se samo (seznam aut po 6 h / první zpráva ze
-  streamu s cizím VIN), nebo tlačítkem „Načíst teď“ na kartě i5 (`/api/bmw/nacti`). 22. 12. 2026 už je i5 v My BMW. **VIN nikdy do repa.** Jakmile je i5 napojené, wallbox řídí sekce „Wallbox
+- **BMW i5 a wallbox:** i5 je jediné auto, které appka z BMW CarData sleduje (`state.bmwOauth.vinEv`, hodnoty
+  `state.bmwHodnotyEv`, karta `#i5Karta`). Najde se samo (seznam aut po 6 h,
+  `bmwAuta`), nebo tlačítkem „Načíst teď“ na kartě i5 (`/api/bmw/nacti`). 22. 12. 2026 už je i5 v My BMW. **VIN nikdy do repa.** Jakmile je i5 napojené, wallbox řídí sekce „Wallbox
   s BMW i5“ (`evTarget`): ručně do odpojení auta (i přepnutí přímo na wallboxu), zima NT FAST / VT STOP,
   před cestou do práce dopočet, aby bylo auto včas na limitu (NT napřed, co nejpozději, `evPlan`); **počítá se vždy
   do 100 %**, ať stačí zvednout limit v My BMW, ale VT se přibírá jen na to, co chybí do limitu, léto GREEN,
@@ -124,14 +124,14 @@
 - **Odchozí data Renderu (Hobby 5 GB/měsíc):** 22. 12. 2026 už 3,5 GB (půl HTTP odpovědi, půl dotazy serveru ven a
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
   skutečné změně, data z BMW se ukládají po 5 min. Nové věci neposílat ani neukládat pravidelně beze změny.
-- **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW (420d tam není). Rámeček fotky = parkování z kamery
+- **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW. Rámeček fotky = parkování z kamery
   (zelený stojí, červený ne, šedý nevíme), při nabíjení ⚡ místo 🔋 (i5: auto nebo wallbox; VW: auto nebo zásuvka).
   Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
 - **Rychlé otevření appky** (23. 12. 2026): stav z minula je v Cache API `smg-stav` (`stavUloz` / `stavZMinula`, nejvýš den
   starý), ukáže se ztlumeně bez ovládání (`body.stav-z-minula`), živý snapshot ho přepíše; starý stav nic neposílá na
   `/restore`. Server: `Intl.DateTimeFormat` v `pragueTime` / `pragueDateString` se zakládá jen jednou (bylo to 26× pomalejší),
   souhrn topení ve snapshotu nejvýš 5 min starý. Do `snapshot()` nedávat drahé výpočty bez cache.
-- **Data z aut k analýze** (od 23. 12. 2026, `/api/analyza` → `auta`, `state.auta`): řada změn všeho, co i5, 420d a VW posílají
+- **Data z aut k analýze** (od 23. 12. 2026, `/api/analyza` → `auta`, `state.auta`): řada změn všeho, co i5 a VW posílají
   (`autaZBmw`, `autaZVw`; číslo nejvýš po 10 min), počty zpráv po dnech `zpravyDny`; ukládá se v klíči topení jednou za hodinu.
   Poloha, navigace a VIN se nesbírají (`AUTA_NEBRAT`). BMW stream posílá auto samo při změně, dotaz po 3 h; VW most po 3 min, cloud VW dodává asi po 15 min.
 - **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
@@ -150,3 +150,6 @@
   „Dlouhodobě“ = celý rok s i5. Po pár měsících porovnat odhad i5 se skutečností (`nabijeni`) a `CENIK.i5` upravit.
 - **Pruhy v grafu Výkon a režimy** (`pruhZapis`, opraveno 24. 12. 2026): BMW stojí na místě i podle kabelu ve wallboxu (nejen kamery);
   prvních 10 min po startu serveru se spojí mezera do 25 min, jinak by každé nasazení udělalo v pruhu díru. Nový pruh vždy přes `pruhZapis`.
+- **BMW 420d je z appky smazané** (přání uživatele 24. 12. 2026): karta, termíny (`bmw4pryc`), data, fotka i VIN (`bmw420Uklid`). Karta termínů s ručně
+  dopsanými údaji je jen odložená v `state.terminy.smazane` — smazat, až to uživatel potvrdí. Zprávy jiných
+  aut z účtu BMW se zahazují (`bmwPrijmi`). Připojení a odpojení BMW je na kartě i5. Nevracet.

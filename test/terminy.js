@@ -28,10 +28,10 @@ nadpis('1) Výchozí data');
 {
   const h = build();
   const t = h.api.terminyData();
-  check('šest karet: tři auta, motorka, pes, naše očkování', t.karty.map(k => k.id).join(','), 'bmw4,vw,i5,gs,eso,ockovani');
+  check('pět karet: dvě auta, motorka, pes, naše očkování', t.karty.map(k => k.id).join(','), 'vw,i5,gs,eso,ockovani');
   const i5 = t.karty.find(k => k.id === 'i5');
   check('i5: STK a pojištění, bez oleje a známky', i5.terminy.map(x => x.nazev).join(','), 'STK,Pojištění');
-  check('STK BMW 4', t.karty[0].terminy.find(x => x.nazev === 'STK').datum, '2028-08-03');
+  check('STK VW', t.karty[0].terminy.find(x => x.nazev === 'STK').datum, '2028-01-29');
   check('Nobivac každý rok', t.karty.find(k => k.id === 'eso').terminy[1].opakovani, 12);
   const vse = JSON.stringify(t);
   // Repo je veřejné: žádné VIN (17 znaků), SPZ ani číslo karty
@@ -88,7 +88,7 @@ nadpis('3) Posun a hotovo u opakovaných');
   check('29. 2. + rok = 28. 2.', h.api.terminyPosun('2028-02-29', 12), '2029-02-28');
   const r = h.volej('/api/terminy/:id/hotovo', {}, { id: 'eso-nobivac' });
   check('hotovo posune Nobivac o rok', r.ok + ' ' + h.state.terminy.karty.find(k => k.id === 'eso').terminy[1].datum, 'true 2028-05-22');
-  check('neopakovaný termín → chce nové datum', h.volej('/api/terminy/:id/hotovo', {}, { id: 'bmw4-poj' }).s, 400);
+  check('neopakovaný termín → chce nové datum', h.volej('/api/terminy/:id/hotovo', {}, { id: 'gs-poj' }).s, 400);
   check('neznámý → 404', h.volej('/api/terminy/:id/hotovo', {}, { id: 'nic' }).s, 404);
 }
 
@@ -100,7 +100,7 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
   check('motorka: olej rok od 7. 9. 2026', olej('gs').datum + ' ' + olej('gs').opakovani, '2027-09-07 12');
   check('  starý „servis“ termín je pryč', t.karty.find(k => k.id === 'gs').terminy.some(x => x.id === 'gs-servis'), false);
   check('  „naposledy 7. 9. 2026“ je u oleje, ne v hlavičce', olej('gs').naposledy + ' | ' + /Poslední olej/.test(t.karty.find(k => k.id === 'gs').udaje), '7. 9. 2026 | false');
-  check('auta: rok od posledního oleje', olej('bmw4').datum + ' ' + olej('vw').datum, '2027-08-03 2027-05-20');
+  check('auto: rok od posledního oleje', olej('vw').datum, '2027-05-20');
   // „Dnes" = 21. 11. 2026 i pro `new Date()` (pragueDateString), ne jen Date.now
   const PuvodniDate = Date;
   const TED = Date.UTC(2026, 10, 21, 11);
@@ -112,13 +112,13 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
   check('Hotovo s kilometry', r.ok + ' ' + olej('gs').datum, 'true 2027-11-21');
   check('  u oleje se zapíše dnešek a km', olej('gs').naposledy, '21. 11. 2026, 12 345 km');
   check('  ostatní údaje zůstanou', /Servis: každých 10 000 km/.test(t.karty.find(k => k.id === 'gs').udaje), true);
-  h.volej('/api/terminy/:id/hotovo', {}, { id: 'bmw4-olej' });
-  check('bez kilometrů jen datum', olej('bmw4').naposledy, '21. 11. 2026');
+  h.volej('/api/terminy/:id/hotovo', {}, { id: 'vw-olej' });
+  check('bez kilometrů jen datum', olej('vw').naposledy, '21. 11. 2026');
   check('  hlavička karty zůstane bez „Poslední olej“', /Poslední olej/.test(t.karty[0].udaje), false);
   check('nesmyslné km → 400', h.volej('/api/terminy/:id/hotovo', { km: 'hodně' }, { id: 'vw-olej' }).s, 400);
-  const d = h.volej('/api/terminy/:id/hotovo', { datum: '2030-08-03' }, { id: 'bmw4-stk' });
+  const d = h.volej('/api/terminy/:id/hotovo', { datum: '2030-08-03' }, { id: 'vw-stk' });
   check('nové datum u STK', d.ok + ' ' + t.karty[0].terminy[0].datum, 'true 2030-08-03');
-  check('  špatné datum → 400', h.volej('/api/terminy/:id/hotovo', { datum: '2030-02-31' }, { id: 'bmw4-stk' }).s, 400);
+  check('  špatné datum → 400', h.volej('/api/terminy/:id/hotovo', { datum: '2030-02-31' }, { id: 'vw-stk' }).s, 400);
   // Zapomenuté starší datum: zápis i další termín od něj
   const r2 = h.volej('/api/terminy/:id/hotovo', { kdy: '2026-10-01', km: 9000 }, { id: 'vw-olej' });
   check('olej se starším datem', r2.ok + ' ' + olej('vw').datum + ' | ' + olej('vw').naposledy, 'true 2027-10-01 | 1. 10. 2026, 9 000 km');
@@ -135,13 +135,13 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
   // Migrace starých uložených dat (bez oleje) — jen jednou
   const h2 = build();
   h2.state.terminy = { upozorneno: {}, karty: [
-    { id: 'bmw4', nazev: 'BMW 4', ikona: '', udaje: 'VIN: X\nPoslední olej: 3. 8. 2026, 97 000 km', terminy: [] },
+    { id: 'vw', nazev: 'VW', ikona: '', udaje: 'VIN: X\nPoslední olej: 3. 8. 2026, 97 000 km', terminy: [] },
     { id: 'gs', nazev: 'GS', ikona: '', udaje: 'Poslední olej: 10. 9. 2025, 2 300 km', terminy: [{ id: 'gs-servis', nazev: 'Servis', datum: '2026-09-10', opakovani: 12, pozn: '' }] }] };
-  const m = h2.api.terminyData();
+  const m = h2.api.terminyData(), gs2 = m.karty.find(k => k.id === 'gs');
   check('migrace: auto dostane olej, „poslední olej“ se z hlavičky přesune k němu', m.karty[0].terminy[0].datum + ' ' + m.karty[0].terminy[0].naposledy + ' | ' + m.karty[0].udaje, '2027-08-03 3. 8. 2026, 97 000 km | VIN: X');
-  check('  motorka 7. 9. 2026 místo servisu', m.karty[1].terminy.map(x => x.id + ':' + x.datum + ':' + x.naposledy).join() + ' | ' + m.karty[1].udaje, 'gs-olej:2027-09-07:7. 9. 2026 | ');
-  m.karty[1].terminy = [];
-  check('  jen jednou (smazaný olej se nevrátí)', h2.api.terminyData().karty[1].terminy.length, 0);
+  check('  motorka 7. 9. 2026 místo servisu', gs2.terminy.map(x => x.id + ':' + x.datum + ':' + x.naposledy).join() + ' | ' + gs2.udaje, 'gs-olej:2027-09-07:7. 9. 2026 | ');
+  gs2.terminy = [];
+  check('  jen jednou (smazaný olej se nevrátí)', h2.api.terminyData().karty.find(k => k.id === 'gs').terminy.length, 0);
   // Obnova ze zálohy si pamatuje, co už se migrovalo
   const h3 = build();
   h3.volej('/api/terminy/restore', { terminy: { karty: [{ id: 'gs', nazev: 'GS', terminy: [] }], upozorneno: {}, migrace: ['olej'] } });
@@ -149,9 +149,21 @@ nadpis('3b) Olej: po roce, Hotovo zapíše datum a kilometry');
   // Stará STK (jednorázová) dostane interval
   const h4 = build();
   h4.state.terminy = { upozorneno: {}, migrace: ['olej'], karty: [
-    { id: 'bmw4', nazev: 'BMW 4', ikona: '', udaje: '', terminy: [{ id: 'bmw4-stk', nazev: 'STK', datum: '2028-08-03', opakovani: 0, pozn: '' }] },
+    { id: 'vw', nazev: 'VW', ikona: '', udaje: '', terminy: [{ id: 'vw-stk', nazev: 'STK', datum: '2028-08-03', opakovani: 0, pozn: '' }] },
     { id: 'gs', nazev: 'GS', ikona: '', udaje: '', terminy: [{ id: 'gs-stk', nazev: 'STK', datum: '2031-05-01', opakovani: 0, pozn: '' }] }] };
   const m4 = h4.api.terminyData();
+  // BMW 420d zmizí i s termíny a upozorněním, i když má jiné id; i5 a motorka zůstanou
+  const h6 = build();
+  h6.state.terminy = { upozorneno: { 'bmw4-poj|2027-04-20|predem': 1, 'gs-poj|2027-09-03|predem': 1 }, migrace: ['stk', 'olej', 'naposledy', 'i5', 'i5pojisteni'], karty: [
+    { id: 'bmw4', nazev: 'Moje auto', ikona: '', udaje: '', terminy: [{ id: 'bmw4-poj', nazev: 'Pojištění', datum: '2027-04-20' }] },
+    { id: 'kab', nazev: 'BMW 4 Gran Coupé', ikona: '', udaje: '', terminy: [] }, { id: 'i5', nazev: 'BMW i5', ikona: '', udaje: '', terminy: [] },
+    { id: 'gs', nazev: 'BMW R 1300 GS', ikona: '', udaje: '', terminy: [] }] };
+  const m6 = h6.api.terminyData();
+  check('420d pryč, i5 a motorka zůstanou', m6.karty.map(k => k.id).join() + ' ' + Object.keys(m6.upozorneno).join(), 'i5,gs gs-poj|2027-09-03|predem');
+  check('  karta 420d je jen odložená, appka ji nedostane', m6.smazane.map(k => k.id).join() + ' ' + JSON.stringify(h6.api.terminyPayload()).includes('Gran'), 'bmw4,kab false');
+  const h7 = build();
+  h7.volej('/api/terminy/restore', { terminy: JSON.parse(JSON.stringify(m6)) });
+  check('  a přežije restart', h7.api.terminyData().smazane.map(k => k.nazev).join() + ' ' + h7.api.terminyData().karty.length, 'Moje auto,BMW 4 Gran Coupé 2');
   // Stará data bez oleje i STK: obě migrace (STK už nese zápis, olej se přesto přidá)
   const h5 = build();
   h5.state.terminy = { upozorneno: {}, karty: [

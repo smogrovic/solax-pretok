@@ -91,5 +91,5 @@ a motorka dostane živá data jako BMW. Když ne, zůstávají jen termíny a ú
 ## Kalendář na iPadu — počasí + auta (doladit detaily)
 
 Vpravo nahoře počasí na půl výšky (co se nevejde, posouvá se), dole karty
-BMW 420d a VW Multivan vedle sebe (`#kalAuta`, `renderKalAuta`). Uživatel chce
+BMW i5 a VW Multivan vedle sebe (`#kalAuta`, `renderKalAuta`). Uživatel chce
 detaily doladit, až to uvidí.

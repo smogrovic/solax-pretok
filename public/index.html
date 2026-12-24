@@ -1257,7 +1257,7 @@
   body.stav-z-minula .slide{opacity:.6;}
   body.stav-z-minula .slide button{pointer-events:none;}
   .bmw-meta{font-size:12px;color:var(--grey-text);margin-top:6px;}
-  /* Data auta (BMW i VW stejně): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
+  /* Data auta (VW): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
   .bmw-blok:has(> .auto-panel){background:none;padding:0;}
   .auto-panel{margin:8px 0 4px;}
   /* Týdenní shrnutí na Spotřebě */
@@ -3848,19 +3848,7 @@
         <div class="wbsrc-list" id="nabList"></div>
       </div>
 
-      <!-- BMW: stav auta z BMW CarData (server drží přihlášení a stream) -->
-      <div class="card bmw-karta" id="bmwKarta">
-        <img class="bmw-foto" src="/bmw.jpg" alt="BMW 420d Gran Coupé" loading="lazy">
-        <div class="graph-title bmw-titulek">BMW 420d Gran Coupé</div>
-        <div id="bmwObsah"></div>
-        <!-- Termíny a údaje auta (STK, známka, pojištění, olej) — data jsou z Termínů -->
-        <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní; BMW olej podle km), zbytek sbalený -->
-        <div class="auto-blizko" data-blizko-auta="bmw4"></div>
-        <button class="sbal-btn auto-sbal" data-sbal="auto-bmw4" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
-        <div class="auto-terminy" id="bmwTerminy" data-karta-auta="bmw4" data-sbal-obsah="auto-bmw4"></div>
-      </div>
-
-      <!-- BMW i5: z BMW CarData (stejné přihlášení jako 420d), nabíjí ho wallbox -->
+      <!-- BMW i5: z BMW CarData (server drží přihlášení a stream), nabíjí ho wallbox -->
       <div class="card bmw-karta" id="i5Karta">
         <img class="bmw-foto" src="/i5.jpg" alt="BMW i5 eDrive40" loading="lazy">
         <div class="graph-title bmw-titulek">BMW i5 eDrive40</div>
@@ -3879,7 +3867,7 @@
         <div class="auto-doma" data-doma="vw"><span class="traffic-light"></span><span class="auto-doma-text">–</span></div>
         <div id="wbAuto" hidden></div>
         <div class="bmw-meta" id="vwBezDat"></div>
-        <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní; BMW olej podle km), zbytek sbalený -->
+        <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní), zbytek sbalený -->
         <div class="auto-blizko" data-blizko-auta="vw"></div>
         <button class="sbal-btn auto-sbal" data-sbal="auto-vw" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
         <div class="auto-terminy" id="vwTerminy" data-karta-auta="vw" data-sbal-obsah="auto-vw"></div>
@@ -3889,7 +3877,7 @@
       <div class="card bmw-karta" id="gsKarta">
         <img class="bmw-foto vw-foto" src="/gs.jpg" alt="BMW R 1300 GS" loading="lazy">
         <div class="graph-title bmw-titulek">BMW R 1300 GS</div>
-        <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní; BMW olej podle km), zbytek sbalený -->
+        <!-- Nahoře jen to, co se blíží (známka, STK, servis, olej do 14 dní), zbytek sbalený -->
         <div class="auto-blizko" data-blizko-auta="gs"></div>
         <button class="sbal-btn auto-sbal" data-sbal="auto-gs" type="button" aria-expanded="false">Termíny a údaje<i>▾</i></button>
         <div class="auto-terminy" id="gsTerminy" data-karta-auta="gs" data-sbal-obsah="auto-gs"></div>
@@ -4209,7 +4197,7 @@
         <div class="card" data-sbal-obsah="termvloz">
           <div class="term-form">
             <label for="termVlozText">Vlož text ve tvaru <b>[Název karty] 🚗</b>, pod něj řádky <b>Klíč: hodnota</b> a termíny <b>+ STK: 3. 8. 2028 | každé 2 roky</b>. Stejný klíč nebo termín se přepíše, nový přibude, neznámá karta se založí.</label>
-            <textarea id="termVlozText" placeholder="[BMW 4 Gran Coupé]&#10;VIN: …&#10;SPZ: …"></textarea>
+            <textarea id="termVlozText" placeholder="[BMW i5]&#10;VIN: …&#10;SPZ: …"></textarea>
             <div class="term-f-tlacitka">
               <button type="button" id="termVlozSchranka">Vložit ze schránky</button>
               <button type="button" class="ulozit" id="termVlozBtn">Doplnit do karet</button>
@@ -13116,7 +13104,7 @@ const AUTO_NABIJENI_CZ = {
 };
 
 // Shrnutí VW pro kartu na Auta/Wallbox (null = data nejsou): dlaždice s čísly
-// a řádky popisek → hodnota, stejně jako u BMW
+// a řádky popisek → hodnota
 function autoShrnuti(a) {
   if (!(a && a.kdy && a.stav)) return null;
   const s = a.stav;
@@ -15918,7 +15906,7 @@ function termFormular(u) {
   };
   const hlava = termEl('div', 'term-f-hlava');
   hlava.appendChild(pole('input', k.ikona, v => { k.ikona = v; }, { maxLength: 8, placeholder: '🚗', ariaLabel: 'Ikona' }));
-  hlava.appendChild(pole('input', k.nazev, v => { k.nazev = v; }, { maxLength: 80, placeholder: 'Název (např. BMW 4)', className: 'term-f-nazev' }));
+  hlava.appendChild(pole('input', k.nazev, v => { k.nazev = v; }, { maxLength: 80, placeholder: 'Název (např. BMW i5)', className: 'term-f-nazev' }));
   f.appendChild(hlava);
   f.appendChild(termEl('label', '', 'Údaje (VIN, SPZ, olej, pojišťovna… — každý na řádek)'));
   f.appendChild(pole('textarea', k.udaje, v => { k.udaje = v; }, { maxLength: 3000, className: 'term-f-udaje' }));
@@ -16000,16 +15988,11 @@ let bmwData = null;
 let bmwHlaska = '';
 const bmwCislo = (n, des = 0) => n.toLocaleString('cs-CZ', { maximumFractionDigits: des, minimumFractionDigits: des });
 
-function bmwBlokEl() {
+// Nepřipojené BMW: pole na Client ID, nebo kód k potvrzení na webu BMW
+function bmwPripojEl() {
   const b = termEl('div', 'bmw-blok');
   b.id = 'bmwBlok';
   const d = bmwData;
-  const tl = (text, hlavni, akce) => {
-    const x = termEl('button', 'bmw-tl' + (hlavni ? ' hlavni' : ''), text);
-    x.type = 'button';
-    x.addEventListener('click', akce);
-    return x;
-  };
   if (d && d.cekani) {
     b.appendChild(termEl('div', 'bmw-male', 'Otevři web BMW, přihlas se a zadej tenhle kód:'));
     b.appendChild(termEl('div', 'bmw-kod', d.cekani.userCode || ''));
@@ -16019,73 +16002,40 @@ function bmwBlokEl() {
     b.appendChild(termEl('div', 'bmw-meta', 'Appka čeká, až to potvrdíš — pak se sama připojí.'));
     return b;
   }
-  if (!d || !d.pripojeno) {
-    b.appendChild(termEl('div', 'bmw-male', 'Živá data z auta (dojezd, palivo, km, zamčení): vlož Client ID z webu BMW (BMW CarData → Technický přístup).'));
-    const f = termEl('div', 'bmw-form');
-    const inp = termEl('input');
-    inp.id = 'bmwClientId';
-    inp.placeholder = 'Client ID';
-    inp.autocomplete = 'off';
-    inp.spellcheck = false;
-    f.appendChild(inp);
-    f.appendChild(tl('Připojit', true, () => bmwPripojit(inp.value.trim())));
-    b.appendChild(f);
-  } else {
-    const s = d.stav;
-    const meta = [];
-    if (d.stav && d.stav.kdy) meta.push('auto hlásilo ' + fmtSolTime(d.stav.kdy));
-    meta.push(d.stream ? 'živě' : 'stream odpojený');
-    if (!s) b.appendChild(termEl('div', 'bmw-male', 'Připojeno — čekám na první data z auta.'));
-    const odp = tl('Odpojit', false, async () => {
-      if (!(await zeptejSe('Odpojit BMW?', 'Appka zapomene přihlášení i poslední data. Připojit jde zase kdykoli.'))) return;
-      bmwVolej('/api/bmw/odpojit', {});
-    });
-    b.appendChild(autoPanelEl(s ? bmwDlazdice(s) : [], s ? bmwRadky(s) : [], meta.join(' · '), odp));
-  }
+  b.appendChild(termEl('div', 'bmw-male', 'Živá data z auta: vlož Client ID z webu BMW (BMW CarData → Technický přístup).'));
+  const f = termEl('div', 'bmw-form');
+  const inp = termEl('input');
+  inp.id = 'bmwClientId';
+  inp.placeholder = 'Client ID';
+  inp.autocomplete = 'off';
+  inp.spellcheck = false;
+  f.appendChild(inp);
+  f.appendChild(bmwTlEl('Připojit', true, () => bmwPripojit(inp.value.trim())));
+  b.appendChild(f);
   // Při připojování chybu ukázat hned; pak patří do Logu problémů
-  if (d && d.chyba && !d.pripojeno) b.appendChild(termEl('div', 'bmw-radek pozor', d.chyba));
+  if (d && d.chyba) b.appendChild(termEl('div', 'bmw-radek pozor', d.chyba));
   if (bmwHlaska) b.appendChild(termEl('div', 'bmw-meta', bmwHlaska));
   return b;
 }
-
-// BMW: velká čísla nahoře a řádky pod nimi (stejné rozložení jako VW)
-function bmwDlazdice(s) {
-  const d = [];
-  if (typeof s.dojezdKm === 'number') d.push({ popis: 'Dojezd', hodnota: `${bmwCislo(s.dojezdKm)} km` });
-  if (typeof s.palivoPct === 'number') d.push({ popis: 'Nádrž', hodnota: `${Math.round(s.palivoPct)} %`, pozn: typeof s.palivoL === 'number' ? `${bmwCislo(s.palivoL)} l` : '' });
-  else if (typeof s.palivoL === 'number') d.push({ popis: 'Nádrž', hodnota: `${bmwCislo(s.palivoL)} l` });
-  if (typeof s.km === 'number') d.push({ popis: 'Najeto', hodnota: `${bmwCislo(s.km)} km` });
-  return d;
+function bmwTlEl(text, hlavni, akce) {
+  const x = termEl('button', 'bmw-tl' + (hlavni ? ' hlavni' : ''), text);
+  x.type = 'button';
+  x.addEventListener('click', akce);
+  return x;
 }
-// Servisní položky BMW česky (CarData posílá anglické kódy)
-const BMW_SERVIS_CZ = { OIL: 'Olej', VEHICLE_CHECK: 'Prohlídka', BRAKE_FLUID: 'Brzdová kapalina', VEHICLE_TUV: 'STK',
-  TUV: 'STK', EMISSION_CHECK: 'Emise', BRAKE_PADS_FRONT: 'Brzdy vpředu', BRAKE_PADS_REAR: 'Brzdy vzadu',
-  MICRO_FILTER: 'Pylový filtr', AIR_FILTER: 'Vzduchový filtr', SPARK_PLUGS: 'Svíčky', COOLANT: 'Chladicí kapalina' };
-function bmwRadky(s) {
-  const r = [];
-  if (s.zamek || (s.otevreno && s.otevreno.length)) {
-    r.push({ popis: 'Zámek', pozor: s.zamek === 'odemčeno' || !!(s.otevreno && s.otevreno.length),
-      hodnota: [s.zamek ? (s.zamek === 'zamčeno' ? '🔒 zamčeno' : '🔓 ' + s.zamek) : null,
-        s.otevreno && s.otevreno.length ? 'otevřené: ' + s.otevreno.join(', ') : 'vše zavřené'].filter(Boolean).join(' · ') });
-  }
-  const servis = [];
-  // Obecný servis jen když ho žádná položka neříká (olej bývá na stejných km)
-  if (typeof s.servisKm === 'number' && !(s.servis || []).some(x => x.km === s.servisKm)) servis.push(`Servis za ${bmwCislo(s.servisKm)} km`);
-  for (const x of (s.servis || []).slice(0, 5)) {
-    if (!x.typ) continue;
-    const nazev = BMW_SERVIS_CZ[x.typ] || (x.typ.charAt(0) + x.typ.slice(1).toLowerCase().replace(/_/g, ' '));
-    const kdy = [typeof x.km === 'number' ? `za ${bmwCislo(x.km)} km` : null, x.datum ? 'do ' + termDatumCz(x.datum) : null].filter(Boolean).join(' nebo ');
-    servis.push(`${nazev}${kdy ? ' ' + kdy : ''}`);
-  }
-  if (servis.length) r.push({ popis: 'Servis', hodnota: servis.join('\n') });
-  if (s.pneu) {
-    const p = v => (typeof v === 'number' ? bmwCislo(v, 1) : '–');
-    r.push({ popis: 'Pneu', hodnota: `vpředu ${p(s.pneu.lp)} / ${p(s.pneu.pp)} · vzadu ${p(s.pneu.lz)} / ${p(s.pneu.pz)} bar` });
-  }
-  return r;
+// Patička připojeného BMW: kdy se auto ozvalo a Odpojit
+function bmwPataEl(kdy) {
+  const p = termEl('div', 'auto-pata');
+  const cas = kdy ? 'Údaje z ' + new Date(kdy).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  p.appendChild(termEl('span', 'auto-meta', bmwHlaska || cas));
+  p.appendChild(bmwTlEl('Odpojit', false, async () => {
+    if (!(await zeptejSe('Odpojit BMW?', 'Appka zapomene přihlášení i poslední data a wallbox nebude znát baterii auta. Připojit jde zase kdykoli.'))) return;
+    bmwVolej('/api/bmw/odpojit', {});
+  }));
+  return p;
 }
 
-// Společné rozložení dat auta (BMW i VW): dlaždice s čísly, tabulka popisek → hodnota,
+// Rozložení dat auta (VW): dlaždice s čísly, tabulka popisek → hodnota,
 // patička s časem a případně tlačítkem
 function autoPanelEl(dlazdice, radky, meta, tlacitko) {
   const b = termEl('div', 'auto-panel');
@@ -16122,29 +16072,25 @@ function autoPanelEl(dlazdice, radky, meta, tlacitko) {
 // Překreslí jen blok — rozepsané Client ID nesmaže
 function renderBmw(d) {
   if (d !== undefined) bmwData = d;
-  const obal = document.getElementById('bmwObsah');
-  if (!obal) return;
   const stare = document.getElementById('bmwClientId');
   const mel = stare && document.activeElement === stare;
-  obal.replaceChildren(bmwBlokEl());
   bezpecne(renderI5);
-  bezpecne(autaBlizko);
   const inp = document.getElementById('bmwClientId');
   if (stare && inp) { inp.value = stare.value; if (mel) inp.focus(); }
   renderKalAuta();
 }
 
-// Karta BMW i5: baterie, dojezd, nabíjení, km. Přihlášení sdílí s 420d.
+// Karta BMW i5: baterie, dojezd, nabíjení, km; nepřipojené BMW tu jde připojit.
 function renderI5() {
   const obal = document.getElementById('i5Obsah');
   if (!obal) return;
   const d = bmwData;
   const meta = t => termEl('div', 'bmw-meta', t);
-  if (!d || !d.pripojeno) { obal.replaceChildren(meta('Napojí se přes BMW CarData — nejdřív připoj BMW v kartě 420d.')); return; }
+  if (!d || !d.pripojeno) { obal.replaceChildren(bmwPripojEl()); return; }
   const nacti = i5NactiEl();
-  if (!d.ev) { obal.replaceChildren(meta('i5 zatím není napojené.'), nacti); return; }
+  if (!d.ev) { obal.replaceChildren(meta('i5 zatím není napojené.'), nacti, bmwPataEl()); return; }
   const s = d.ev.stav;
-  if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.'), nacti); return; }
+  if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.'), nacti, bmwPataEl()); return; }
   const mriz = termEl('div', 'i5-mrizka');
   const pole = (nazev, hodnota) => {
     const x = document.createElement('div');
@@ -16159,9 +16105,9 @@ function renderI5() {
   const casti = [mriz];
   if (s.zamek) casti.push(meta(`Zámek: ${s.zamek}${s.otevreno && s.otevreno.length ? ' · otevřené: ' + s.otevreno.join(', ') : ''}`));
   if (s.pneu) casti.push(meta(`Pneu: ${['lp', 'pp', 'lz', 'pz'].map(k => s.pneu[k] === null ? '–' : String(s.pneu[k]).replace('.', ',')).join(' / ')} bar`));
-  if (s.kdy) casti.push(meta(`Údaje z ${new Date(s.kdy).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' })}`));
   // Dokud chybí baterie, jde data popohnat
   if (typeof s.socPct !== 'number') casti.push(nacti);
+  casti.push(bmwPataEl(s.kdy));
   obal.replaceChildren(...casti);
 }
 
@@ -16401,7 +16347,7 @@ document.getElementById('problemySmazat').addEventListener('click', async () => 
 // Počet trvajících problémů na tlačítku — i bez rozbalení
 setTimeout(() => { if (authToken) problemyNacti(); }, 4000);
 
-const TERM_AUTA_NAZEV = { i5: /\bi5\b/i, bmw4: /bmw\s*4|gran\s*coup/i, vw: /\bvw\b|multivan|volkswagen/i, gs: /\bgs\b|r\s*1300/i };
+const TERM_AUTA_NAZEV = { i5: /\bi5\b/i, vw: /\bvw\b|multivan|volkswagen/i, gs: /\bgs\b|r\s*1300/i };
 // id karty → kontejner v kartě vozidla
 function termAutaMapa(karty) {
   const mapa = new Map();
@@ -16426,7 +16372,7 @@ function renderTerminy() {
   // Nahoře: co je do dvou měsíců nebo už prošlo, nejbližší první
   termBlizkeEl.textContent = '';
   // Auta mají termíny ve svých kartách na Auta/Wallbox — tady se neukazují.
-  // Karta se pozná podle id (bmw4, vw, gs), a když ho uložená data mají jiné
+  // Karta se pozná podle id (i5, vw, gs), a když ho uložená data mají jiné
   // (karta založená znovu nebo vložením), podle názvu.
   const auta = termAutaMapa(karty);
   for (const el of document.querySelectorAll('[data-karta-auta]')) el.textContent = '';
@@ -16501,17 +16447,9 @@ function renderTerminy() {
 }
 
 // U aut nahoře jen to, co se blíží: dálniční známka, STK, servis a olej 14 dní předem
-// (nebo už prošlé); u BMW navíc olej podle kilometrů — hlásí se od 14 000 km od
-// posledního oleje, výměna po 15 000 km. Zbytek termínů a údajů je sbalený.
+// (nebo už prošlé). Zbytek termínů a údajů je sbalený.
 const AUTO_BLIZKO_DNI = 14;
 const AUTO_BLIZKO_NAZEV = /zn[aá]mk|d[aá]lni[cč]|\bstk\b|servis|prohl[ií]dk|olej/i;
-const BMW_OLEJ_INTERVAL_KM = 15000;
-const BMW_OLEJ_HLASIT_KM = 14000;
-function autoOlejKm(x) {
-  const m = /,\s*([\d\s\u00a0]+)\s*km/.exec((x && x.naposledy) || '');
-  const km = m ? Number(m[1].replace(/[\s\u00a0]/g, '')) : NaN;
-  return Number.isFinite(km) && km > 0 ? km : null;
-}
 function autaBlizko() {
   const karty = (terminyData && terminyData.karty) || [];
   const auta = termAutaMapa(karty);
@@ -16523,31 +16461,11 @@ function autaBlizko() {
     const blizko = k.terminy.filter(x => x.datum && AUTO_BLIZKO_NAZEV.test(x.nazev || '') && termDni(x.datum) <= AUTO_BLIZKO_DNI)
       .sort((a, b) => a.datum.localeCompare(b.datum));
     for (const x of blizko) box.appendChild(termRadek(k, x, false));
-    // BMW: olej podle kilometrů (najeto teď z BMW CarData − km při posledním oleji)
-    if (cil.dataset.kartaAuta === 'bmw4') {
-      const olej = k.terminy.find(x => /^olej$/i.test(x.nazev || ''));
-      const posledni = autoOlejKm(olej);
-      const ted = bmwData && bmwData.stav && typeof bmwData.stav.km === 'number' ? bmwData.stav.km : null;
-      if (olej && posledni !== null && ted !== null && ted - posledni >= BMW_OLEJ_HLASIT_KM && !blizko.includes(olej)) {
-        const ujeto = ted - posledni, zbyva = BMW_OLEJ_INTERVAL_KM - ujeto;
-        const r = termEl('div', 'term-radek');
-        const t = termEl('div', 'term-text');
-        t.appendChild(termEl('div', 'term-nazev', 'Olej podle kilometrů'));
-        t.appendChild(termEl('div', 'term-pod', `od posledního oleje ${bmwCislo(ujeto)} km · výměna po ${bmwCislo(BMW_OLEJ_INTERVAL_KM)} km`));
-        r.appendChild(t);
-        r.appendChild(termEl('span', 'term-zbyva hori', zbyva > 0 ? `zbývá ${bmwCislo(zbyva)} km` : `přes o ${bmwCislo(-zbyva)} km`));
-        const b = termEl('button', 'term-hotovo', 'Hotovo');
-        b.type = 'button';
-        b.addEventListener('click', async () => { b.disabled = true; if (await termHotovo(olej)) { renderTerminy(); bezpecne(renderPripominky); } b.disabled = false; });
-        r.appendChild(b);
-        box.appendChild(r);
-      }
-    }
   }
 }
 
 // Hromadné vložení do karet. Vrací { karty, zmeny, nove } — nic neposílá.
-//   [BMW 4 Gran Coupé] 🚗   ← karta podle názvu (stačí začátek, velikost nehraje roli), emoji = ikona
+//   [BMW i5] 🚗   ← karta podle názvu (stačí začátek, velikost nehraje roli), emoji = ikona
 //   VIN: …                  ← údaj: řádek se stejným klíčem se přepíše, jinak přibude
 //   + STK: 3. 8. 2028 | každé 2 roky | naposledy 3. 8. 2026 | poznámka
 //                           ← termín podle názvu (přepíše datum a ostatní, nebo přibude);
