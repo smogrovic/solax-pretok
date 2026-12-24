@@ -179,7 +179,7 @@ function stav(d) {
     timelineData = { vwZas: [{ from: T - 3600000, to: T }], vwZasOn: [{ from: T - 1800000, to: T }] };
     panelWbLanes(c, { now: T, start: T - 86400000, end: T, padL: 0, plotW: 300, top: 0, x: t => (t - T + 86400000) / 86400000 * 300 });
     timelineData = puv;
-    check('pruh VW: nahoře stojí, dole zásuvka', obd.filter(x => x.startsWith(WB_MODE_COLORS.vw) || x.startsWith(WB_MODE_COLORS.vwOn)).join(' | '), '#f5933d 32 12 | #fbd0a4 45 12');
+    check('pruh VW: nahoře stojí, dole zásuvka', obd.filter(x => x.startsWith(WB_MODE_COLORS.vw) || x.startsWith(WB_MODE_COLORS.vwOn)).join(' | '), '#f5933d 37 5 | #fbd0a4 42 9');
   }
   vwZasData = { online: true, powerW: 2300, fetchedAt: new Date().toISOString() };
   renderVwZas();
@@ -188,7 +188,7 @@ function stav(d) {
   renderVwZas();
   check('  v klidu Nenabíjí', document.getElementById('vwZasStav').textContent, 'Nenabíjí');
   const radky = wbLaneRows({ now: Date.now() }).map(r => r.label).join(',');
-  check('pruhy: BMW + kabel, VW + zásuvka, pak Režim', radky, 'BMW,kabel,VW,zásuvka,Režim');
+  check('pruhy: BMW (stojí + kabel), Režim, VW (stojí + zásuvka)', radky, ',BMW,Režim,,VW');
   check('  barvy: BMW modrá, VW oranžová', WB_MODE_COLORS.bmw + ' ' + WB_MODE_COLORS.vw, '#2f6fdb #f5933d');
   {
     // Barva názvu pruhu: bílá jen na sytém režimu, na STOP a výhledu tmavá
@@ -227,7 +227,7 @@ function stav(d) {
     wbChart.draw();
     WB_PANELS[0].draw = puv;
     check('  posunem do budoucna až 24 h dopředu', h(okna[0].start) + ' ' + h(okna[0].end), '0 24');
-    check('  tam jen odhad režimu', wbLaneRows(okna[0]).map(r => r.segs.filter(x => x.vyhled).length).join(), '0,0,0,0,2');
+    check('  tam jen odhad režimu', wbLaneRows(okna[0]).map(r => r.segs.filter(x => x.vyhled).length).join(), '0,0,2,0,0');
     wbChart.stav.end = null;
     wbChart.draw();
     const a = wbChartCanvas.getBoundingClientRect(), b = document.getElementById('wbEvPruh').getBoundingClientRect();

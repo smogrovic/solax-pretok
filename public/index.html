@@ -10829,7 +10829,7 @@ function renderWbToday() {
 let wbChart = null;
 const WB_PANELS = [
   { h: 84, label: '', draw: panelWbPower },
-  { h: 79, label: '', draw: panelWbLanes }
+  { h: 51, label: '', draw: panelWbLanes }
 ];
 
 function renderWallboxChart() {
@@ -10889,25 +10889,27 @@ function wbLaneRows(g) {
   for (const v of ((wbEvData && wbEvData.rezimy) || [])) {      // dopředu jen odhad režimu
     rezim.push({ from: Math.max(v.od, g.now), to: v.do, color: WB_MODE_COLORS[v.mode] || WB_MODE_COLORS.stop, vyhled: true });
   }
-  // Každé auto jedna barva a dva pruhy: nahoře sytě stojí na místě (kamera), dole světleji
-  // kabel ve wallboxu / zapnutá zásuvka
+  // Každé auto jeden pruh v jedné barvě: nahoře sytě stojí na místě (kamera), pod tím světleji
+  // kabel ve wallboxu / zapnutá zásuvka (ve světlé části je název). Režim wallboxu patří k BMW.
   const useky = (klic, color, svetly) => ((timelineData && timelineData[klic]) || [])
     .map(sg => ({ from: sg.from, to: sg.to, color, svetly }));
   return [
-    { label: 'BMW', segs: useky('bmwDoma', WB_MODE_COLORS.bmw), h: 12, mezera: 1 },
-    { label: 'kabel', segs: useky('wbPlugged', WB_MODE_COLORS.bmwOn, true), h: 12 },
-    { label: 'VW', segs: useky('vwZas', WB_MODE_COLORS.vw), h: 12, mezera: 1 },
-    { label: 'zásuvka', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true), h: 12 },
-    { label: 'Režim', segs: rezim }
+    { label: '', segs: useky('bmwDoma', WB_MODE_COLORS.bmw), h: 5, mezera: 0 },
+    { label: 'BMW', segs: useky('wbPlugged', WB_MODE_COLORS.bmwOn, true), h: 9, mezera: 3 },
+    { label: 'Režim', segs: rezim, h: 11, mezera: 9 },
+    { label: '', segs: useky('vwZas', WB_MODE_COLORS.vw), h: 5, mezera: 0 },
+    { label: 'VW', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true), h: 9 }
   ];
 }
 
 function panelWbLanes(ctx, g) {
   let yTop = g.top;
+  ctx.save();
+  ctx.font = '9px -apple-system, BlinkMacSystemFont, sans-serif';
   for (const radek of wbLaneRows(g)) {
     const laneH = radek.h || 15;
     // Název uvnitř pruhu vlevo: na prázdném tmavě, na barvě bíle
-    const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.5); };
+    const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.2); };
     ctx.fillStyle = 'rgba(44,62,80,0.06)';
     ctx.fillRect(g.padL, yTop, g.plotW, laneH);
     ctx.fillStyle = 'rgba(44,62,80,0.85)';
@@ -10932,6 +10934,7 @@ function panelWbLanes(ctx, g) {
     }
     yTop += laneH + (radek.mezera ?? 7);
   }
+  ctx.restore();
 }
 
 function renderWbModeLegend() {
