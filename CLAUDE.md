@@ -83,7 +83,7 @@
   minuty Solinátoru podle teploty / otevření / slunce, predikci podle předpovědi počasí a dne v týdnu
   (víkend = déle otevřeno) a dávat doporučení k % Solinátoru a úpravě pH (dávka na objem).
 - **VW ze zásuvky** (od 19. 12. 2026): Shelly Plug M Gen3 `VW_ZASUVKA_DEVICE_ID` (70af09fab148), druhá
-  nabíječka VW. Zatím jen měří (`pollPracky` → `state.vwZasuvka`, denní kWh `state.vwZasuvkaDny` z počítadla).
+  nabíječka VW. Měří (`pollPracky` → `state.vwZasuvka`, denní kWh `state.vwZasuvkaDny` z počítadla).
   Příkon se přičítá k autům (`autoW` v `updateRuntimes` → wbDays, hodiny24, měsíce 'wb') a odečítá z domu;
   jednotlivá nabíjení (`wbNabijeni`) zůstávají jen z wallboxu. Karta „VW — nabíjení ze zásuvky" na Auta/Wallbox.
   Pod 10 W (`VW_ZASUVKA_KLID_W`, vlastní spotřeba ~4 W) = 0: nezobrazuje se, nepřičítá ani neodečítá.
@@ -103,7 +103,7 @@
   BMW i5 vpravo vzadu (modré). Každé místo zvlášť kNN „stojí / prázdné“. Učení v Log/Nastavení → **Kamery**
   (tam je i učení zastřešení bazénu): „Ani jedno auto“, „Obě auta“, „Jen VW“, „Jen BMW i5“. Výsledek
   `state.parkovani.vw/.bmw`, hodinově `vwStoji`/`bmwStoji` v `zaznamy`. Poslouží k řízení nabíjení VW ze
-  zásuvky (zatím neřídí). Základní vzorky z fotek uživatele jsou v `data/park-vzorky.json` (jen mřížky, vypnout
+  zásuvky (`vwZasRizeni`). Základní vzorky z fotek uživatele jsou v `data/park-vzorky.json` (jen mřížky, vypnout
   `PARK_ZAKLAD=0`), zastřešení v `data/kryt-vzorky.json`. **Od 23. 12. 2026 se neporovnávají barvy, ale hrany**
   (`hranyVektor`, `hranyRozhodni`): den zvlášť od tmy (`parkSvetlo`); „tma“ = černobílý noční obraz i barevný večer pod
   **lampou na pohybové čidlo**, která kameru přepíná tam a zpět; skoro černý snímek při přepínání se zahodí. Stav, který
@@ -139,4 +139,7 @@
   `POST /api/calendar/udalost`, z detailu události `POST /api/calendar/smazat` (`rozsah` tato = EXDATE,
   vsechny = celý soubor). Zapisuje rovnou do iCloudu (CalDAV), časy z formuláře jsou pražské. Děti
   (Miky, Elenka) to nemají. Smazaná cesta do práce se nevrací (`state.cestySmazane`), dokud se služba neposune.
-- **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`). Spínání se nastaví později.
+- **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`).
+- **VW zásuvka – spínání** (od 24. 12. 2026, `vwZasRizeni`): zapne s příjezdem VW z kamery, vypne 30 min po odjezdu. Při nejistotě
+  zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), ruční přepnutí v Shelly se do dalšího příjezdu/odjezdu nepřebíjí,
+  povel se opakuje po 3 min do potvrzení, po 30 min push.

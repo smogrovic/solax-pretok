@@ -14949,6 +14949,58 @@ app.post('/api/problemy/smazat', (req, res) => {
   res.json({ problemy: state.problemy });
 });
 
+// ---------- Zásuvka VW podle parkování ----------
+// Zapne se s příjezdem VW (kamera Parkování), vypne 30 min po odjezdu. Při nejistotě radši
+// zapnuto: zbytečně zapnutá zásuvka nevadí, vypnutá by nechala auto nenabité. Proto se nevypíná,
+// když zásuvka bere proud, a bez kamery (hodinu žádný snímek) se zapne.
+// Povel se dává jen při změně a opakuje se, dokud ho zásuvka nepotvrdí (slabá Wi-Fi). Kdo ji
+// potom přepne ručně v aplikaci Shelly, tomu se do toho do dalšího příjezdu/odjezdu nesahá.
+const VW_ZAS_ODJEZD_MS = 30 * 60000, VW_ZAS_SLEPA_MS = 60 * 60000, VW_ZAS_ZNOVU_MS = 3 * 60000, VW_ZAS_VAROVAT_MS = 30 * 60000;
+let vwZasPovelKdy = 0, vwZasBezi = false, vwZasVarovano = false;
+// true = má být zapnutá, false = vypnutá, null = nechat, jak je
+function vwZasCil(now = Date.now()) {
+  const p = state.parkovani;
+  if (!p || !p.kdy) return null;
+  if (now - p.kdy > VW_ZAS_SLEPA_MS) return true;
+  if (p.vw === true) return true;
+  if (p.vw !== false || (vwZasuvkaW() || 0) > 0) return null;
+  return p.odVW && now - p.odVW >= VW_ZAS_ODJEZD_MS ? false : null;
+}
+async function vwZasRizeni(now = Date.now()) {
+  if (vwZasBezi || !autoRunning()) return;
+  const cil = vwZasCil(now);
+  if (cil === null) return;
+  if (!state.vwZasAuto || state.vwZasAuto.cil !== cil) {
+    state.vwZasAuto = { cil, od: now, hotovo: false };
+    vwZasPovelKdy = 0;
+    vwZasVarovano = false;
+  }
+  const a = state.vwZasAuto, z = state.vwZasuvka;
+  if (a.hotovo) return;
+  const cteni = z && z.online !== false ? Date.parse(z.fetchedAt) : NaN;
+  // Potvrzeno až čtením po povelu (nebo už v tom stavu je a čtení je čerstvé)
+  if (z && z.zapnuto === cil && cteni > vwZasPovelKdy && now - cteni < 5 * 60000) {
+    a.hotovo = true;
+    problemOk('vw-zasuvka', now);
+    return;
+  }
+  if (cil && !vwZasVarovano && state.parkovani.vw === true && now - a.od >= VW_ZAS_VAROVAT_MS) {
+    vwZasVarovano = true;
+    sendPushToAll('🔌 Zásuvka VW se nezapnula', 'VW stojí doma, ale zásuvka na povel neodpovídá.');
+  }
+  if (now - vwZasPovelKdy < VW_ZAS_ZNOVU_MS) return;
+  const poprve = !vwZasPovelKdy;
+  vwZasPovelKdy = now;
+  vwZasBezi = true;
+  try {
+    if (poprve) addLog(`Zásuvka VW: ${cil ? 'zapíná se' : 'vypíná se (30 min po odjezdu VW)'}`);
+    await setShellyState(VW_ZASUVKA_SERVER_URI, VW_ZASUVKA_DEVICE_ID, cil ? 'on' : 'off');
+  } catch (err) {
+    problem('vw-zasuvka', { zdroj: 'Zásuvka VW', zprava: `${cil ? 'zapnutí' : 'vypnutí'} se nepovedlo: ${err.message}` }, now);
+  } finally { vwZasBezi = false; }
+}
+scheduleEvery(() => { vwZasRizeni().catch(() => {}); }, 60000, 95000);
+
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na
 // Renderu na něj nevidí. Prostředníkem je skript na NASu (public/nas/zavlaha-most.js).
@@ -18013,6 +18065,7 @@ function storeSnapshot() {
     // Zásuvka s nabíječkou VW: počítadlo a denní kWh
     vwZasuvkaCitac: typeof state.vwZasuvkaCitac === 'number' ? state.vwZasuvkaCitac : null,
     vwZasuvkaDny: state.vwZasuvkaDny || [],
+    vwZasAuto: state.vwZasAuto || null,
     prackyDny: state.prackyDny || [],
     push: Array.from(pushSubscriptions.values())
   };
@@ -18129,6 +18182,7 @@ function storeApplyPrimo(p) {
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
+  if (p.vwZasAuto && typeof p.vwZasAuto.cil === 'boolean' && !state.vwZasAuto) state.vwZasAuto = p.vwZasAuto;
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;
   if (p.sensorBaterieVarovano && typeof p.sensorBaterieVarovano === 'object') {
     state.sensorBaterieVarovano = { ...p.sensorBaterieVarovano, ...(state.sensorBaterieVarovano || {}) };
