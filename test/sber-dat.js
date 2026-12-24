@@ -42,7 +42,7 @@ nadpis('Oprava uložených dnů');
 nadpis('Nabíjení ze zálohy');
 {
   const a = build({});
-  const n = { od: 1, do: 2, pv: 0, nt: 4000, vt: 0, socOd: 40, socDo: 45, auto: 'i5', proc: 'cíl 80 %', min: 60, tSum: 4, tH: 2, rez: { FAST: 60 },
+  const n = { od: T(23, 10), do: T(23, 11), pv: 0, nt: 4000, vt: 0, socOd: 40, socDo: 45, auto: 'i5', proc: 'cíl 80 %', min: 60, tSum: 4, tH: 2, rez: { FAST: 60 },
     krivka: [[0, 4000, 40], [5, 4100, null], ['x', 1, 2]], cizi: 'x' };
   const o = a.nabijeniPodrobnosti(JSON.parse(JSON.stringify(n)));
   check('podrobnosti přežijí, cizí pole ne', Object.keys(o).sort().join(','), 'auto,krivka,min,proc,rez,socDo,socOd,tH,tSum');
@@ -55,6 +55,7 @@ nadpis('Nabíjení ze zálohy');
   const g = { ...n, zdroj: { green: [1500, 1500, 1000, 0.5, 4000, 750], x: [1] } };
   check('zdroj podle režimu přežije zálohu, vadný ne', JSON.stringify(a.nabijeniVen(a.nabijeniPodrobnosti(g).zdroj ? { ...n, ...a.nabijeniPodrobnosti(g) } : n, true).podleRezimu), '{"green":{"slunceWh":1500,"baterieWh":1500,"sitWh":1000,"min":30,"minW":4000,"prebytekW":1500}}');
   check('  body přežijí zálohu', a.nabijeniPodrobnosti(m).mer.length, 2);
+  check('wallbox do 21. 12. 2026 = VW', [a.nabijeniVen({ ...n, od: T(19, 14) }).auto, a.nabijeniVen({ ...n, od: T(22, 0) }).auto].join(), 'vw,i5');
   check('prázdný záznam nic nepřidá', JSON.stringify(a.nabijeniPodrobnosti({})), '{}');
 }
 konec();

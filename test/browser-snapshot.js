@@ -122,6 +122,9 @@ setTimeout(() => {
     const auta = nabPoDnech([{ od: T, do: T + H, pvWh: 1000, ntWh: 9000, vtWh: 0, cenaKc: 27, auto: 'i5', hod: {} }], { nt: 3, vt: 4 },
       [{ d: '2026-12-20', grid: 12000, gridNt: 11000, pv: 1000 }, { d: '2026-12-19', grid: 2000, gridNt: 2000, pv: 0 }]);
     check('  BMW z wallboxu, VW zbytek dne, cena za obě', auta.map(x => [x.d, x.bmw, x.vw, x.kc].join(' ')).join(' | '), '2026-12-20 10000 3000 37 | 2026-12-19 0 2000 6');
+    // Skutečný tvar: po sloučení se zálohou v telefonu (starší verze bez gridNt) nesmí den VW zmizet
+    const slouc = mergeWbDays([{ d: '2026-12-20', grid: 17382, gridNt: 10248, pv: 118 }], [{ d: '2026-12-20', grid: 17000, pv: 118 }]);
+    check('  den jen s VW ze zásuvky zůstane', nabPoDnech([], { nt: 3, vt: 4 }, slouc).map(x => [x.d, x.bmw, x.vw].join(' ')).join(), '2026-12-20 0 17500');
     check('  poznámka pod kartou není', document.getElementById('nabPozn'), null);
     // Stojí auto doma?
     const doma = m => { const e = document.querySelector('.auto-doma[data-doma="' + m + '"]'); return e.querySelector('.traffic-light').className + '|' + e.textContent.trim().replace(/ od .*/, ''); };

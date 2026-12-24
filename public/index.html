@@ -10580,6 +10580,8 @@ function mergeWbDays(a, b) {
     const cur = map.get(r.d) || { d: r.d, grid: 0, pv: 0 };
     if (typeof r.grid === 'number' && r.grid > cur.grid) cur.grid = r.grid;
     if (typeof r.pv === 'number' && r.pv > cur.pv) cur.pv = r.pv;
+    // Nízký tarif (jen auta) — bez něj se den VW ze zásuvky v kartě Nabíjení auta ztratil
+    if (typeof r.gridNt === 'number' && !(cur.gridNt >= r.gridNt)) cur.gridNt = r.gridNt;
     map.set(r.d, cur);
   }
   return [...map.values()].sort((x, y) => x.d.localeCompare(y.d)).slice(-14);
@@ -10852,7 +10854,8 @@ function wbLaneRows(g) {
     rezim.push({
       from: hist[i].t,
       to: i + 1 < hist.length ? hist[i + 1].t : g.now,
-      color: WB_MODE_COLORS[hist[i].mode] || WB_MODE_COLORS.stop
+      color: WB_MODE_COLORS[hist[i].mode] || WB_MODE_COLORS.stop,
+      svetly: hist[i].mode === 'stop'
     });
   }
   for (const v of ((wbEvData && wbEvData.rezimy) || [])) {      // dopředu jen odhad režimu
@@ -10890,7 +10893,8 @@ function panelWbLanes(ctx, g) {
       ctx.fillStyle = sg.color;
       ctx.fillRect(x1, yTop, sirka, laneH);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      // Šedý STOP i průsvitný výhled jsou světlé → text tam zůstává tmavý
+      ctx.fillStyle = sg.svetly || sg.vyhled ? 'rgba(44,62,80,0.85)' : 'rgba(255,255,255,0.95)';
       popis();
       ctx.restore();
     }

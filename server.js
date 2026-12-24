@@ -1818,17 +1818,20 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
 }
 // Pro appku a export: Wh zaokrouhlené, cena podle ceníku (FVE zdarma)
 function nabijeniVen(n, podrobne = false) {
+  const WB_I5_OD = Date.UTC(2026, 11, 21, 23);       // 22. 12. 2026 0:00 v Praze
   const r = x => Math.round(x);
   const hod = {};
   for (const [h, v] of Object.entries(n.hod || {})) hod[h] = v.map(r);
   const kwh = (n.pv + n.nt + n.vt) / 1000;
   const out = { od: n.od, do: n.do, kwh: Math.round(kwh * 100) / 100, pvWh: r(n.pv), ntWh: r(n.nt), vtWh: r(n.vt), maxW: n.maxW || 0,
     cenaKc: Math.round((n.nt / 1000 * CENIK.nt + n.vt / 1000 * CENIK.vt) * 100) / 100, hod,
-    ...(typeof n.socOd === 'number' ? { socOd: n.socOd, socDo: n.socDo } : {}), ...(n.auto ? { auto: n.auto } : {}) };
+    ...(typeof n.socOd === 'number' ? { socOd: n.socOd, socDo: n.socDo } : {}),
+    // Do 21. 12. 2026 nabíjelo z wallboxu VW (max 3,5 kW), i když je u 19. 12. zapsané i5
+    auto: n.od < WB_I5_OD ? 'vw' : n.auto || 'i5' };
   if (!podrobne) return out;
   // Jen do analýzy (křivka je dlouhá): auto, proč, minuty nabíjení, průměrný výkon,
   // teploty, režimy wallboxu a kolik kWh skončilo v baterii (účinnost)
-  if (n.auto) { out.auto = n.auto; out.proc = n.proc || null; }
+  if (n.auto) out.proc = n.proc || null;
   if (n.min) { out.nabijeloMin = r(n.min); out.prumW = r(kwh * 1000 / (n.min / 60)); }
   if (n.tH) out.venkuC = Math.round(n.tSum / n.tH * 10) / 10;
   if (n.bH) out.baterieC = Math.round(n.bSum / n.bH * 10) / 10;

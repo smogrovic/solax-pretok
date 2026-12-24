@@ -177,6 +177,17 @@ function stav(d) {
   const radky = wbLaneRows({ now: Date.now() }).map(r => r.label).join(',');
   check('pruhy: BMW a VW nad sebou, pak Režim', radky, 'BMW,VW,Režim');
   check('  barvy: BMW modrá, VW oranžová', WB_MODE_COLORS.bmw + ' ' + WB_MODE_COLORS.vw, '#2f6fdb #f5933d');
+  {
+    // Barva názvu pruhu: bílá jen na sytém režimu, na STOP a výhledu tmavá
+    const barvy = mode => {
+      const psal = [], c = { save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, fillRect() {}, fillText(t) { psal.push(t + (/^rgba\\(255/.test(this.fillStyle) ? ' bílá' : ' tmavá')); } };
+      const T = Date.now(), H = 3600000;
+      wbModeHistoryData = [{ t: T - 24 * H, mode }];
+      panelWbLanes(c, { now: T, start: T - 24 * H, end: T, padL: 0, plotW: 300, top: 0, x: t => (t - T + 24 * H) / (24 * H) * 300 });
+      return psal.filter(x => x.startsWith('Režim')).pop();
+    };
+    check('  Režim na FAST bíle, na STOP tmavě', barvy('fast') + ' ' + barvy('stop'), 'Režim bílá Režim tmavá');
+  }
   renderWbModeLegend();
   check('  legenda: jen režimy', [...document.querySelectorAll('#wbModeLegend span')].map(x => x.textContent).join(','), WB_MODE_LEGEND.map(x => x[1]).join(','));
   check('  bez BMW a VW', /BMW|VW/.test(document.getElementById('wbModeLegend').textContent), false);
