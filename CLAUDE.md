@@ -57,8 +57,9 @@
   kWh BMW / VW po dnech jsou jen v kartě Nabíjení auta (denní řada obou aut − wallbox = VW).
   **Wallbox nabíjí jen BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy).
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
-  „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); pruhy BMW (`wbPlugged`),
-  VW (`timeline.vwZas` = stojí doma podle kamery, nebo zásuvka bere) a Režim. Stará logika wallboxu (okna podle dne) v kódu zůstala, nepoužívá se.
+  „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); každé auto jedna barva
+  a dva pruhy: nahoře sytě stojí na místě podle kamery (`bmwDoma`, `vwZas`), dole světleji kabel ve wallboxu (`wbPlugged`) /
+  zapnutá zásuvka (`vwZasOn`) a Režim. Stará logika wallboxu (okna podle dne) v kódu zůstala, nepoužívá se.
   VIN i5 jen v Render env `I5_VIN` → údaje karty v Termínech.
   Názvy polí baterie (`BMW_EV_SOC`) ověřit, až auto přijede. Fotku i5 pošle uživatel.
 - **Režim aplikace:** **Lukáš**, **Zuzka**, Miky, Elenka (na zařízení, `localStorage.rezimApky`).
@@ -141,5 +142,5 @@
   (Miky, Elenka) to nemají. Smazaná cesta do práce se nevrací (`state.cestySmazane`), dokud se služba neposune.
 - **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`).
 - **VW zásuvka – spínání** (od 24. 12. 2026, `vwZasRizeni`): zapne s příjezdem VW z kamery, vypne 30 min po odjezdu. Při nejistotě
-  zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), ruční přepnutí v Shelly se do dalšího příjezdu/odjezdu nepřebíjí,
+  zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), ruční přepnutí (semafor VW v appce `/api/vw-zasuvka/set`, nebo Shelly) se do dalšího příjezdu/odjezdu nepřebíjí,
   povel se opakuje po 3 min do potvrzení, po 30 min push.

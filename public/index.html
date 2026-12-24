@@ -2561,6 +2561,12 @@
   .wb-auto-nadpis{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:10px;font-size:19px;font-weight:700;color:var(--navy);}
   .wb-auto-nadpis.vw{margin-top:22px;padding-top:18px;border-top:1px solid rgba(44,62,80,.12);}
   .wb-auto-nadpis .traffic-light{width:14px;height:14px;}
+  /* Semafor je zároveň vypínač zásuvky — dotyková plocha 44 × 44 */
+  .vw-spinac{width:44px;height:44px;margin:-10px -12px -10px -15px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+  .wb-auto-nadpis .vw-spinac .traffic-light{width:18px;height:18px;}
+  .vw-spinac:active .traffic-light{transform:scale(1.25);}
+  .vw-spinac:disabled .traffic-light{opacity:.4;}
+  body.stav-z-minula .vw-spinac{pointer-events:none;}
   .wb-ev-soc b i{font-style:normal;font-weight:400;opacity:.55;}
   .wb-ev-plan.chyba{background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.5);}
   .wb-manual{margin-top:16px;width:100%;}
@@ -3806,7 +3812,7 @@
         <div class="updated" id="wbHint" style="margin-top:10px;text-align:center"></div>
         <!-- VW ze zásuvky: druhá nabíječka přes Shelly Plug M Gen3 (zatím jen měření).
              Přičítá se k nabíjení aut v Přehledu a Spotřebě (server vwZasuvka). Semafor = zásuvka zapnutá. -->
-        <div class="wb-auto-nadpis vw"><div class="traffic-light" id="vwZasLight"></div>VW Multivan</div>
+        <div class="wb-auto-nadpis vw"><button type="button" class="vw-spinac" id="vwZasSpinac" aria-label="Zapnout nebo vypnout zásuvku VW"><span class="traffic-light" id="vwZasLight"></span></button>VW Multivan</div>
         <div class="wb-stats">
           <div class="wb-stat"><div class="wb-stat-label">Výkon</div><div class="wb-stat-val" id="vwZasW">–</div></div>
           <div class="wb-stat"><div class="wb-stat-label">Stav</div><div class="wb-stat-val" id="vwZasStav">–</div></div>
@@ -6763,9 +6769,9 @@ function pruneTimelineLocal(tl) {
   const now = Date.now();
   const out = {};
   for (const k of Object.keys(tl || {})) {
-    if (!/^(shelly|pool|solinator|wallbox|wbPlugged|vwZas|sauna|obeh|tvMiky|tvElenka|ac_)/.test(k)) continue;
+    if (!/^(shelly|pool|solinator|wallbox|wbPlugged|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_)/.test(k)) continue;
     // Dráhy „kabel" (BMW, VW) se kreslí v posouvacím grafu wallboxu, tak se drží 4 dny
-    const cutoff = now - (k === 'wbPlugged' || k === 'vwZas' ? HIST_MAX_AGE_MS : 48 * 60 * 60 * 1000);
+    const cutoff = now - (['wbPlugged', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(k) ? HIST_MAX_AGE_MS : 48 * 60 * 60 * 1000);
     out[k] = (Array.isArray(tl[k]) ? tl[k] : [])
       .filter(s => s && typeof s.from === 'number' && typeof s.to === 'number' && s.to >= cutoff)
       .map(s => ({ from: Math.max(s.from, cutoff), to: s.to }));
@@ -10355,6 +10361,28 @@ function renderVwZas() {
   el('vwZasLight').className = 'traffic-light' + (zap === true ? ' on' : zap === false ? ' off' : '');
 }
 
+// Klepnutí na semafor zásuvku přepne; do dalšího příjezdu / odjezdu VW automatika nesahá
+{
+  const b = document.getElementById('vwZasSpinac');
+  if (b) b.addEventListener('click', async () => {
+    const zap = !(vwZasData && vwZasData.zapnuto === true);
+    b.disabled = true;
+    try {
+      const res = await fetch('/api/vw-zasuvka/set', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify({ zapnuto: zap }) });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+      if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+      if (j.vwZasuvka) vwZasData = j.vwZasuvka;
+      errorEl.classList.remove('show');
+    } catch (err) {
+      errorEl.textContent = 'Zásuvka VW: ' + err.message;
+      errorEl.classList.add('show');
+    }
+    b.disabled = false;
+    renderVwZas();
+  });
+}
+
 // ---- Voda v bazénu: ruční zápis pH, chloru a nastavení Solinátoru ----
 let bazenData = null;
 function renderBazenKryt() {
@@ -10801,7 +10829,7 @@ function renderWbToday() {
 let wbChart = null;
 const WB_PANELS = [
   { h: 84, label: '', draw: panelWbPower },
-  { h: 60, label: '', draw: panelWbLanes }
+  { h: 79, label: '', draw: panelWbLanes }
 ];
 
 function renderWallboxChart() {
@@ -10861,19 +10889,23 @@ function wbLaneRows(g) {
   for (const v of ((wbEvData && wbEvData.rezimy) || [])) {      // dopředu jen odhad režimu
     rezim.push({ from: Math.max(v.od, g.now), to: v.do, color: WB_MODE_COLORS[v.mode] || WB_MODE_COLORS.stop, vyhled: true });
   }
-  // Dvě linky nad sebou — BMW (kabel ve wallboxu) a VW (stojí doma podle kamery, tehdy
-  // má nejspíš kabel; samotné nabíjení je vidět na křivce výkonu)
-  const kabel = ((timelineData && timelineData.wbPlugged) || [])
-    .map(sg => ({ from: sg.from, to: sg.to, color: WB_MODE_COLORS.bmw }));
-  const vwSegs = ((timelineData && timelineData.vwZas) || [])
-    .map(sg => ({ from: sg.from, to: sg.to, color: WB_MODE_COLORS.vw }));
-  return [{ label: 'BMW', segs: kabel }, { label: 'VW', segs: vwSegs }, { label: 'Režim', segs: rezim }];
+  // Každé auto jedna barva a dva pruhy: nahoře sytě stojí na místě (kamera), dole světleji
+  // kabel ve wallboxu / zapnutá zásuvka
+  const useky = (klic, color, svetly) => ((timelineData && timelineData[klic]) || [])
+    .map(sg => ({ from: sg.from, to: sg.to, color, svetly }));
+  return [
+    { label: 'BMW', segs: useky('bmwDoma', WB_MODE_COLORS.bmw), h: 12, mezera: 1 },
+    { label: 'kabel', segs: useky('wbPlugged', WB_MODE_COLORS.bmwOn, true), h: 12 },
+    { label: 'VW', segs: useky('vwZas', WB_MODE_COLORS.vw), h: 12, mezera: 1 },
+    { label: 'zásuvka', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true), h: 12 },
+    { label: 'Režim', segs: rezim }
+  ];
 }
 
 function panelWbLanes(ctx, g) {
-  const laneH = 15, laneGap = 7;
-  wbLaneRows(g).forEach((radek, i) => {
-    const yTop = g.top + i * (laneH + laneGap);
+  let yTop = g.top;
+  for (const radek of wbLaneRows(g)) {
+    const laneH = radek.h || 15;
     // Název uvnitř pruhu vlevo: na prázdném tmavě, na barvě bíle
     const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.5); };
     ctx.fillStyle = 'rgba(44,62,80,0.06)';
@@ -10898,7 +10930,8 @@ function panelWbLanes(ctx, g) {
       popis();
       ctx.restore();
     }
-  });
+    yTop += laneH + (radek.mezera ?? 7);
+  }
 }
 
 function renderWbModeLegend() {
@@ -10918,7 +10951,7 @@ function renderWbModeLegend() {
 // ---------- Režimy wallboxu: barvy, dráhy a jejich historie ----------
 
 // FAST je červený (bere ze sítě), oranžová zbyla na dráhu „připojeno"
-const WB_MODE_COLORS = { plugged: '#f5933d', bmw: '#2f6fdb', vw: '#f5933d', fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: 'rgba(44,62,80,0.35)' };
+const WB_MODE_COLORS = { plugged: '#f5933d', bmw: '#2f6fdb', vw: '#f5933d', bmwOn: '#a9c3f2', vwOn: '#fbd0a4', fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: 'rgba(44,62,80,0.35)' };
 const wbModeLegendEl = document.getElementById('wbModeLegend');
 let wbModeHistoryData = [];
 

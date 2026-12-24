@@ -8,9 +8,10 @@ function build({ vw = false, zapnuto = false, odVW = T0 - 3 * 3600000 } = {}) {
   const h = { povely: [], push: [], problemy: [], ted: T0, w: 0, wifi: true, bezi: true, kamera: true, zapnuto };
   h.state = { parkovani: { vw, odVW, kdy: T0 }, vwZasuvka: { online: true, zapnuto, fetchedAt: new Date(T0).toISOString() } };
   h.api = new Function('state', 'vwZasuvkaW', 'autoRunning', 'addLog', 'setShellyState', 'problem', 'problemOk', 'sendPushToAll',
-    'scheduleEvery', 'VW_ZASUVKA_SERVER_URI', 'VW_ZASUVKA_DEVICE_ID', CODE + '\n; return { vwZasCil, vwZasRizeni };')(
+    'scheduleEvery', 'VW_ZASUVKA_SERVER_URI', 'VW_ZASUVKA_DEVICE_ID', 'broadcast', 'vwZasuvkaPayload', 'app', 'requireAuth', 'Date', CODE + '\n; return { vwZasCil, vwZasRizeni };')(
     h.state, () => h.w, () => h.bezi, () => {}, async (u, id, turn) => { h.povely.push(turn); if (!h.wifi) throw new Error('offline'); h.zapnuto = turn === 'on'; },
-    k => h.problemy.push(k), () => {}, t => h.push.push(t), () => {}, 'u', 'id');
+    k => h.problemy.push(k), () => {}, t => h.push.push(t), () => {}, 'u', 'id', () => {}, () => ({}), { post: (c, f) => { h.rucne = async zapnuto => { let s = 200; await f({ body: { zapnuto } }, { status(x) { s = x; return this; }, json() {} }); return s; }; } }, () => true,
+    class extends Date { static now() { return h.ted; } });
   h.auto = stoji => { if (h.state.parkovani.vw !== stoji) Object.assign(h.state.parkovani, { vw: stoji, odVW: h.ted }); };
   // Běh po minutách: snímek každou minutu, čtení zásuvky po dvou
   h.jed = async min => {
@@ -74,6 +75,30 @@ nadpis('Ručně a slabá Wi-Fi');
   check('  jakmile odpoví, zapne a skončí', w.zapnuto + ' ' + (w.povely.length - n), 'true 0');
   const v = build({ vw: true, zapnuto: false }); v.bezi = false;
   check('hlavní vypínač automatiky → nesahá', await v.jed(10), '');
+}
+nadpis('Semafor v appce');
+{
+  const h = build({ vw: true, zapnuto: true });
+  await h.jed(4);
+  check('ručně vypnout', await h.rucne(false) + ' ' + h.zapnuto, '200 false');
+  check('  drží, dokud VW stojí', await h.jed(180), 'off');
+  h.auto(false); await h.jed(40);
+  h.auto(true); await h.jed(3);
+  check('  další příjezd zapne', h.zapnuto, true);
+  h.auto(false); await h.jed(10); await h.rucne(true); await h.jed(25);
+  check('ručně zapnuté po odjezdu → za 30 min od odjezdu vypne', h.zapnuto, false);
+  await h.rucne(true); await h.jed(120);
+  check('  zapnuté, když je VW dávno pryč → drží', h.zapnuto, true);
+  check('neplatný stav → 400', await h.rucne('x'), 400);
+  h.wifi = false;
+  check('zásuvka neodpovídá → chyba', await h.rucne(false), 502);
+}
+{
+  const h = build({ vw: false, zapnuto: false });
+  await h.jed(3); h.wifi = false; h.auto(true); await h.jed(2);
+  h.wifi = true; await h.rucne(false);
+  await h.jed(60);
+  check('ruční zásah zruší rozdělaný povel automatiky', h.zapnuto, false);
 }
 konec();
 })();

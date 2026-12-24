@@ -1,14 +1,31 @@
 // Pruh „VW" v grafu Výkon a režimy: kdy auto stojí doma podle kamery, i zpětně z hodin.
 const { fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('vw-pruh');
-const build = state => new Function('state', 'const TIMELINE_GAP_MS = 360000;\n' + ['function mergeSegments(', 'function vwStojiDoma(', 'function vwPruhDopln('].map(fn).join('\n')
-  + '\n; return { vwStojiDoma, vwPruhDopln };')(state);
+const build = state => new Function('state', 'const TIMELINE_GAP_MS = 360000;\n' + ['function mergeSegments(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
+  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis };')(state);
 
 nadpis('Teď');
 const T = 1e12;
 check('stojí', build({ parkovani: { vw: true, kdy: T - 300000 } }).vwStojiDoma(T), true);
 check('nestojí / neví se', [false, null].map(vw => build({ parkovani: { vw, kdy: T } }).vwStojiDoma(T)).join(), 'false,false');
 check('starý snímek se nepočítá', build({ parkovani: { vw: true, kdy: T - 3600000 } }).vwStojiDoma(T), false);
+{
+  const M = 60000, s = { timeline: {}, vwZasuvka: { zapnuto: true, fetchedAt: new Date(T).toISOString() } }, a = build(s);
+  for (let i = 0; i <= 30; i += 5) a.vwZasOnZapis(T + i * M);
+  check('zásuvka zapnutá = jeden souvislý úsek', JSON.stringify(s.timeline.vwZasOn), JSON.stringify([{ from: T, to: T + 30 * M }]));
+  s.vwZasuvka.zapnuto = false; a.vwZasOnZapis(T + 35 * M);
+  check('  vypnutá se nepíše', s.timeline.vwZasOn[0].to, T + 30 * M);
+  s.vwZasuvka.zapnuto = true; a.vwZasOnZapis(T + 7 * 60 * M);
+  check('  přes 6 h bez spojení taky ne', s.timeline.vwZasOn.length, 1);
+}
+{
+  const s = { timeline: {}, parkovani: { bmw: true, kdy: T } }, a = build(s);
+  a.bmwDomaZapis(T); a.bmwDomaZapis(T + 300000);
+  s.parkovani.bmw = false; a.bmwDomaZapis(T + 600000);
+  check('BMW stojí podle kamery', JSON.stringify(s.timeline.bmwDoma), JSON.stringify([{ from: T, to: T + 300000 }]));
+  a.bmwDomaZapis(T + 600000, 11000);
+  check('  nabíjí z wallboxu = stojí tam', s.timeline.bmwDoma[0].to, T + 600000);
+}
 check('bez kamery', build({}).vwStojiDoma(T), false);
 
 nadpis('Zpětně z hodinových záznamů');
@@ -20,4 +37,9 @@ build(s).vwPruhDopln();
 check('příjezd a odjezd uvnitř hodiny, osamocený zlomek ne', pruh(), '0.5-3.25 8-9');
 build(s).vwPruhDopln();
 check('podruhé beze změny', pruh(), '0.5-3.25 8-9');
+{
+  const D = Date.UTC(2026, 11, 21, 22), s = { timeline: {}, topeni: { zaznamy: [0, 1, 2].map(h => ({ t: D + h * H, bmwStoji: 1 })) } };
+  build(s).vwPruhDopln();
+  check('BMW zpětně až od 22. 12. (předtím tam stálo 420d)', JSON.stringify(s.timeline.bmwDoma), JSON.stringify([{ from: D + H, to: D + 3 * H }]));
+}
 konec();

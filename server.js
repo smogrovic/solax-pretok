@@ -399,12 +399,36 @@ function vwStojiDoma(now = Date.now()) {
   return !!(p && p.vw === true && now - (p.kdy || 0) <= 15 * 60000);
 }
 
-// Po startu: pruh VW zpětně z hodinových záznamů (vwStoji = podíl hodiny, od 21. 12. 2026).
-// Neúplná hodina se přilepí k sousední, kde auto stálo; osamocená se vynechá.
+// Spodní půlka pruhu VW: zásuvka zapnutá. Při výpadku Wi-Fi platí poslední známý stav (relé se
+// samo nepřepne), nejvýš 6 h.
+function vwZasOnZapis(now = Date.now()) {
+  const z = state.vwZasuvka;
+  if (!z || z.zapnuto !== true || !(now - Date.parse(z.fetchedAt) < 6 * 3600000)) return;
+  pruhZapis('vwZasOn', now);
+}
+// Horní půlka pruhu BMW: i5 stojí na místě podle kamery (nebo zrovna nabíjí z wallboxu)
+function bmwDomaZapis(now = Date.now(), wbW = 0) {
+  const p = state.parkovani;
+  if (wbW > 300 || (p && p.bmw === true && now - (p.kdy || 0) <= 15 * 60000)) pruhZapis('bmwDoma', now);
+}
+function pruhZapis(klic, now) {
+  if (!state.timeline[klic]) state.timeline[klic] = [];
+  const segs = state.timeline[klic], last = segs[segs.length - 1];
+  if (last && now - last.to <= TIMELINE_GAP_MS) last.to = now;
+  else segs.push({ from: now, to: now });
+}
+
+// Po startu: pruhy VW a BMW zpětně z hodinových záznamů (vwStoji / bmwStoji = podíl hodiny, od
+// 21. 12. 2026; na místě BMW stálo do 21. 12. 420d). Neúplná hodina se přilepí k sousední, kde
+// auto stálo; osamocená se vynechá.
 function vwPruhDopln() {
+  pruhDoplnZHodin('vwStoji', 'vwZas');
+  pruhDoplnZHodin('bmwStoji', 'bmwDoma', Date.UTC(2026, 11, 21, 23));
+}
+function pruhDoplnZHodin(pole, klic, odT = 0) {
   const H = 3600000;
   const hod = new Map(((state.topeni && state.topeni.zaznamy) || [])
-    .filter(z => typeof z.vwStoji === 'number').map(z => [z.t, z.vwStoji]));
+    .filter(z => typeof z[pole] === 'number' && z.t >= odT).map(z => [z.t, z[pole]]));
   const cela = t => hod.get(t) >= 0.95;
   const segs = [];
   for (const [t, podil] of hod) {
@@ -412,7 +436,7 @@ function vwPruhDopln() {
     else if (podil > 0 && cela(t - H)) segs.push({ from: t, to: Math.round(t + podil * H) });
     else if (podil > 0 && cela(t + H)) segs.push({ from: Math.round(t + H - podil * H), to: t + H });
   }
-  if (segs.length) state.timeline.vwZas = mergeSegments((state.timeline.vwZas || []).concat(segs));
+  if (segs.length) state.timeline[klic] = mergeSegments((state.timeline[klic] || []).concat(segs));
 }
 
 // Data starší než tohle už neúčtujeme — zmrzlá hodnota z mrtvého zdroje by jinak
@@ -450,7 +474,7 @@ function backfillWallboxTimeline() {
 // Dráha „připojeno" se kreslí v posouvacím grafu wallboxu, takže se drží stejně
 // dlouho jako jeho data; ostatní dráhy stačí na 48 h (osa na Přehledu kreslí 24 h).
 function timelineMaxAge(key) {
-  return key === 'wbPlugged' || key === 'vwZas' ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
+  return ['wbPlugged', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(key) ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
 }
 
 function pruneTimeline() {
@@ -4804,6 +4828,7 @@ function updateRuntimes() {
   wh.wb += autoW * dtH;
   // Pruh „VW" v grafu Wallboxu: kdy VW stojí doma (kamera Parkování) — tehdy má nejspíš
   // zastrčený kabel. Když nabíječka bere, doma je určitě, i kdyby kamera nešla.
+  if (typeof vwZasOnZapis === 'function') { vwZasOnZapis(now); bmwDomaZapis(now, wbW); }
   if (zasW > 0 || vwStojiDoma(now)) {
     if (!state.timeline.vwZas) state.timeline.vwZas = [];
     const segs = state.timeline.vwZas;
@@ -5575,9 +5600,9 @@ app.post('/api/timeline/restore', (req, res) => {
   const now = Date.now();
   let changed = false;
   // Klíče: pevná zařízení + dynamické klimatizace (ac_<guid>)
-  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|vwZas|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
+  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
   const keys = new Set([...Object.keys(state.timeline), ...Object.keys(tl).filter(validKey)]);
-  for (const k of Array.from(keys).slice(0, 16)) {
+  for (const k of Array.from(keys).slice(0, 24)) {
     if (!state.timeline[k]) state.timeline[k] = [];
     const cutoff = now - timelineMaxAge(k);
     const incoming = Array.isArray(tl[k]) ? tl[k] : [];
@@ -14994,12 +15019,34 @@ async function vwZasRizeni(now = Date.now()) {
   vwZasBezi = true;
   try {
     if (poprve) addLog(`Zásuvka VW: ${cil ? 'zapíná se' : 'vypíná se (30 min po odjezdu VW)'}`);
-    await setShellyState(VW_ZASUVKA_SERVER_URI, VW_ZASUVKA_DEVICE_ID, cil ? 'on' : 'off');
+    await vwZasPrepni(cil);
   } catch (err) {
     problem('vw-zasuvka', { zdroj: 'Zásuvka VW', zprava: `${cil ? 'zapnutí' : 'vypnutí'} se nepovedlo: ${err.message}` }, now);
   } finally { vwZasBezi = false; }
 }
+// Povel zásuvce; semafor v appce se přebarví hned, skutečnost potvrdí příští čtení
+async function vwZasPrepni(zap) {
+  await setShellyState(VW_ZASUVKA_SERVER_URI, VW_ZASUVKA_DEVICE_ID, zap ? 'on' : 'off');
+  state.vwZasuvka = { ...(state.vwZasuvka || {}), zapnuto: zap };
+  broadcast('vwZasuvka', { vwZasuvka: vwZasuvkaPayload(), point: null });
+}
 scheduleEvery(() => { vwZasRizeni().catch(() => {}); }, 60000, 95000);
+
+// Semafor u VW v appce: ruční přepnutí. Platí do dalšího příjezdu nebo 30 min po odjezdu —
+// rozdělaný povel automatiky se tím ruší.
+app.post('/api/vw-zasuvka/set', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const zap = req.body && req.body.zapnuto;
+  if (typeof zap !== 'boolean') return res.status(400).json({ error: 'zapnuto musí být true/false.' });
+  try { await vwZasPrepni(zap); }
+  catch (err) { return res.status(err.status || 502).json({ error: err.message }); }
+  const cil = vwZasCil();
+  state.vwZasAuto = { ...(state.vwZasAuto || { od: Date.now() }), ...(cil === null ? {} : { cil }), hotovo: true };
+  problemOk('vw-zasuvka');
+  addLog(`Zásuvka VW: ručně ${zap ? 'zapnutá' : 'vypnutá'}`);
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  res.json({ vwZasuvka: vwZasuvkaPayload() });
+});
 
 // ---------- Závlaha Rain Bird (most na NASu) ----------
 // Ovladač ESP-TM2 mluví jen po domácí síti a jen šifrovaně, takže appka na
