@@ -108,11 +108,11 @@
   `PARK_ZAKLAD=0`), zastřešení v `data/kryt-vzorky.json`. **Od 23. 12. 2026 se neporovnávají barvy, ale hrany**
   (`hranyVektor`, `hranyRozhodni`): den zvlášť od tmy (`parkSvetlo`); „tma“ = černobílý noční obraz i barevný večer pod
   **lampou na pohybové čidlo**, která kameru přepíná tam a zpět; skoro černý snímek při přepínání se zahodí. Stav, který
-  pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 10 snímků (~5 min). Vzorky VW se zkoušejí i posunuté o ±2 políčka
+  pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 10 snímků (~5 min). Totéž platí, dokud má stav jen 1–2 vzorky (`PARK_MALO_VZORKU`). Vzorky VW se zkoušejí i posunuté o ±2 políčka
   (`PARK_POSUN`; auto nestojí vždy stejně), u BMW ne. Cizí auto na místě VW se
   bere jako VW — přání uživatele, nerozlišovat. Nabíjení ze zásuvky =
   VW doma, z wallboxu = i5 doma (`parkPodleNabijeni`). Data z učení kopíruje tlačítko v kartě Kamery
-  (`/api/kamery/uceni`, formát v poli `navod`). **Chybí:** v noci bez VW, v noci prázdno, bazén otevřený v noci.
+  (`/api/kamery/uceni`, formát v poli `navod`). **Chybí:** VW pryč pod barevnou lampou (černobílá noc bez VW je od 24. 12. 2026), v noci prázdno, bazén otevřený v noci.
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
   a `problemOk(klic)`, když to zase jde. Chyby z `addLog(…, 'error')` se přidávají samy. Tajné hodnoty
   čistí `problemCisti` — **novou tajnou env proměnnou přidej do `PROBLEM_TAJNE_ENV`**.

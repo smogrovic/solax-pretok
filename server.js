@@ -14800,6 +14800,7 @@ function parkSvetlo(mrizka) {
 // VW stojí pokaždé o kus jinde (23. 12. o políčko výš → v noci se posunuly odlesky světlometů a
 // vypadalo to jako „odjelo"), proto se jeho vzorky zkoušejí i posunuté. U BMW posun škodí.
 const PARK_POSUN = { vw: 2, bmw: 0 };
+const PARK_MALO_VZORKU = 2;
 // Každé místo zvlášť: { stoji: true/false/null, jistota, odhad }
 function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
   const svetlo = parkSvetlo(mrizka);
@@ -14807,7 +14808,14 @@ function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
   const misto = m => {
     if (!stejne.length || !PARK_POLICKA[m].length) return { stoji: null, jistota: 0 };
     const vek = v => hranyPosuny(v.m, PARK_SLOUPCU, PARK_POLICKA[m], PARK_POSUN[m]);
-    const r = hranyRozhodni(hranyVektor(mrizka, PARK_SLOUPCU, PARK_POLICKA[m]), stejne.filter(v => v[m]).flatMap(vek), stejne.filter(v => !v[m]).flatMap(vek), true);
+    const obraz = hranyVektor(mrizka, PARK_SLOUPCU, PARK_POLICKA[m]), ano = stejne.filter(v => v[m]), ne = stejne.filter(v => !v[m]);
+    let r = hranyRozhodni(obraz, ano.flatMap(vek), ne.flatMap(vek), true);
+    // Prázdné místo zatím ukázal jen vzorek nebo dva (noc bez VW) → co se nepodobá ani jemu, ani
+    // žádnému z mnoha „stojí", se dál odhaduje jako odjezd (~5 min), jinak by zůstalo „nevím"
+    if (r.ano === null && ne.length && ne.length <= PARK_MALO_VZORKU && ano.length >= 5) {
+      const o = hranyRozhodni(obraz, ano.flatMap(vek), [], true);
+      if (o.odhad) r = o;
+    }
     return { stoji: r.ano, jistota: r.jistota, ...(r.odhad ? { odhad: true } : {}) };
   };
   return { vw: misto('vw'), bmw: misto('bmw') };

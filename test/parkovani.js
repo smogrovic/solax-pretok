@@ -124,7 +124,9 @@ nadpis('2b) Večer: světlo na pohybové čidlo přepíná kameru');
   const bez = vzor('22. 22:01'), sada = h.api.PARK_POLICKA.vw;
   for (const i of sada) { const v = 30 + ((i * 7919) % 23); bez[i] = [v, v, v]; }
   const po = Array.from({ length: 10 }, () => h.skut(bez));
-  check('noční odjezd VW až po 10 snímcích', po.indexOf('false true') + ' ' + po[8], '9 true true');
+  check('odhad v noci až po 10 snímcích', po.indexOf('false true') + ' ' + po[8], '9 true true');
+  h.skut('22. 22:01'); h.skut('22. 22:01');
+  check('naučený noční odjezd VW hned po 2 snímcích', h.skut('24. 20:54') + ' | ' + h.skut('24. 20:54'), 'true true | false true');
 }
 {
   const h = build(true);
@@ -133,7 +135,7 @@ nadpis('2b) Večer: světlo na pohybové čidlo přepíná kameru');
     return (x.vw.stoji !== null && x.vw.stoji !== v.vw) || (x.bmw.stoji !== null && x.bmw.stoji !== v.bmw); });
   const jiste = V.filter((v, i) => { const x = h.api.parkRozpoznej(mriz(v), V.filter((_, j) => j !== i)); return x.vw.stoji === v.vw && x.bmw.stoji === v.bmw; });
   check('každý skutečný snímek proti ostatním: 0 chyb', chyby.map(v => v.co).join(', '), '');
-  check('  a jistě aspoň 22 z 25', jiste.length >= 22, true);
+  check('  a jistě aspoň 24 z 27', V.length + ' ' + (jiste.length >= 24), '27 true');
   // 23. 12. večer stálo VW o políčko výš → bez posunu vzorků „odjelo"
   const vc = V.filter(v => !/^23. (16:22|22:03)/.test(v.co));
   check('VW zaparkované o kus jinde v noci není „odjelo"', h.api.parkRozpoznej(vzor('23. 22:03'), vc).vw.stoji !== false, true);
