@@ -48,9 +48,9 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   const rokObd = dnesT.getFullYear() - (dnesT.getMonth() + 1 < 9 ? 1 : 0);
   check('vyúčtování: období od 1. 9.', vy.querySelector('.sp-vyuct-h').textContent, 'Vyúčtování 1. 9. ' + rokObd + ' – 31. 8. ' + (rokObd + 1));
   const vyR = [...vy.querySelectorAll('.stat-row')].map(r => r.children[0].textContent);
-  check('  řádky', vyR.map(t => t.replace(/\\(\\d+ měs\\.\\)/, '(n)')).join(' / '),
-    'Odhad nákladů za období / Zálohy 12 × 4 500 Kč / Zaplaceno zálohami zatím (n) / ' + (/doplatku/.test(vy.textContent) ? 'Odhad doplatku' : 'Odhad přeplatku') + ' / Doporučená záloha');
-  check('  zálohy celkem', vy.querySelectorAll('.stat-row')[1].children[1].textContent, '54 000 Kč');
+  check('  řádky', vyR.map(t => t.replace(/\\(\\d+ měs\\.\\)/, '(n)').replace(/ od 1\\. .*$/, '')).join(' / '),
+    'Odhad nákladů za období / z toho odhad sauny do konce období / Zálohy 12 × 4 500 Kč / Zaplaceno zálohami zatím (n) / ' + (/doplatku/.test(vy.textContent) ? 'Odhad doplatku' : 'Odhad přeplatku') + ' / Doporučená záloha / Dlouhodobě (celý rok s i5 a saunou)');
+  check('  zálohy celkem', vy.querySelectorAll('.stat-row')[2].children[1].textContent, '54 000 Kč');
   check('  doplatek červeně, přeplatek zeleně', !!vy.querySelector('.sp-doplatek') !== !!vy.querySelector('.sp-preplatek'), true);
 
   // Výpočet na malé sadě (Kč/kWh 4 a 2, VT podle času 50 %, stálé 100 Kč, záloha 1 000 Kč)
@@ -65,16 +65,32 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   const v = spVyuctovani(sada, C, new Date(2026, 10, 15));
   const p = m => Math.round(v.polozky.find(x => x.m === m).naklady);
   check('výpočet: uzavřené měsíce podle skutečnosti', [p('2026-09'), p('2026-10')].join(' '), '500 600');
-  check('  běžící podle loňska + průměr auta 200 a sauny 100, ze sítě loňským podílem 80 %', p('2026-11'), 3220);
-  check('  léto: loni auto už bylo, sauna −10 %, ze sítě 20 %', p('2027-07'), 454);
+  check('  běžící: skutečnost 200 + půlka měsíce podle loňska s autem a saunou (první měsíc sauny se nepočítá)', p('2026-11'), 1875);
+  check('  léto: loni auto už bylo, přidá se sauna', p('2027-07'), 850);
   check('  bez loňského měsíce průměr nákladů', p('2027-01'), 600);
-  check('  celkem, zálohy, rozdíl, doporučená, zaplaceno', [Math.round(v.celkem), v.zalohyCelkem, Math.round(v.rozdil), v.doporucena, v.zaplacenoMesicu].join(' '),
-    '9574 12000 -2426 800 3');
+  check('  celkem, zálohy, rozdíl, zaplaceno', [Math.round(v.celkem), v.zalohyCelkem, Math.round(v.rozdil), v.zaplacenoMesicu].join(' '), '8625 12000 -3375 3');
+  check('  doporučená: zbytek nákladů na zbylých 9 měsíců, od kdy', v.doporucena + ' ' + v.odKdy, '700 2026-12');
+  {
+    // BMW i5: 1000 km po 18 kWh / 0,9 = 200 kWh; od 16. 11. = půlka listopadu
+    const C5 = { ...C, i5: { od: '2026-11-16', kmMesicne: 1000, kwhNa100: 18, ucinnost: 0.9 }, saunaSezona: [1, 1, 1, 1, 1, 1, 0.5, 1, 1, 1, 1, 1] };
+    const w = spVyuctovani(sada, C5, new Date(2026, 10, 15));
+    const q = m => w.polozky.find(x => x.m === m);
+    check('i5: 200 kWh v NT navíc', Math.round(q('2027-07').i5Kc) + ' ' + Math.round(q('2027-07').naklady), '400 1025');
+    check('  sauna v létě napůl', Math.round(q('2027-07').saunaKc), 225);
+    check('  podíl prvního měsíce', [spI5Podil('2026-10', C5.i5), spI5Podil('2026-11', C5.i5), spI5Podil('2026-12', C5.i5)].join(' '), '0 0.5 1');
+    // Loňský přetok 100 kWh → 70 kWh pokryje slunce, 130 kWh ze sítě
+    const sp = spVyuctovani(sada.map(x => (x.m === '2026-07' ? { ...x, pretok: 100 } : x)), C5, new Date(2026, 10, 15));
+    check('  část ze slunce podle loňského přetoku', Math.round(sp.polozky.find(x => x.m === '2027-07').i5Kc), 260);
+    // Za rok už i5 v loňských datech je → nepřidává se podruhé
+    const za = spVyuctovani([{ m: '2026-12', celkova: 900, sit: 800, auto: 300, sauna: 200, naklady: 1500 }, { m: '2027-09', celkova: 900, sit: 800, auto: 300, sauna: 200, naklady: 1500 }], C5, new Date(2027, 9, 5));
+    check('  příští rok se nezapočítá dvakrát', Math.round(za.polozky.find(x => x.m === '2027-12').i5Kc), 0);
+    check('  dlouhodobě s i5 víc než bez ní', w.rocni > v.rocni, true);
+  }
   check('  leden: období od loňského září', spVyuctovani(sada, C, new Date(2027, 0, 10)).od, '2026-09');
   check('  bez zálohy nic', spVyuctovani(sada, { ...C, zaloha: 0 }), null);
   const statky = [...souhrn.querySelectorAll('.sp-statky .stat-row')].map(r => r.children[0].textContent + ': ' + r.children[1].textContent);
   check('  výroba, soběstačnost, peníze, teplota, loňsko', statky.join(' / '),
-    'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Zaplaceno za elektřinu: ~41 809 Kč / Ušetřeno díky FVE: ~32 826 Kč / Měsíčně průměrně (na zálohy): ~3 500 Kč / Průměrně venku: 9,4 °C / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
+    'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Zaplaceno za elektřinu: ~41 809 Kč / Ušetřeno díky FVE: ~32 826 Kč / Měsíčně průměrně: ~3 500 Kč / Průměrně venku: 9,4 °C / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
 
   const sloupce = document.querySelectorAll('#spGraf .sp-sloupec');
   check('graf: sloupec na měsíc', sloupce.length, HISTORIE.length + 1);

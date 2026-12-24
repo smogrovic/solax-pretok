@@ -144,3 +144,7 @@
 - **VW zásuvka – spínání** (od 24. 12. 2026, `vwZasRizeni`): zapne s příjezdem VW z kamery, vypne 30 min po odjezdu. Při nejistotě
   zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), ruční přepnutí (semafor VW v appce `/api/vw-zasuvka/set`, nebo Shelly) se do dalšího příjezdu/odjezdu nepřebíjí,
   povel se opakuje po 3 min do potvrzení, po 30 min push.
+- **Spotřeba – vyúčtování a zálohy** (`spVyuctovani` v appce, vstupy `CENIK.i5` a `CENIK.saunaSezona` na serveru, od 24. 12. 2026): budoucí měsíce = loňsko
+  + i5 (odhad uživatele 2000 km/měs. po 20 kWh/100 km, + 10 % ztráty; jen o podíl, který v loňských datech ještě není) + sauna (zimní spotřeba z naměřených
+  měsíců × sezóna, léto 0,5). Auto navíc ze slunce nejvýš 70 % loňského přetoku, zbytek NT. „Doporučená záloha“ = zbytek nákladů / zbývající měsíce,
+  „Dlouhodobě“ = celý rok s i5. Po pár měsících porovnat odhad i5 se skutečností (`nabijeni`) a `CENIK.i5` upravit.

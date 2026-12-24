@@ -4391,7 +4391,12 @@ const SPOTREBA_MESICU = 14;
 // Měsíčně: stálá platba 163,35 + jistič 3×25 A 671,55 + nesíťová infrastruktura 15,57.
 const CENIK = { vt: 4.32625, nt: 3.42394, mesicne: 163.35 + 671.55 + 15.57, nazev: 'ČEZ D56d, jistič 3×25 A',
   // Zálohy a začátek zúčtovacího období (vyúčtování vždy od 1. 9.) — odhad doplatku na stránce Spotřeba
-  zaloha: 4500, obdobiOd: 9 };
+  zaloha: 4500, obdobiOd: 9,
+  // Odhady do výpočtu záloh (uživatel 24. 12. 2026), než budou vlastní data: BMW i5 od 22. 12. 2026
+  // 2000 km měsíčně po 20 kWh/100 km (+ 10 % ztráty nabíjení), sauna v létě napůl proti zimě,
+  // jaro a podzim postupně (leden … prosinec)
+  i5: { od: '2026-12-22', kmMesicne: 2000, kwhNa100: 20, ucinnost: 0.9 },
+  saunaSezona: [1, 1, 0.9, 0.75, 0.6, 0.5, 0.5, 0.5, 0.65, 0.8, 1, 1] };
 // Nízký tarif (HDO) — stejné časy každý den; VT jen 8–9, 12–13, 15–16 a 19–20 h
 // (Mariánovice, signál EVV2, ověřeno 28. 10. – 3. 11. 2026). ČEZ Distribuce časy
 // na jaře a na podzim mění — pak stačí v Render → Environment nastavit HDO_NT,

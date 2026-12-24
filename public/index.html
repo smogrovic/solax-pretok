@@ -12506,10 +12506,26 @@ function spCelaObrazovka(zap) {
 }
 
 // Odhad vyúčtování: zúčtovací období od `cenik.obdobiOd` (1. 9.) na 12 měsíců.
-// Uzavřené měsíce = skutečné náklady, běžící a budoucí = stejný měsíc loni. Loni ještě
-// nejezdilo auto a nebyla sauna: kde loňský měsíc auto/saunu nemá, přičte se průměr
-// z měsíců, kdy byly (sauna v létě o 10 % méně). Přidaná energie jde ze sítě stejným
-// podílem, jakým ten měsíc loni šla ze sítě celá spotřeba. `mesice` = spDopocti řádky.
+// Uzavřené měsíce = skutečné náklady, běžící = skutečnost dosud + odhad zbytku, budoucí = stejný
+// měsíc loni + co loni nebylo: BMW i5 (`cenik.i5`: km × spotřeba / účinnost) a sauna (zimní
+// spotřeba z naměřených měsíců × sezónní podíl `cenik.saunaSezona`). `mesice` = spDopocti řádky.
+// Auto navíc si vezme nejvýš SP_FVE_PRO_AUTO loňského přetoku, zbytek jde ze sítě v NT (tak ho
+// řídí wallbox); sauna se topí večer, tedy ze sítě.
+const SP_FVE_PRO_AUTO = 0.7;
+const spDnuMesice = m => new Date(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0).getDate();
+// Jakou část měsíce už i5 jezdilo (0–1)
+function spI5Podil(m, i5) {
+  if (!i5 || !i5.od || m < i5.od.slice(0, 7)) return 0;
+  return m > i5.od.slice(0, 7) ? 1 : (spDnuMesice(m) - Number(i5.od.slice(8, 10)) + 1) / spDnuMesice(m);
+}
+const spSezona = (m, cenik) => (cenik.saunaSezona || [])[Number(m.slice(5, 7)) - 1] ?? 1;
+// Zimní měsíční spotřeba sauny (kWh) z naměřených měsíců; první měsíc (nebyl celý) se nepočítá
+function spSaunaZima(mesice, cenik, dnes) {
+  const s = mesice.filter(r => (Number(r.sauna) || 0) > 0).slice(-12);
+  const v = s.length > 1 ? s.slice(1) : s;
+  const dil = v.reduce((a, r) => a + spSezona(r.m, cenik) * (r.bezi ? dnes.getDate() / spDnuMesice(r.m) : 1), 0);
+  return dil > 0 ? v.reduce((a, r) => a + r.sauna, 0) / dil : 0;
+}
 function spVyuctovani(mesice, cenik, dnes = new Date()) {
   if (!cenik || !cenik.zaloha || !Array.isArray(mesice) || !mesice.length) return null;
   const odM = cenik.obdobiOd || 1;
@@ -12518,32 +12534,57 @@ function spVyuctovani(mesice, cenik, dnes = new Date()) {
   const obdobi = Array.from({ length: 12 }, (_, i) => mm(rok, odM + i));
   const tedM = mm(dnes.getFullYear(), dnes.getMonth() + 1);
   const podleM = new Map(mesice.map(r => [r.m, r]));
-  const posl12 = mesice.filter(r => !r.bezi).slice(-12);
+  const uzavrene = mesice.filter(r => !r.bezi), posl12 = uzavrene.slice(-12);
   const prumer = (k, jenKladne) => {
     const v = posl12.filter(r => !jenKladne || (Number(r[k]) || 0) > 0);
     return v.length ? v.reduce((a, r) => a + (Number(r[k]) || 0), 0) / v.length : 0;
   };
-  const auto = prumer('auto', true), sauna = prumer('sauna', true), naklady = prumer('naklady', false);
+  const auto = prumer('auto', true), naklady = prumer('naklady', false);
+  const saunaZima = spSaunaZima(mesice, cenik, dnes);
+  const i5 = cenik.i5, i5Mesic = i5 ? i5.kmMesicne * i5.kwhNa100 / 100 / i5.ucinnost : 0;
+  // Celý měsíc `m` podle vzoru (stejný měsíc dřív) a podílu, kolik z něj už i5 jezdí
+  const celyMesic = (m, vzor, podilI5) => {
+    const i5Kwh = i5Mesic * Math.max(0, podilI5 - (vzor ? spI5Podil(vzor.m, i5) : 0));
+    if (!vzor) return { naklady: naklady + i5Kwh * cenik.nt, i5Kc: i5Kwh * cenik.nt, saunaKc: 0, i5Kwh, saunaKwh: 0 };
+    const vt = typeof vzor.vtPodil === 'number' ? vzor.vtPodil : cenik.vtPodilCas;
+    const cena = vt * cenik.vt + (1 - vt) * cenik.nt;
+    const ostatniAuto = (Number(vzor.auto) || 0) > 0 ? 0 : auto;
+    const saunaKwh = Math.max(0, saunaZima * spSezona(m, cenik) - (Number(vzor.sauna) || 0));
+    const autoKwh = i5Kwh + ostatniAuto;
+    const zFve = Math.min(autoKwh, SP_FVE_PRO_AUTO * (Number(vzor.pretok) || 0));
+    const autoSit = autoKwh - zFve, i5Kc = autoKwh > 0 ? autoSit * i5Kwh / autoKwh * cenik.nt : 0;
+    const saunaKc = saunaKwh * cena;
+    return { naklady: (vzor.sit || 0) * cena + autoSit * cenik.nt + saunaKc + cenik.mesicne, i5Kc, saunaKc, i5Kwh, saunaKwh };
+  };
   const polozky = obdobi.map(m => {
     const r = podleM.get(m);
     if (r && !r.bezi && m < tedM) return { m, naklady: r.naklady || 0, odhad: false };
-    const loni = podleM.get(spLoni(m));
-    if (!loni) return { m, naklady, odhad: true };
-    const leto = ['06', '07', '08'].includes(m.slice(5, 7));
-    const pridano = ((Number(loni.auto) || 0) > 0 ? 0 : auto) + ((Number(loni.sauna) || 0) > 0 ? 0 : sauna * (leto ? 0.9 : 1));
-    const podilSite = loni.celkova > 0 ? Math.min(1, (loni.sit || 0) / loni.celkova) : 1;
-    const sit = (loni.sit || 0) + pridano * podilSite;
-    const vt = typeof loni.vtPodil === 'number' ? loni.vtPodil : cenik.vtPodilCas;
-    return { m, naklady: sit * (vt * cenik.vt + (1 - vt) * cenik.nt) + cenik.mesicne, odhad: true, pridano };
+    const o = celyMesic(m, podleM.get(spLoni(m)), spI5Podil(m, i5));
+    if (r && r.bezi && m === tedM) {
+      // Běžící: co už nateklo + zbytek dnů; i5 bez dnů, kdy ještě nejezdilo
+      const dnu = spDnuMesice(m), zbyva = (dnu - dnes.getDate()) / dnu;
+      const p = celyMesic(m, podleM.get(spLoni(m)), 1);
+      return { m, naklady: (r.naklady || 0) + p.naklady * zbyva, i5Kc: p.i5Kc * zbyva, saunaKc: p.saunaKc * zbyva, odhad: true };
+    }
+    return { m, odhad: true, ...o };
   });
-  const celkem = polozky.reduce((a, p) => a + p.naklady, 0);
-  const zaplacenoMesicu = Math.max(0, Math.min(12, obdobi.filter(m => m <= tedM).length));
+  const soucet = k => polozky.reduce((a, p) => a + (p[k] || 0), 0);
+  const celkem = soucet('naklady');
+  const zaplacenoMesicu = Math.max(0, Math.min(12, obdobi.filter(m => m <= tedM).length)), zbyvaMesicu = 12 - zaplacenoMesicu;
+  // Celý rok, kdy i5 i sauna jedou pořád: každý kalendářní měsíc podle posledního uzavřeného
+  const rocne = Array.from({ length: 12 }, (_, i) => {
+    const mes = '-' + String(i + 1).padStart(2, '0'), vzor = uzavrene.filter(r => r.m.endsWith(mes)).pop();
+    return celyMesic('0000' + mes, vzor, 1).naklady;
+  }).reduce((a, b) => a + b, 0);
+  const nahoru = v => Math.max(0, Math.ceil(v / 100) * 100);
   return {
-    od: obdobi[0], do: obdobi[11], polozky, celkem,
+    od: obdobi[0], do: obdobi[11], polozky, celkem, i5Kc: soucet('i5Kc'), saunaKc: soucet('saunaKc'),
     zalohyCelkem: 12 * cenik.zaloha,
-    zaplacenoMesicu, zaplaceno: zaplacenoMesicu * cenik.zaloha,
+    zaplacenoMesicu, zbyvaMesicu, zaplaceno: zaplacenoMesicu * cenik.zaloha,
     rozdil: celkem - 12 * cenik.zaloha,
-    doporucena: Math.ceil(celkem / 12 / 100) * 100
+    // Kolik platit od příštího měsíce, aby na konci období vyšel doplatek nula
+    doporucena: zbyvaMesicu ? nahoru((celkem - zaplacenoMesicu * cenik.zaloha) / zbyvaMesicu) : nahoru(celkem / 12),
+    odKdy: zbyvaMesicu ? obdobi[zaplacenoMesicu] : null, rocni: nahoru(rocne / 12)
   };
 }
 
@@ -12636,7 +12677,7 @@ function renderSpotreba() {
     radky.push(['Zaplaceno za elektřinu', '~' + spFormat(s12.naklady, 'kc')]);
     radky.push(['Ušetřeno díky FVE', '~' + spFormat(s12.uspora, 'kc')]);
     // Na zálohy: průměr za měsíc, zaokrouhlený na stovky
-    if (s12.pocet) radky.push(['Měsíčně průměrně (na zálohy)', '~' + spFormat(Math.round(s12.naklady / s12.pocet / 100) * 100, 'kc')]);
+    if (s12.pocet) radky.push(['Měsíčně průměrně', '~' + spFormat(Math.round(s12.naklady / s12.pocet / 100) * 100, 'kc')]);
   }
   if (typeof s12.venku === 'number') radky.push(['Průměrně venku', spFormat(s12.venku, 'teplota')]);
   // Proti loňsku: jen měsíce, které mají loňský protějšek
@@ -12673,12 +12714,16 @@ function renderSpotreba() {
     const kc = v => spFormat(Math.round(v / 100) * 100, 'kc');
     const r = [
       ['Odhad nákladů za období', '~' + kc(vy.celkem)],
+      ['z toho odhad BMW i5', '~' + kc(vy.i5Kc)],
+      ['z toho odhad sauny do konce období', '~' + kc(vy.saunaKc)],
       ['Zálohy 12 × ' + spFormat(cenik.zaloha, 'kc'), spFormat(vy.zalohyCelkem, 'kc')],
       ['Zaplaceno zálohami zatím (' + vy.zaplacenoMesicu + ' měs.)', spFormat(vy.zaplaceno, 'kc')],
       [vy.rozdil > 0 ? 'Odhad doplatku' : 'Odhad přeplatku', '~' + kc(Math.abs(vy.rozdil)), vy.rozdil > 0 ? 's' : 'p'],
-      ['Doporučená záloha', '~' + spFormat(vy.doporucena, 'kc') + '/měs.']
+      ['Doporučená záloha' + (vy.odKdy ? ' od ' + datum(vy.odKdy) : ''), '~' + spFormat(vy.doporucena, 'kc') + '/měs.'],
+      ['Dlouhodobě (celý rok s i5 a saunou)', '~' + spFormat(vy.rocni, 'kc') + '/měs.']
     ];
     for (const [k, v, cls] of r) {
+      if (k.startsWith('z toho') && v === '~' + kc(0)) continue;
       const row = document.createElement('div');
       row.className = 'stat-row';
       row.innerHTML = '<span></span><span class="stat-val"></span>';
@@ -12689,8 +12734,10 @@ function renderSpotreba() {
     }
     const pozn = document.createElement('div');
     pozn.className = 'wbsrc-note';
-    pozn.textContent = 'Uzavřené měsíce podle skutečnosti, zbytek podle loňska. Kde loni nebylo auto nebo sauna, je přičten průměr '
-      + '(sauna v létě −10 %). Odhad, ne faktura.';
+    const i5 = cenik.i5;
+    pozn.textContent = 'Uzavřené měsíce podle skutečnosti, zbytek podle loňska'
+      + (i5 ? ' + BMW i5 ' + spCislo(i5.kmMesicne) + ' km měsíčně po ' + i5.kwhNa100 + ' kWh/100 km' : '')
+      + ' + sauna (v létě polovina zimy). Odhad, ne faktura.';
     blok.appendChild(pozn);
     souhrnEl.appendChild(blok);
   }
