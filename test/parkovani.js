@@ -133,7 +133,7 @@ nadpis('2b) Večer: světlo na pohybové čidlo přepíná kameru');
     return (x.vw.stoji !== null && x.vw.stoji !== v.vw) || (x.bmw.stoji !== null && x.bmw.stoji !== v.bmw); });
   const jiste = V.filter((v, i) => { const x = h.api.parkRozpoznej(mriz(v), V.filter((_, j) => j !== i)); return x.vw.stoji === v.vw && x.bmw.stoji === v.bmw; });
   check('každý skutečný snímek proti ostatním: 0 chyb', chyby.map(v => v.co).join(', '), '');
-  check('  a jistě aspoň 20 z 23', jiste.length >= 20, true);
+  check('  a jistě aspoň 22 z 25', jiste.length >= 22, true);
   // 23. 12. večer stálo VW o políčko výš → bez posunu vzorků „odjelo"
   const vc = V.filter(v => !/^23. (16:22|22:03)/.test(v.co));
   check('VW zaparkované o kus jinde v noci není „odjelo"', h.api.parkRozpoznej(vzor('23. 22:03'), vc).vw.stoji !== false, true);

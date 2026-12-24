@@ -108,7 +108,8 @@
   (`hranyVektor`, `hranyRozhodni`): den zvlášť od tmy (`parkSvetlo`); „tma“ = černobílý noční obraz i barevný večer pod
   **lampou na pohybové čidlo**, která kameru přepíná tam a zpět; skoro černý snímek při přepínání se zahodí. Stav, který
   pro tmu nikdo nenaučil (VW pryč), se odhadne z „úplně jiného obrazu“ a musí vydržet 5 snímků. Vzorky VW se zkoušejí i posunuté o ±2 políčka
-  (`PARK_POSUN`; auto nestojí vždy stejně), u BMW ne. Nabíjení ze zásuvky =
+  (`PARK_POSUN`; auto nestojí vždy stejně), u BMW ne. Cizí auto na místě VW se
+  bere jako VW — přání uživatele, nerozlišovat. Nabíjení ze zásuvky =
   VW doma, z wallboxu = i5 doma (`parkPodleNabijeni`). Data z učení kopíruje tlačítko v kartě Kamery
   (`/api/kamery/uceni`, formát v poli `navod`). **Chybí:** v noci bez VW, v noci prázdno, bazén otevřený v noci.
 - **Log problémů** (Log/Nastavení, `state.problemy`): `problem(klic, { zdroj, zprava, api, http, kod, odpoved })`
