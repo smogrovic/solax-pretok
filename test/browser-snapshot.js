@@ -125,6 +125,7 @@ setTimeout(() => {
     // Skutečný tvar: po sloučení se zálohou v telefonu (starší verze bez gridNt) nesmí den VW zmizet
     const slouc = mergeWbDays([{ d: '2026-12-20', grid: 17382, gridNt: 10248, pv: 118 }], [{ d: '2026-12-20', grid: 17000, pv: 118 }]);
     check('  den jen s VW ze zásuvky zůstane', nabPoDnech([], { nt: 3, vt: 4 }, slouc).map(x => [x.d, x.bmw, x.vw].join(' ')).join(), '2026-12-20 0 17500');
+    check('stav nabíjení i5 česky', ['CHARGINGENDED', 'CHARGING_ACTIVE', 'NOCHARGING', 'NECO_JINEHO', null].map(i5Nabijeni).join(', '), 'hotovo, nabíjí, nenabíjí, neco jineho, –');
     check('  poznámka pod kartou není', document.getElementById('nabPozn'), null);
     // Stojí auto doma?
     const doma = m => { const e = document.querySelector('.auto-doma[data-doma="' + m + '"]'); return e.querySelector('.traffic-light').className + '|' + e.textContent.trim().replace(/ od .*/, ''); };

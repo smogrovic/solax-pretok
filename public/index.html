@@ -16136,7 +16136,7 @@ function renderI5() {
   };
   pole('Baterie', typeof s.socPct === 'number' ? Math.round(s.socPct) + ' %' : '–');
   pole('Dojezd', typeof s.dojezdKm === 'number' ? bmwCislo(s.dojezdKm) + ' km' : '–');
-  pole('Nabíjení', s.nabijeni ? String(s.nabijeni).toLowerCase().replace(/_/g, ' ') : '–');
+  pole('Nabíjení', i5Nabijeni(s.nabijeni));
   pole('Najeto', typeof s.km === 'number' ? bmwCislo(s.km) + ' km' : '–');
   const casti = [mriz];
   if (s.zamek) casti.push(meta(`Zámek: ${s.zamek}${s.otevreno && s.otevreno.length ? ' · otevřené: ' + s.otevreno.join(', ') : ''}`));
@@ -16145,6 +16145,14 @@ function renderI5() {
   // Dokud chybí baterie, jde data popohnat
   if (typeof s.socPct !== 'number') casti.push(nacti);
   obal.replaceChildren(...casti);
+}
+
+// Stav nabíjení z BMW česky; co neznáme, ukáže se tak, jak to auto poslalo
+const I5_NABIJENI_CZ = { NOCHARGING: 'nenabíjí', INITIALIZATION: 'připravuje se', CHARGINGACTIVE: 'nabíjí', CHARGING: 'nabíjí',
+  CHARGINGPAUSED: 'pozastaveno', CHARGINGENDED: 'hotovo', CHARGINGERROR: 'chyba' };
+function i5Nabijeni(stav) {
+  if (!stav) return '–';
+  return I5_NABIJENI_CZ[String(stav).toUpperCase().replace(/[^A-Z]/g, '')] || String(stav).toLowerCase().replace(/_/g, ' ');
 }
 
 // Tlačítko „Načíst teď" + výsledek posledního pokusu
