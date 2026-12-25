@@ -161,4 +161,7 @@
   - *Barvy proudu* jsou v CSS `--slunce`, `--nt`, `--vt` a v JS `BARVA_SLUNCE`, `BARVA_VT`; teplá voda tyrkysová. Auta a režimy wallboxu mají svoje.
   - *Pračka doprala* (`prackyBeh`: konec = 6 min klidu podle příkonu i počítadla), *kdy zapnout pračku* (`pratOkno`, jen radí),
     *měsíční shrnutí* (`mesicShrnuti`, `/api/spotreba/mesic`, zpráva 1. v 9 h), *neobvyklá noční spotřeba* (`nocniSpotreba`: 3 h o 800 W nad obvyklým při stejné teplotě).
+  - *Žrouti v domě* (od 25. 12. 2026, `/api/analyza` → `dum`): `dumDny` = dům po dnech minus vše změřené (topení a voda z Comfort Cloudu, bojlery, sauna, pračka, oběh, TV, světla),
+    `topeniCekanoKwh` = kontrola topení proti teplotě, `state.dum5` = zbytek po 5 min (60 dní, uložený s topením). Z dat 10–12/2026: neměřený zbytek ~23 kWh/den (~700 kWh/měs.),
+    nezávisí na teplotě, stálý odběr ~330–500 W, večer 18–20 h o ~1 kW víc. `dumW` v `zaznamy` OBSAHUJE bojlery i saunu. Až bude pár týdnů `dum5`, hledat cykly a skoky.
   - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.

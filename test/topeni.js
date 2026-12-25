@@ -300,7 +300,7 @@ nadpis('4) Napojení');
   check('ukládá se do vlastního klíče', /storeTopeniUloz\(\)/.test(SRC) && /:topeni`/.test(SRC), true);
   check('po startu se načte', /await storeTopeniNacti\(\)/.test(SRC), true);
   check('návod jde v odpovědi první, se změnami nastavení a vodou po dnech', /res\.json\(\{ navod: topeniNavod\(\), model: topeniModel\(\), analyza: topeniAnalyza\(\), zmenyNastaveni: TOPENI_ZMENY, program: state\.aquareaProgram \|\| null, vodaDny: topeniVodaDny\(\), tcDny: topeniTcDny\(\), zaznamy: topeniExportZaznamy\(\)/.test(SRC), true);
-  check('voda po dnech se ukládá s topením', /storeEncode\(\{ at: Date\.now\(\), zaznamy: z, voda: state\.topeni\.voda \|\| \[\], auta: state\.auta \|\| null \}\)/.test(SRC), true);
+  check('voda po dnech se ukládá s topením', /storeEncode\(\{ at: Date\.now\(\), zaznamy: z, voda: state\.topeni\.voda \|\| \[\], auta: state\.auta \|\| null, dum5: state\.dum5 \|\| \[\] \}\)/.test(SRC), true);
   const { api: az } = build();
   check('změny nastavení: datum a popis, seřazené', az.TOPENI_ZMENY.length > 0 && az.TOPENI_ZMENY.every((x, i, a) => /^\d{4}-\d{2}-\d{2}$/.test(x.d) && x.co.length > 10 && (!i || a[i - 1].d <= x.d)), true);
   check('  jednorázová událost (krb) nemá porovnání před/po', az.TOPENI_ZMENY.some(x => x.udalost) && !az.topeniPorovnani(Date.UTC(2026, 11, 20, 12)).some(p => az.TOPENI_ZMENY.some(x => x.udalost && x.d === p.d)), true);

@@ -2034,7 +2034,70 @@ const topeniHodinaW = (z, zakladW) => (typeof z.dumW === 'number'
 // Volá se z updateRuntimes s tím, co se tam zrovna spočítalo. Nevědět se smí cokoli —
 // chybějící hodnota se do průměru prostě nepočítá.
 // Další výkony do hodinového záznamu (W, průměr hodiny) — podklad pro Data k analýze
-const TOPENI_DALSI_W = ['b1W', 'b2W', 'wallboxW', 'vwZasuvkaW', 'bazenW', 'importW', 'pretokW'];
+const TOPENI_DALSI_W = ['b1W', 'b2W', 'wallboxW', 'vwZasuvkaW', 'bazenW', 'importW', 'pretokW', 'obehW', 'tvW', 'svetlaW'];
+
+// ---- Žrouti v domě: spotřeba domu po 5 minutách (od 25. 12. 2026) ----
+// Dům bez aut a bazénu mínus všechno, co má vlastní měřák (bojlery, sauna, pračka, sušička,
+// oběhové čerpadlo, televize, světla). Zůstává tepelné čerpadlo (živě ho nic neměří — odečte se
+// po dnech) a neměřené spotřebiče; podle skoků a hodin se z toho dají hledat. Po dnech
+// { d, w: 288 čísel ve wattech zaokrouhlených na 10, null = nevíme }.
+const DUM5_DNU = 60, DUM5_MS = 5 * 60000;
+let dum5Ted = null;           // rozběhnutých pět minut { t, s, n }
+function dum5Vzorek(w, now = Date.now()) {
+  const t = Math.floor(now / DUM5_MS) * DUM5_MS;
+  if (dum5Ted && dum5Ted.t !== t) {
+    const { hour, minute } = pragueTime(dum5Ted.t), d = pragueDateString(dum5Ted.t);
+    if (!Array.isArray(state.dum5)) state.dum5 = [];
+    let r = state.dum5.find(x => x.d === d);
+    if (!r) { r = { d, w: Array(288).fill(null) }; state.dum5.push(r); state.dum5 = state.dum5.slice(-DUM5_DNU); }
+    r.w[hour * 12 + Math.floor(minute / 5)] = Math.round(dum5Ted.s / dum5Ted.n / 10) * 10;
+    dum5Ted = null;
+  }
+  if (typeof w !== 'number' || !Number.isFinite(w)) return;
+  if (!dum5Ted) dum5Ted = { t, s: 0, n: 0 };
+  dum5Ted.s += Math.max(0, w); dum5Ted.n++;
+}
+function dum5Obnov(z) {
+  if (!Array.isArray(z)) return;
+  const dny = new Map(z.filter(r => r && /^\d{4}-\d{2}-\d{2}$/.test(r.d) && Array.isArray(r.w) && r.w.length === 288).map(r => [r.d, { d: r.d, w: r.w.slice() }]));
+  for (const r of state.dum5 || []) {
+    const s = dny.get(r.d);
+    if (!s) dny.set(r.d, r); else r.w.forEach((v, i) => { if (v !== null) s.w[i] = v; });
+  }
+  state.dum5 = [...dny.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-DUM5_DNU);
+}
+// Dům po dnech: co je změřené zvlášť a co zbývá. Topení se kontroluje proti venkovní teplotě
+// (přímka kWh podle °C z ostatních dnů). Jen dny s aspoň 22 hodinami; chybějící hodiny průměrem.
+const dumBezZnamych = z => z.dumW - (z.bojleryW || 0) - (z.saunaW || 0) - (z.prackyW || 0) - (z.obehW || 0) - (z.tvW || 0) - (z.svetlaW || 0);
+function dumDny() {
+  const tc = new Map(topeniTcDny().map(x => [x.d, x])), dny = new Map();
+  for (const z of state.topeni.zaznamy) {
+    if (typeof z.dumW !== 'number') continue;
+    const d = pragueDateString(z.t);
+    if (!dny.has(d)) dny.set(d, []);
+    dny.get(d).push(z);
+  }
+  const out = [];
+  for (const [d, h] of dny) {
+    const t = tc.get(d);
+    if (h.length < 22 || !t || typeof t.topeniKwh !== 'number') continue;
+    const kwh = f => Math.round(h.reduce((a, z) => a + (f(z) || 0), 0) / h.length * 24 / 10) / 100;
+    const venku = h.filter(z => typeof z.venkuC === 'number'), noc = h.filter(z => { const x = pragueTime(z.t).hour; return x >= 1 && x < 5; }).map(dumBezZnamych);
+    const o = { d, venkuC: venku.length ? Math.round(venku.reduce((a, z) => a + z.venkuC, 0) / venku.length * 10) / 10 : null,
+      dumKwh: kwh(z => z.dumW), bojleryKwh: kwh(z => z.bojleryW), saunaKwh: kwh(z => z.saunaW), prackyKwh: kwh(z => z.prackyW),
+      obehKwh: kwh(z => z.obehW), tvKwh: kwh(z => z.tvW), svetlaKwh: kwh(z => z.svetlaW), topeniKwh: t.topeniKwh, vodaKwh: t.vodaKwh || 0,
+      nocMinW: noc.length ? Math.round(Math.min(...noc)) : null };
+    o.zbytekKwh = Math.round((kwh(dumBezZnamych) - o.topeniKwh - o.vodaKwh) * 100) / 100;
+    out.push(o);
+  }
+  const p = out.filter(o => o.venkuC !== null && o.venkuC < 15);
+  if (p.length >= 10) {
+    const pr = f => p.reduce((a, o) => a + f(o), 0) / p.length, mx = pr(o => o.venkuC), my = pr(o => o.topeniKwh);
+    const sxx = pr(o => (o.venkuC - mx) ** 2), k = sxx > 0.5 ? pr(o => (o.venkuC - mx) * (o.topeniKwh - my)) / sxx : 0;
+    for (const o of p) o.topeniCekanoKwh = Math.round(Math.max(0, my + k * (o.venkuC - mx)) * 10) / 10;
+  }
+  return out;
+}
 function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.now()) {
   const t = state.topeni;
   const hodina = Math.floor(now / 3600000) * 3600000;   // Praha má celé hodiny posunu
@@ -4803,7 +4866,7 @@ async function mesicReportTik(now = Date.now()) {
 // (přímka W podle °C). Tři hodiny po sobě o 800 W víc → push, nejvýš jednou za noc.
 // Na datech 5. 10. – 22. 12. 2026 by to přišlo jednou (19. 11.).
 const NOC_NAVIC_W = 800, NOC_HODIN = 3, NOC_DNU = 60, NOC_MIN_VZORKU = 60;
-const nocW = r => r.dumW + (r.bojleryW || 0) - (r.prackyW || 0);
+const nocW = r => r.dumW - (r.saunaW || 0) - (r.prackyW || 0);   // dumW už bojlery obsahuje
 function nocniSpotreba(now = Date.now()) {
   const noc = ((state.topeni && state.topeni.zaznamy) || []).filter(r => {
     const h = pragueTime(r.t).hour;
@@ -5052,11 +5115,16 @@ function updateRuntimes() {
   }, dtH, now);
   if (typeof broadcast === 'function') broadcast('hodiny24', { hodiny24: state.hodiny24 });
   // Topení: spotřeba domu jen ze čerstvých dat střídače, jinak hodina zůstane bez ní
+  const relW = (...klice) => {
+    const v = klice.filter(k => DEVICES[k] && releZname(k) && typeof state.devices[k].powerW === 'number').map(k => Math.max(0, state.devices[k].powerW));
+    return v.length ? v.reduce((a, b) => a + b, 0) : null;
+  };
+  const okruhy = { bojleryW: (boiler ? Math.max(0, b1W) : 0) + Math.max(0, b2Kw) * 1000, saunaW, prackyW: prackyW(),
+    obehW: relW('obeh'), tvW: relW('tvMiky', 'tvElenka'), svetlaW: relW('lightDole', 'lightNahore', 'lightBazen', 'lightNocni', 'lightKoupelna') };
+  if (typeof dum5Vzorek === 'function') dum5Vzorek(podil ? dumBezZnamych({ dumW: podil.dumW, ...okruhy }) : null, now);
   topeniVzorek({
     dumW: podil ? podil.dumW : null,
-    bojleryW: (boiler ? Math.max(0, b1W) : 0) + Math.max(0, b2Kw) * 1000,
-    saunaW,
-    prackyW: prackyW(),
+    ...okruhy,
     // Do Dat k analýze: okruhy zvlášť, wallbox, bazén a síť (jen čerstvá měření)
     b1W: boiler ? Math.max(0, b1W) : null,
     b2W: cerstve(inf.fetchedAt) && typeof inf.hwPower === 'number' ? Math.max(0, inf.hwPower) * 1000 : null,
@@ -5696,6 +5764,7 @@ function analyzaNavod() {
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, podleRezimu (od 24. 12. 2026) = pro každý režim z čeho se nabíjelo: slunceWh, baterieWh = z domácí baterie, sitWh, min = minuty nabíjení, minW = nejnižší výkon, prebytekW = průměrný přebytek FVE bez auta (záporný = dům bral víc, než střecha dávala). Úkol: bere si auto v GREEN a ECO z domácí baterie nebo ze sítě a od jakého přebytku GREEN jede?kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 = samo auto (stream), i5Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
+    'ŽROUTI V DOMĚ (`dum`): `dny` = každý den spotřeba domu bez aut a bazénu rozdělená na změřené části (kWh): bojleryKwh, saunaKwh, prackyKwh, obehKwh (oběhové čerpadlo), tvKwh, svetlaKwh, topeniKwh a vodaKwh (tepelné čerpadlo z Comfort Cloudu), zbytekKwh = co zůstalo neměřené; topeniCekanoKwh = kolik topení odpovídá venkovní teplotě (kontrola), nocMinW = nejnižší hodina mezi 1. a 5. (stálý odběr + případně TČ). `po5min` (od 25. 12. 2026, 60 dní) = { d, w: 288 hodnot po 5 minutách od půlnoci, W zaokrouhlené na 10, null = nevíme }, dům bez aut, bazénu a všeho s vlastním měřákem, ale S tepelným čerpadlem. obehW, tvW a svetlaW jsou od 25. 12. 2026 i hodinově v `zaznamy`. Úkol: najít největší neměřené žrouty — stálý odběr (lednice, mrazák, síť, čerpadla), opakované cykly, večerní vaření, skoky podle velikosti a hodiny; navrhnout, co změřit zásuvkou.',
     'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 24. 12. 2026 každých 30 s, od 22. 12. každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
@@ -5718,6 +5787,7 @@ function analyzaPayload(now = Date.now()) {
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
       zapisy: kopie(state.bazenZapisy) },
     auta: typeof autaExport === 'function' ? autaExport() : null,
+    dum: { dny: dumDny(), po5min: kopie(state.dum5) },
     zaznamy: topeniExportZaznamy()
   };
 }
@@ -18561,6 +18631,7 @@ async function storeTopeniNacti() {
   const snap = storeDecode(r && r.result);
   if (snap && Array.isArray(snap.zaznamy)) topeniObnov(snap);
   if (snap && snap.auta && typeof autaObnov === 'function') autaObnov(snap.auta);
+  if (snap && typeof dum5Obnov === 'function') dum5Obnov(snap.dum5);
   storeTopeniNacteno = true;
 }
 
@@ -18580,7 +18651,7 @@ async function storeTopeniUloz(konec = false) {
   await storeFetch(`/set/${encodeURIComponent(STORE_TOPENI_KEY)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
-    body: storeEncode({ at: Date.now(), zaznamy: z, voda: state.topeni.voda || [], auta: state.auta || null })
+    body: storeEncode({ at: Date.now(), zaznamy: z, voda: state.topeni.voda || [], auta: state.auta || null, dum5: state.dum5 || [] })
   });
   storeTopeniLast = otisk;
   return true;
