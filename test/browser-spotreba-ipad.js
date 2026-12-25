@@ -36,6 +36,12 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   tab.click();
   await wait(50);
   const slide = document.getElementById('spotrebaSlide');
+  // Nové karty jsou v celé obrazovce až dole
+  renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: null });
+  document.getElementById('pratKarta').hidden = false;
+  window.dispatchEvent(new Event('resize'));
+  await wait(50);
+  check('  kam mizí proud je pod tabulkou', document.getElementById('dumKarta').getBoundingClientRect().top > slide.querySelectorAll('.page > .sp-karta')[2].getBoundingClientRect().top, true);
   const r = slide.getBoundingClientRect();
   check('druhé klepnutí: přes celou obrazovku', [document.body.classList.contains('sp-cela'), Math.round(r.width) === innerWidth, Math.round(r.height) === innerHeight, r.top].join(' '), 'true true true 0');
   // Nahoře přehled 24 h / 7 dní (do 11/2026 na FVE) přes celou šířku, pod ním

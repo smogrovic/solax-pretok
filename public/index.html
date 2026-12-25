@@ -1281,6 +1281,14 @@
   .prat-pruh i{display:block;flex:1;}
   .prat-pruh .prat-nej{position:absolute;top:0;bottom:0;border:3px solid var(--navy);border-radius:8px;flex:none;}
   .prat-osa{display:flex;justify-content:space-between;font-size:11px;color:var(--grey-text);margin-top:5px;}
+  /* Kam mizí proud v domě */
+  .dum-pod{font-size:12.5px;color:var(--grey-text);text-align:center;margin-bottom:12px;}
+  .dum-pruh{display:flex;gap:2px;height:22px;margin-bottom:8px;}
+  .dum-pruh i{display:block;border-radius:4px;min-width:3px;}
+  .dum-radek{display:flex;align-items:center;gap:9px;font-size:14px;padding:5px 0;color:var(--navy);}
+  .dum-radek i{width:12px;height:12px;border-radius:4px;flex:none;}
+  .dum-radek b{margin-left:auto;white-space:nowrap;}
+  .dum-nad{font-size:13px;font-weight:700;color:var(--grey-text);margin-top:12px;padding-top:10px;border-top:1px solid rgba(44,62,80,0.08);}
   /* Měsíční shrnutí */
   .mes-hlava{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:16px;font-weight:700;color:var(--navy);}
   .mes-hlava button{border:0;background:var(--bg);color:var(--navy);width:38px;height:34px;border-radius:10px;font-size:20px;}
@@ -1738,6 +1746,8 @@
   body.sp-cela #spotrebaSlide .page > .sbal-btn,
   body.sp-cela #spotrebaSlide .page > .prehled-karta,
   body.sp-cela #spotrebaSlide .page > [data-sbal-obsah="sptabulka"]{grid-column:1 / -1;}
+  /* Rady a rozpad domu až dole vedle sebe, ať souhrn a graf zůstanou v jedné řadě */
+  body.sp-cela #pratKarta, body.sp-cela #dumKarta{order:5;}
   body.sp-cela .sp-graf text{font-size:11px;}
   .sp-bezi-stitek{font-size:9px;font-weight:700;font-style:normal;color:var(--orange-dark);margin-left:4px;}
   .sbal-btn[hidden]{display:none;}
@@ -3331,6 +3341,12 @@
         <div id="pratObsah"></div>
       </div>
 
+      <!-- Kam mizí proud v domě: průměrný den za 30 dní, změřené části a neměřený zbytek -->
+      <div class="card stats-card" id="dumKarta" data-emoji="🏠" hidden>
+        <div class="graph-title">Kam mizí proud v domě</div>
+        <div id="dumObsah"></div>
+      </div>
+
       <div class="card stats-card sp-karta" data-emoji="📊">
         <div class="graph-title" id="spSouhrnTitul">Posledních 12 měsíců</div>
         <div id="spSouhrn"></div>
@@ -4906,6 +4922,12 @@
 </div>
 
 <script>
+// ---------- Barvy spotřebičů (paleta 3 „Jemné tóny", výběr uživatele 25. 12. 2026) ----------
+// Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
+// modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
+const BARVY = { topeni: '#465799', voda: '#658aca', voda2: '#b2c5e5', bazen: '#50cbd5', solinator: '#02859d', bmw: '#ba6859', bmwSv: '#e3c3bd',
+  vw: '#d9ab5c', vwSv: '#ecd5ae', sauna: '#7c4903', pracky: '#a783c9', zbytek: '#64748b' };
+
 // Přihlášení vypršelo nebo bylo zrušené: server u /api vrátí 401 s X-Prihlaseni —
 // appka se znovu načte a server místo ní ukáže přihlašovací stránku.
 // Uloženou kopii appky (service worker) je přitom potřeba zahodit, jinak by se
@@ -5867,7 +5889,7 @@ const BARVA_SLUNCE = '#e3a900', BARVA_VT = '#c0392b';
 const FVE_PANELS = [
   { h: 72, label: 'Výkon FVE (kW)', draw: panelPv },
   { h: 60, label: 'Baterie (%)', draw: panelSoc },
-  { h: 60, label: 'Wallbox (kW)', draw: panelWbPower },
+  { h: 60, label: 'Wallbox (kW)', draw: (ctx, g) => panelWbPower(ctx, g, true) },
   { h: 72, label: 'Přetok (kW)', draw: panelFeedin },
   { h: 86, label: 'Bojlery (°C)', draw: panelBoilers }
 ];
@@ -6827,11 +6849,11 @@ const timelineCanvas = document.getElementById('timelineChart');
 const timelineLegendEl = document.getElementById('timelineLegend');
 const TIMELINE_BASE_KEYS = ['shelly', 'pool', 'solinator', 'wallbox', 'sauna'];
 const TIMELINE_BASE = {
-  shelly: { label: 'Bojler', color: '#e5534b' },
-  pool: { label: 'Bazén', color: '#3b82c4' },
-  solinator: { label: 'Solinátor', color: '#7a9e2f' },
-  wallbox: { label: 'Wallbox', color: '#f5933d' },
-  sauna: { label: 'Sauna', color: '#8c6239' }
+  shelly: { label: 'Bojler', color: BARVY.voda },
+  pool: { label: 'Bazén', color: BARVY.bazen },
+  solinator: { label: 'Solinátor', color: BARVY.solinator },
+  wallbox: { label: 'BMW i5', color: BARVY.bmw },
+  sauna: { label: 'Sauna', color: BARVY.sauna }
 };
 // Solinátor byl zeleně a sauna fialově — jenže od sjednocení barev má na téže ose
 // zelenou Ložnice a fialovou Obývák a v legendě to byly prakticky stejné puntíky
@@ -7109,7 +7131,7 @@ window.addEventListener('scroll', tlTipSchovej, true);
 // stejná osa jako na Přehledu (0:00–24:00, Dnes a Včera). Kreslí se z týchž
 // `timelineData`, takže se nic nepočítá ani neukládá dvakrát.
 const obehCanvas = document.getElementById('obehTimeline');
-const OBEH_LANE = { key: 'obeh', label: 'Oběhové čerpadlo', color: '#18a999' };
+const OBEH_LANE = { key: 'obeh', label: 'Oběhové čerpadlo', color: BARVY.voda };
 
 // Rozvrh se vypisuje z TÝCHŽ časů, podle kterých server spíná (chodí ve snapshotu).
 // Ručně opsaný text by se dřív nebo později rozešel se skutečností.
@@ -10424,7 +10446,7 @@ function saveWbDaysLocal() { dnySave('wbDays', wbDaysData); }
 function loadWbDaysLocal() { return dnyLoad('wbDays'); }
 // ---- VW ze zásuvky (Shelly Plug M Gen3): výkon, dnes a 7 dní ----
 let vwZasData = null;
-let vwZasHistory = [];          // { t, w } — výkon zásuvky VW pro graf (oranžová čára)
+let vwZasHistory = [];          // { t, w } — výkon zásuvky VW pro graf
 function renderVwZas() {
   const d = vwZasData;
   const el = id => document.getElementById(id);
@@ -10929,9 +10951,9 @@ function wbFooter(g) {
   wbEnergyTotalEl.textContent = g.live ? '' : panRozsah(g);
 }
 
-// Dvě čáry v jednom grafu: modrá BMW i5 (wallbox), oranžová VW (zásuvka)
-const WB_BARVA_BMW = '#2f6fdb', WB_BARVA_VW = '#f5933d';
-function panelWbPower(ctx, g) {
+// Dvě čáry v jednom grafu: cihlová BMW i5 (wallbox), písková VW (zásuvka)
+const WB_BARVA_BMW = BARVY.bmw, WB_BARVA_VW = BARVY.vw;
+function panelWbPower(ctx, g, sNadpisem = false) {
   const bmw = panPts(wallboxHistory, g, p => typeof p.w === 'number');
   const vw = panPts(vwZasHistory, g, p => typeof p.w === 'number');
   if (bmw.length < 2 && vw.length < 2) return panPrazdny(ctx, g);
@@ -10940,12 +10962,13 @@ function panelWbPower(ctx, g) {
   const y = panY(g, 0, max * 1.17);      // nahoře místo na popisek
   panNula(ctx, g, y(0));
   if (vw.length >= 2) g.clip(() => drawSmoothArea(ctx, vw, p => p.w / 1000, g.x, y, {
-    half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(245,147,61,0.16)'
+    half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(217,171,92,0.2)'
   }));
   if (bmw.length >= 2) g.clip(() => drawSmoothArea(ctx, bmw, p => p.w / 1000, g.x, y, {
-    half: 5, baseV: 0, stroke: WB_BARVA_BMW, fill: 'rgba(47,111,219,0.14)'
+    half: 5, baseV: 0, stroke: WB_BARVA_BMW, fill: 'rgba(186,104,89,0.16)'
   }));
-  // Popisek osy uvnitř plochy vlevo
+  // Popisek osy uvnitř plochy vlevo; na FVE je tam název panelu, číslo patří na osu jako jinde
+  if (sNadpisem) return panOsaY(ctx, g, [[max, panCis(max)], [0, '0']], y);
   ctx.fillStyle = PAN_GREY;
   ctx.textAlign = 'left';
   ctx.fillText(panCis(max) + ' kW', g.padL + 4, g.top + 9);
@@ -11036,7 +11059,7 @@ function renderWbModeLegend() {
 // ---------- Režimy wallboxu: barvy, dráhy a jejich historie ----------
 
 // FAST je červený (bere ze sítě), oranžová zbyla na dráhu „připojeno"
-const WB_MODE_COLORS = { plugged: '#f5933d', bmw: '#2f6fdb', vw: '#f5933d', bmwOn: '#a9c3f2', vwOn: '#fbd0a4', fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: 'rgba(44,62,80,0.35)' };
+const WB_MODE_COLORS = { plugged: BARVY.bmwSv, bmw: BARVY.bmw, vw: BARVY.vw, bmwOn: BARVY.bmwSv, vwOn: BARVY.vwSv, fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: 'rgba(44,62,80,0.35)' };
 const wbModeLegendEl = document.getElementById('wbModeLegend');
 let wbModeHistoryData = [];
 
@@ -12479,13 +12502,13 @@ async function maybeRestoreSaunaDays(server, local) {
 // Do října 2026 jsou měsíce přepsané z ruční tabulky, další skládá server sám.
 let spotrebaData = null;
 const SP_DILY = [
-  { k: 'zbytek', popis: 'Dům (zbytek)', barva: '#5d6d7e' },
-  { k: 'pracky', popis: 'Pračka + sušička', barva: '#9aa7b5' },
-  { k: 'tcTopeni', popis: 'TČ topení', barva: '#d9703f' },
-  { k: 'voda', popis: 'Teplá voda', barva: '#0f8f86' },
-  { k: 'auto', popis: 'Auto', barva: '#8e6bd1' },
-  { k: 'bazen', popis: 'Bazén', barva: '#5aa9e6' },
-  { k: 'sauna', popis: 'Sauna', barva: '#7a5230' }
+  { k: 'zbytek', popis: 'Dům (zbytek)', barva: BARVY.zbytek },
+  { k: 'tcTopeni', popis: 'TČ topení', barva: BARVY.topeni },
+  { k: 'voda', popis: 'Teplá voda', barva: BARVY.voda },
+  { k: 'sauna', popis: 'Sauna', barva: BARVY.sauna },
+  { k: 'bazen', popis: 'Bazén', barva: BARVY.bazen },
+  { k: 'pracky', popis: 'Pračka + sušička', barva: BARVY.pracky },
+  { k: 'auto', popis: 'Auta', barva: BARVY.bmw }
 ];
 // `loni` = pod číslem srovnání se stejným měsícem loni; `fmt` = jiný než kWh formát
 const SP_SLOUPCE = [
@@ -13346,6 +13369,45 @@ function renderPrat() {
     termEl('div', 'prat-pod', !nej ? 'nízký tarif' : nej.slunce >= 0.1 ? `slunce pokryje asi ${Math.round(nej.slunce * 10) * 10} %` : nej.nizky ? 'nízký tarif' : 'z větší části nízký tarif'), pruh, osa);
 }
 
+// ---------- Kam mizí proud v domě (Spotřeba) ----------
+function renderDum(o) {
+  const karta = document.getElementById('dumKarta'), obal = document.getElementById('dumObsah');
+  if (!karta) return;
+  const ma = !!o && typeof o.zbytek === 'number';
+  karta.hidden = !ma;
+  if (!ma) return;
+  const c = v => v.toFixed(1).replace('.', ',').replace(/,0$/, ''), kwh = v => c(v) + ' kWh';
+  const casti = [['Neměřený zbytek', o.zbytek, BARVY.zbytek], ['Topení', o.topeni, BARVY.topeni], ['Teplá voda', o.voda, BARVY.voda], ['Sauna', o.sauna, BARVY.sauna],
+    ['Pračka + sušička', o.pracky, BARVY.pracky], ['Oběh, televize, světla', o.obeh + o.tv + o.svetla, '#b3bcc7']].filter(x => x[1] >= 0.1);
+  const pruh = termEl('div', 'dum-pruh');
+  const radek = (text, hodnota, barva) => {
+    const r = termEl('div', 'dum-radek');
+    if (barva) { const i = termEl('i'); i.style.background = barva; r.appendChild(i); }
+    r.appendChild(termEl('span', '', text));
+    r.appendChild(termEl('b', '', hodnota));
+    return r;
+  };
+  for (const [, v, barva] of casti) { const i = termEl('i'); i.style.background = barva; i.style.flex = String(v); pruh.appendChild(i); }
+  const den = d => termDatumCz(d).replace(/ \d{4}$/, '');
+  const deti = [termEl('div', 'dum-pod', `průměrný den ${den(o.od)} – ${den(o.do)}, bez aut a bazénu`), pruh, ...casti.map(x => radek(x[0], kwh(x[1]), x[2])),
+    termEl('div', 'dum-nad', 'Neměřený zbytek'), radek(`Stálý odběr (asi ${o.stalyW} W)`, kwh(o.staly)), radek('Večer 18–21 h navíc', kwh(o.vecer)), radek('Ostatní přes den', kwh(o.ostatni))];
+  if (o.kontrola) deti.push(termEl('div', 'dum-nad', `Topení, posledních ${o.kontrola.dnu} dní`), radek('Skutečně', kwh(o.kontrola.skutecne) + '/den'), radek('Podle venkovní teploty', kwh(o.kontrola.cekano) + '/den'));
+  obal.replaceChildren(...deti);
+}
+let dumNactenoV = 0;
+async function nactiDum() {
+  if (rezimApky !== 'full' || Date.now() - dumNactenoV < 3600000) return;
+  dumNactenoV = Date.now();
+  try {
+    const r = await fetch('/api/spotreba/dum');
+    renderDum(r.ok ? await r.json() : null);
+  } catch { dumNactenoV = 0; }     // zkusí se při dalším otevření stránky
+}
+// Stahuje se, až když je stránka Spotřeba vidět (nejvýš jednou za hodinu)
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(z => { if (z.some(x => x.isIntersecting)) nactiDum(); }).observe(document.getElementById('spotrebaSlide'));
+}
+
 // ---------- Měsíční shrnutí (Spotřeba) ----------
 let mesicniM = null;
 const MESICE_NAZVY = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
@@ -13808,7 +13870,7 @@ function renderBoilerPower() {
 }
 
 // Barvy a legenda bojlerů (panel teplot v grafu na stránce FVE)
-const BOILER_COLORS = { b1: '#0f8f86', b2: '#7accc5' };
+const BOILER_COLORS = { b1: BARVY.voda, b2: BARVY.voda2 };
 const boilerLegendEl = document.getElementById('boilerLegend');
 let boilerHistory = [];
 

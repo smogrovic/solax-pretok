@@ -2098,6 +2098,28 @@ function dumDny() {
   }
   return out;
 }
+// Karta „Kam mizí proud v domě" (Spotřeba): průměrný den z posledních 30 celých dnů
+const DUM_KARTA_DNU = 30;
+function dumSouhrn(now = Date.now()) {
+  const dnes = pragueDateString(now), dny = dumDny().filter(o => o.d < dnes).slice(-DUM_KARTA_DNU);
+  if (dny.length < 5) return null;
+  const pr = k => Math.round(dny.reduce((a, o) => a + (o[k] || 0), 0) / dny.length * 10) / 10;
+  const od = dny[0].d, okno = new Set(dny.map(o => o.d));
+  const hod = state.topeni.zaznamy.filter(z => typeof z.dumW === 'number' && okno.has(pragueDateString(z.t)));
+  const prumH = (a, b) => { const x = hod.filter(z => { const h = pragueTime(z.t).hour; return h >= a && h < b; }).map(dumBezZnamych); return x.length ? x.reduce((s, v) => s + v, 0) / x.length : 0; };
+  // Stálý odběr = spodních 5 % (tehdy čerpadlo stojí a nikdo nic nepouští); po 5 min, až jich bude týden
+  const po5 = (state.dum5 || []).filter(r => r.d < dnes && r.d >= od).flatMap(r => r.w.filter(v => v !== null));
+  const rada = (po5.length >= 7 * 200 ? po5 : hod.map(dumBezZnamych)).sort((a, b) => a - b);
+  const zbytek = pr('zbytekKwh'), stalyW = rada[Math.floor(rada.length * 0.05)];
+  const staly = Math.min(zbytek, Math.round(stalyW * 24 / 100) / 10);
+  // Večer navíc proti hodinám těsně předtím a potom (topení se tím z velké části odečte)
+  const vecer = Math.min(zbytek - staly, Math.max(0, Math.round((prumH(18, 21) - (prumH(15, 18) + prumH(21, 23)) / 2) * 3 / 100) / 10));
+  const tyden = dny.slice(-7).filter(o => typeof o.topeniCekanoKwh === 'number'), p7 = k => Math.round(tyden.reduce((a, o) => a + o[k], 0) / tyden.length * 10) / 10;
+  return { od, do: dny[dny.length - 1].d, dnu: dny.length, zbytek, topeni: pr('topeniKwh'), voda: Math.round((pr('vodaKwh') + pr('bojleryKwh')) * 10) / 10,
+    sauna: pr('saunaKwh'), pracky: pr('prackyKwh'), obeh: pr('obehKwh'), tv: pr('tvKwh'), svetla: pr('svetlaKwh'),
+    stalyW: Math.round(stalyW / 10) * 10, staly, vecer, ostatni: Math.max(0, Math.round((zbytek - staly - vecer) * 10) / 10),
+    kontrola: tyden.length >= 3 ? { dnu: tyden.length, skutecne: p7('topeniKwh'), cekano: p7('topeniCekanoKwh') } : null };
+}
 function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.now()) {
   const t = state.topeni;
   const hodina = Math.floor(now / 3600000) * 3600000;   // Praha má celé hodiny posunu
@@ -4843,6 +4865,11 @@ app.get('/api/spotreba/mesic', (req, res) => {
   const m = String((req.query && req.query.m) || '');
   const o = /^\d{4}-\d{2}$/.test(m) ? mesicShrnuti(m) : null;
   if (!o) return res.status(404).json({ error: 'Pro tenhle měsíc nejsou data.' });
+  res.json(o);
+});
+app.get('/api/spotreba/dum', (req, res) => {
+  const o = dumSouhrn();
+  if (!o) return res.status(404).json({ error: 'Zatím málo dat.' });
   res.json(o);
 });
 const MESICE_CZ = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];

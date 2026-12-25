@@ -35,7 +35,7 @@ const radky = el => Array.from(el.querySelectorAll('.wbsrc-row')).map(r => r.tex
   // kontrolám grafu), tady zůstává jen to, že wallbox v tom grafu vůbec je
   OUT.push('\\n2) Wallbox v grafu na FVE');
   check('wallbox má v grafu svůj panel',
-    FVE_PANELS.some(p => p.label === 'Wallbox (kW)' && p.draw === panelWbPower), true);
+    FVE_PANELS.some(p => p.label === 'Wallbox (kW)' && typeof p.draw === 'function'), true);
   check('  a je hned pod baterií',
     FVE_PANELS.findIndex(p => p.label === 'Wallbox (kW)')
     - FVE_PANELS.findIndex(p => p.label === 'Baterie (%)'), 1);

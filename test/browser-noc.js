@@ -92,6 +92,12 @@ setTimeout(async () => {
   pratKlic = ''; renderPrat();
   check('karta s pruhem dne', document.getElementById('pratKarta').hidden + ' ' + document.querySelectorAll('.prat-pruh i:not(.prat-nej)').length, 'false 24');
 
+  R.push('\\n5b) Kam mizí proud v domě');
+  renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: { dnu: 7, skutecne: 15.7, cekano: 14 } });
+  const dr = [...document.querySelectorAll('#dumObsah .dum-radek')].map(r => r.textContent);
+  check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Neměřený zbytek22,5 kWh | Topení18,3 kWh | Teplá voda6,6 kWh | Sauna6 kWh | Pračka + sušička0,3 kWh | Stálý odběr (asi 500 W)12 kWh | Večer 18–21 h navíc2,2 kWh | Ostatní přes den8,3 kWh | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');
+  renderDum(null); check('  bez dat karta není', document.getElementById('dumKarta').hidden, true);
+
   R.push('\\n6) Měsíční shrnutí');
   spotrebaData = { mesice: [{ m: '2026-11' }, { m: '2026-12' }, { m: '2027-01', bezi: true }] };
   odpoved = { m: '2026-12', bezi: false, naklady: 6240, zaloha: 4500, celkova: 1750, sit: 1610, zeSlunce: 140, zmena: -4, topeniVoda: 890, auto: 284, i5: 210, vw: 74, i5Km: 1050, sauna: 160, saunCelkem: 9, bazen: 0, pracky: 20, nejDen: { d: '2026-12-19', kc: 318 } };

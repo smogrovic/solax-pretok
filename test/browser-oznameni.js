@@ -14,7 +14,7 @@ const check = (jmeno, got, want) => {
 let dotazy = [];
 window.fetch = async (url, init) => {
   const telo = init && init.body ? JSON.parse(init.body) : null;
-  dotazy.push({ url, telo });
+  if (!String(url).startsWith('/api/spotreba/')) dotazy.push({ url, telo });     // karta domu se na iPadu načítá sama
   const d = url === '/api/oznameni' ? { ok: true, oznameni: { id: 'o_novy', text: telo.text, od: 1 } } : { ok: true };
   return { ok: true, status: 200, json: async () => d };
 };

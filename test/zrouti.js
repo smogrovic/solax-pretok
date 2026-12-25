@@ -3,7 +3,7 @@ const { between, fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('žrouti v domě');
 const CODE = [fn('function pragueTime('), fn('function pragueDateString('), fn('function topeniTcDny('),
   between('// ---- Žrouti v domě', 'function topeniVzorek(')].join('\n');
-const build = state => ({ state, ...new Function('state', CODE + '\n; return { dum5Vzorek, dum5Obnov, dumDny, dumBezZnamych };')(state) });
+const build = state => ({ state, ...new Function('state', 'app', CODE + '\n; return { dum5Vzorek, dum5Obnov, dumDny, dumBezZnamych, dumSouhrn };')(state, { get() {} }) });
 const MIN = 60000, H = 60 * MIN, T = Date.UTC(2026, 11, 26, 7);   // 8:00 v Praze
 
 nadpis('Po pěti minutách');
@@ -38,6 +38,11 @@ nadpis('Dům po dnech');
   check('  části', [o[0].saunaKwh, o[0].prackyKwh, o[0].tvKwh, o[0].vodaKwh].join(' '), '6 2.4 1.2 6');
   check('topení sedí s teplotou', Math.abs(o[5].topeniCekanoKwh - o[5].topeniKwh) < 2, true);
   check('  den, kdy topilo o 10 kWh víc, je vidět', o[13].topeniKwh - o[13].topeniCekanoKwh > 6, true);
+  const k = h.dumSouhrn(Date.UTC(2026, 11, 20));
+  check('karta: průměrný den', [k.dnu, k.zbytek, k.sauna, k.voda, k.pracky].join(' '), '14 21.6 6 6 2.4');
+  check('  rozpad zbytku sedí na součet', Math.abs(k.staly + k.vecer + k.ostatni - k.zbytek) < 0.11, true);
+  check('  topení za týden a podle teploty', k.kontrola.dnu + ' ' + (k.kontrola.skutecne > 0 && k.kontrola.cekano > 0), '7 true');
+  check('  málo dní → nic', h.dumSouhrn(Date.UTC(2026, 11, 4)), 'null');
   zaznamy.splice(0, 5);
   check('den s dírou se nepočítá', h.dumDny().length, 13);
   check('  bez dat z TČ taky ne', build({ topeni: { zaznamy }, tcSpotreba: { dny: [] } }).dumDny().length, 0);
