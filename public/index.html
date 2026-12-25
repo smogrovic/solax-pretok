@@ -4382,8 +4382,9 @@
            bojlery, wallbox, bazén, síť, pračka + sušička). Hlavní je topení a sauna. -->
       <button class="ne-zuzka sbal-btn jen-full" data-sbal="analyza" type="button" aria-expanded="false">Data k analýze<i>▾</i></button>
       <div class="ne-zuzka card stats-card jen-full" id="analyzaKarta" data-sbal-obsah="analyza">
-        <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až dva roky zpátky). Tlačítkem se zkopíruje všechno najednou i s návodem pro AI — pošli to Claudovi.</div>
+        <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až dva roky zpátky). Zkopírují se zkrácená data i s návodem pro AI, vejdou se do zprávy Claudovi. Úplná data pošli jen jako soubor v příloze.</div>
         <button class="sbal-btn" id="analyzaKopirBtn" type="button">Zkopírovat data k analýze<i id="analyzaStav">▾</i></button>
+        <button class="sbal-btn" id="analyzaSouborBtn" type="button">Stáhnout úplná data (soubor)<i id="analyzaSouborStav">▾</i></button>
         <textarea class="diag-zaloha" id="analyzaZaloha" readonly hidden></textarea>
 
         <div class="graph-title">Topení a teplota v domě</div>
@@ -9127,6 +9128,16 @@ function renderAquareaSpotreba(el) {
 // Stáhne JSON s daty i aplikací (server vynechá hesla a přihlášení). Obnova posílá
 // jen data — kód appky běží z GitHubu a odsud se nepřepisuje.
 const zalohaHintEl = document.getElementById('zalohaHint');
+function stahniSoubor(blob, jm) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = jm;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 async function zalohaStahni() {
   zalohaHintEl.textContent = 'Připravuji zálohu…';
   try {
@@ -9135,14 +9146,7 @@ async function zalohaStahni() {
     if (!res.ok) throw new Error('Server zálohu nevydal (HTTP ' + res.status + ').');
     const blob = await res.blob();
     const jm = (/filename="([^"]+)"/.exec(res.headers.get('Content-Disposition') || '') || [])[1] || 'smghome-zaloha.zip';
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = jm;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    stahniSoubor(blob, jm);
     zalohaHintEl.textContent = `Staženo: ${jm} (${Math.round(blob.size / 1024)} kB).`;
   } catch (err) {
     zalohaHintEl.textContent = err.message;
@@ -12256,7 +12260,7 @@ async function analyzaZkopiruj() {
       const r = await fetch('/api/analyza', { headers: { 'X-Auth-Token': authToken } });
       if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      return JSON.stringify(await r.json(), null, 1);
+      return JSON.stringify(await r.json());
     });
   } catch {
     if (zamceno) setLocked(true);
@@ -12278,6 +12282,20 @@ async function analyzaZkopiruj() {
   }
 }
 if (analyzaKopirBtnEl) analyzaKopirBtnEl.addEventListener('click', analyzaZkopiruj);
+// Úplná data (přes milion znaků) jen jako soubor — do textu zprávy se nevejdou
+async function analyzaSoubor() {
+  const st = document.getElementById('analyzaSouborStav');
+  st.textContent = 'stahuji…';
+  try {
+    const r = await fetch('/api/analyza?vse=1', { headers: { 'X-Auth-Token': authToken } });
+    if (r.status === 401) { setLocked(true); st.textContent = 'zamčeno'; return; }
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const blob = await r.blob();
+    stahniSoubor(blob, 'smghome-data-' + new Date().toLocaleDateString('sv') + '.json');
+    st.textContent = `staženo, ${Math.max(1, Math.round(blob.size / 1024))} kB`;
+  } catch { st.textContent = 'nestáhlo se'; }
+}
+document.getElementById('analyzaSouborBtn').addEventListener('click', analyzaSoubor);
 
 // Kamery: naučené snímky do schránky (stejný postup jako data k analýze)
 async function kamUceniZkopiruj() {

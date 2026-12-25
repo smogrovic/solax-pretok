@@ -5818,9 +5818,122 @@ function analyzaPayload(now = Date.now()) {
     zaznamy: topeniExportZaznamy()
   };
 }
+// Zkrácený balíček do schránky: celý má přes milion znaků a do konverzace s AI se nevejde.
+// Tabulky místo opakovaných názvů polí, časy v Praze, zaokrouhleno, podrobně jen poslední
+// týdny. Když je to pořád moc, ubírají se dny hodinových záznamů. Celé: `?vse=1`.
+const ANALYZA_MAX_ZNAKU = 200000, ANALYZA_DNU = [30, 21, 14, 10, 7];
+const ANALYZA_VYNECHAT = new Set(['n', 't', 'b1W', 'slunceNahore', 'topeniW', 'copOdhad', 'tcNadrzNarust', 'pokojeVlhkost']);
+function analyzaCislo(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return v;
+  if (v > 1e12) {
+    const { hour, minute } = pragueTime(v), p = x => String(x).padStart(2, '0');
+    return pragueDateString(v) + ' ' + p(hour) + ':' + p(minute);
+  }
+  const a = Math.abs(v), d = a >= 100 ? 1 : a >= 10 ? 10 : 1000;
+  return Math.round(v * d) / d;
+}
+function analyzaZaokr(x) {
+  if (Array.isArray(x)) return x.map(analyzaZaokr);
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, analyzaZaokr(v)]));
+  return analyzaCislo(x);
+}
+// Pole objektů → { sloupce, radky: ['a,b,c'] }; sloupec samých nul se jen vyjmenuje
+function analyzaTabulka(pole) {
+  if (!Array.isArray(pole) || !pole.length) return [];
+  const ploche = pole.map(r => {
+    const o = {};
+    for (const [k, v] of Object.entries(r)) {
+      if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k2, v2] of Object.entries(v)) o[k + '.' + k2] = v2;
+      else o[k] = v;
+    }
+    return o;
+  });
+  const vse = [...new Set(ploche.flatMap(o => Object.keys(o)))];
+  const nulove = vse.filter(k => ploche.every(o => o[k] === 0));
+  const sloupce = vse.filter(k => !nulove.includes(k) && ploche.some(o => o[k] !== null && o[k] !== undefined));
+  const bunka = v => (v === null || v === undefined ? '' : typeof v === 'object' ? JSON.stringify(analyzaZaokr(v)).replace(/,/g, ';')
+    : v === true ? '1' : v === false ? '0' : String(analyzaCislo(v)).replace(/,/g, ';'));
+  return { sloupce: sloupce.join(','), ...(nulove.length ? { samaNula: nulove.join(',') } : {}),
+    radky: ploche.map(o => sloupce.map(k => bunka(o[k])).join(',')) };
+}
+function analyzaKratce(p, now = Date.now()) {
+  const den = 86400000, z0 = p.zaznamy || [];
+  const denOd = n => pragueDateString(now - n * den);
+  const jeVykon = k => /W$|Wh$/.test(k);
+  const hodina = z => {
+    const o = { cas: pragueDateString(z.t) + ' ' + String(pragueTime(z.t).hour).padStart(2, '0') };
+    for (const [k, v] of Object.entries(z)) if (!ANALYZA_VYNECHAT.has(k)) o[k] = typeof v === 'number' && jeVykon(k) ? Math.round(v / 10) * 10 : v;
+    return o;
+  };
+  // Dny před hodinovými záznamy: průměr dne (nejvýš půl roku)
+  const poDnech = od => {
+    const dny = new Map();
+    for (const z of z0) {
+      if (z.t >= od || z.t < od - 180 * den) continue;
+      const d = pragueDateString(z.t);
+      if (!dny.has(d)) dny.set(d, { h: 0, s: {}, c: {} });
+      const r = dny.get(d);
+      r.h++;
+      const pridej = (k, v) => { if (typeof v === 'number') { r.s[k] = (r.s[k] || 0) + v; r.c[k] = (r.c[k] || 0) + 1; } };
+      for (const [k, v] of Object.entries(z)) {
+        if (ANALYZA_VYNECHAT.has(k)) continue;
+        if (v && typeof v === 'object') for (const [k2, v2] of Object.entries(v)) pridej(k + '.' + k2, v2);
+        else pridej(k, v);
+      }
+    }
+    return [...dny].map(([d, r]) => ({ d, hodin: r.h, ...Object.fromEntries(Object.keys(r.s).map(k => [k,
+      jeVykon(k) ? Math.round(r.s[k] / r.c[k]) : Math.round(r.s[k] / r.c[k] * 10) / 10])) }));
+  };
+  // Sauna: jen 60 posledních nahřívání a rozborů, křivka po 5 minutách u posledních 10
+  const sauny = (p.sauna.zaznamy || []).slice(-60);
+  const sauna = { ...p.sauna, zaznamy: sauny.map(({ body, ...o }, i) => {
+    if (i >= sauny.length - 10 && Array.isArray(body)) {
+      let posl = -99;
+      o.krivka = body.filter((b, j) => {
+        if (b.min - posl < 5 && j < body.length - 1) return false;
+        posl = b.min;
+        return true;
+      }).map(b => [Math.round(b.min), b.c, typeof b.w === 'number' ? Math.round(b.w / 10) * 10 : null]);
+    }
+    return analyzaZaokr(o);
+  }) };
+  if (p.sauna.analyza && Array.isArray(p.sauna.analyza.saunovani)) {
+    sauna.analyza = { ...analyzaZaokr(p.sauna.analyza), saunovani: analyzaTabulka(p.sauna.analyza.saunovani.slice(-60)) };
+  }
+  const nab = ((p.nabijeni && p.nabijeni.nabijeni) || []).slice(-60);
+  const auto = a => (a && Array.isArray(a.rady) ? {
+    pole: a.pole.map((x, i) => i + ' ' + x.nazev + (x.jednotka ? ' [' + x.jednotka + ']' : '') + ' = ' + x.ted),
+    rady: a.rady.filter(r => r[0] >= now - 14 * den).slice(-800).map(r => [analyzaCislo(r[0]).slice(5), r[1], analyzaCislo(r[2])].join(',')) } : a);
+  const od14 = denOd(14), od60 = denOd(60), od120 = denOd(120);
+  const po = (a, od) => analyzaTabulka((a || []).filter(x => x.d >= od));
+  const pevne = {
+    vytvoreno: p.vytvoreno,
+    topeni: { ...p.topeni, vodaDny: po(p.topeni.vodaDny, od60), tcDny: po(p.topeni.tcDny, od120) },
+    sauna,
+    spotreba: { ...p.spotreba, mesice: analyzaTabulka(p.spotreba.mesice) },
+    dny: Object.fromEntries(Object.entries(p.dny).map(([k, a]) => [k, po(a, od60)])),
+    nabijeni: { ...p.nabijeni, nabijeni: nab.map(({ krivka, ...o }, i) => analyzaZaokr(krivka && i >= nab.length - 10 ? { ...o, krivka } : o)) },
+    bazen: { ...p.bazen, dny: po(p.bazen.dny, od60), zapisy: analyzaTabulka(p.bazen.zapisy) },
+    auta: p.auta ? { i5: auto(p.auta.i5), vw: auto(p.auta.vw), zpravyDny: po(p.auta.zpravyDny, od14) } : null,
+    dum: { dny: po(p.dum.dny, od60), po5min: p.dum.po5min.filter(r => r.d >= od14).map(r => r.d + ': ' + r.w.map(v => (v === null ? '' : v)).join(',')) }
+  };
+  let out;
+  for (const dnu of ANALYZA_DNU) {
+    const od = now - dnu * den;
+    out = {
+      navod: [p.navod[0], 'FORMÁT: tohle je ZKRÁCENÝ balíček a tenhle odstavec má přednost před popisy níž. Tabulky jsou { sloupce, radky } = CSV: prázdno = neměřeno, samaNula = sloupce, kde byla celou dobu 0, čárka uvnitř hodnoty je nahrazená středníkem, 1/0 = ano/ne. Časy jsou už v Praze (YYYY-MM-DD HH:MM, u hodin `cas` = YYYY-MM-DD HH), ne v ms. `zaznamy` = po hodinách jen posledních ' + dnu + ' dní, výkony na 10 W; starší dny (nejvýš půl roku) jsou v `zaznamyDny` jako průměr dne (W × 24 / 1000 = kWh, hodin = kolik hodin má data). Vynechané: b1W = bojleryW − b2W, topeniW a copOdhad (spočítej podle `topeni.navod`), tcNadrzNarust, slunceNahore, vlhkost pokojů. Sauna: posledních 60 nahřívání, krivka = [minuta, °C, W] po 5 min jen u posledních 10. Nabíjení auta: posledních 60, křivka u posledních 10. Auta: `pole` = „pořadí název = teď“, `rady` = změny nejvýš za 14 dní „MM-DD HH:MM,pořadí,hodnota“. `dum.po5min` = 14 dní, „den: 288 hodnot“. Denní řady 60 dní, tepelné čerpadlo 120 dní, dál jsou měsíce ve `spotreba.mesice`. Když je potřeba víc, řekni uživateli, ať v appce stáhne úplná data jako soubor.', ...p.navod.slice(1)],
+      ...pevne,
+      zaznamyDny: analyzaTabulka(poDnech(od)),
+      zaznamy: analyzaTabulka(z0.filter(z => z.t >= od).map(hodina))
+    };
+    if (JSON.stringify(out).length <= ANALYZA_MAX_ZNAKU) break;
+  }
+  return out;
+}
 app.get('/api/analyza', (req, res) => {
   if (!requireAuth(req, res)) return;
-  res.json(analyzaPayload());
+  const p = analyzaPayload();
+  res.json(req.query && req.query.vse ? p : analyzaKratce(p));
 });
 // Do appky jen malé: pračka a sušička po dnech (karta Data k analýze)
 function prackyPayload() {

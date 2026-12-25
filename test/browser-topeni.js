@@ -141,6 +141,15 @@ setTimeout(async () => {
   check('  zkopírováno, nic se neoznačuje', /zkopírováno/.test(document.getElementById('analyzaStav').textContent) + ' ' + zal.hidden, 'true true');
   window.fetch = puvodniFetch;
 
+  // Úplná data jen jako soubor
+  let jmeno = '', vseUrl = '';
+  const klik = HTMLAnchorElement.prototype.click, fetch0 = window.fetch;
+  HTMLAnchorElement.prototype.click = function () { jmeno = this.download; };
+  window.fetch = async u => { vseUrl = u; return new Response('{}'); };
+  await analyzaSoubor();
+  HTMLAnchorElement.prototype.click = klik; window.fetch = fetch0;
+  check('úplná data jako soubor', vseUrl + ' ' + jmeno.replace(/[0-9]/g, '9'), '/api/analyza?vse=1 smghome-data-9999-99-99.json');
+
   odpoved = { status: 500, data: {} };
   await analyzaZkopiruj();
   check('chyba serveru se řekne', document.getElementById('analyzaStav').textContent, 'nestáhlo se');

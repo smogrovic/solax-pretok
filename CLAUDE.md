@@ -15,6 +15,9 @@
   (`state.wbNabijeni`, od 13. 12. 2026: FVE / NT / VT po hodinách – k analýze, kdy nabíjet), s návodem pro AI. Hlavní
   analýzy jsou topení domu a náběh + spotřeba sauny. Nové měřené veličiny přidávej sem
   (`topeniVzorek`) a popiš je v `analyzaNavod`.
+  **Do schránky jde zkrácený balíček** (`analyzaKratce`, strop 200 tis. znaků, od 25. 12. 2026; celý s 1,5 mil. se nevešel do konverzace):
+  tabulky CSV, po hodinách posledních 7–30 dní, starší po dnech. Úplná data (`/api/analyza?vse=1`, tlačítko „Stáhnout úplná data“)
+  jen jako soubor v příloze a číst je skriptem, ne do kontextu. Nové řady přidané do `analyzaPayload` zkrátit i v `analyzaKratce`.
 - **Pračka a sušička:** Shelly PM Mini Gen3 (`PRACKA_DEVICE_ID`, `SUSICKA_DEVICE_ID`), spotřeba
   z počítadla v měřáku. Ve Spotřebě vlastní sloupec, odečtený ze zbytku domu; historie (sušička od 12/2024, pračka od 1/2025,
   do 13. 12. 2026) je v `data/pracky-historie.json` (export z appky Shelly).
