@@ -21,7 +21,7 @@
     --green:#3fb950;
     --red:#e5534b;
     /* Odkud je proud — stejně ve všech grafech: slunce, nízký a vysoký tarif; teplá voda */
-    --slunce:#e3a900; --slunce-text:#9a7300;
+    --slunce:#f0a020; --slunce-text:#a36d16; --pretok-text:#64811e;
     --nt:#79b4e3; --nt-text:#3277ad;
     --vt:#c0392b;
   }
@@ -1689,7 +1689,7 @@
   .sp-leg em{font-style:normal;color:var(--grey-text);font-size:12px;min-width:34px;text-align:right;}
   .sp-sit{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);font-size:13px;color:var(--grey-text);flex-wrap:wrap;}
   .sp-sit b{font-weight:700;}
-  .sp-sit .s{color:var(--red);} .sp-sit .p{color:var(--slunce-text);}
+  .sp-sit .s{color:var(--red);} .sp-sit .p{color:var(--slunce-text);} .sp-sit .o{color:var(--pretok-text);}
   .sp-vyuct{margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);}
   .sp-vyuct-h{font-size:12px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px;}
   .sp-vyuct .sp-doplatek{color:var(--red);} .sp-vyuct .sp-preplatek{color:var(--green);}
@@ -1716,9 +1716,8 @@
   .sp-tabulka tr.sp-skupiny th{font-size:9px;letter-spacing:.06em;color:var(--navy);text-align:center;border-bottom:2px solid rgba(44,62,80,0.12);padding:4px 6px;}
   .sp-tabulka tr.sp-skupiny th + th{border-left:1px solid rgba(44,62,80,0.08);}
   .sp-tabulka tr.sp-bezi td{font-style:italic;opacity:.75;}
-  .sp-tabulka .c-celk{color:var(--red);} .sp-tabulka .c-or{color:var(--orange-dark);}
-  .sp-tabulka .c-voda{color:#2f8fd8;} .sp-tabulka .c-vodas{color:#5aa9e6;font-size:11px;}
-  .sp-tabulka .c-sit{color:var(--red);} .sp-tabulka .c-pre{color:var(--green);}
+  /* Barvy sloupců dělá spBarvySloupcu z BARVY, ať sedí s grafy */
+  .sp-tabulka .c-vodas{font-size:11px;}
   .sp-tabulka .c-dum{font-weight:700;}
   .sp-statky{margin-top:6px;}
   .sp-statky .stat-row span:first-child{min-width:0;}
@@ -4925,8 +4924,9 @@
 // ---------- Barvy spotřebičů (paleta 3 „Jemné tóny", výběr uživatele 25. 12. 2026) ----------
 // Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
 // modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
-const BARVY = { topeni: '#465799', voda: '#658aca', voda2: '#b2c5e5', bazen: '#50cbd5', solinator: '#02859d', bmw: '#ba6859', bmwSv: '#e3c3bd',
-  vw: '#d9ab5c', vwSv: '#ecd5ae', sauna: '#7c4903', pracky: '#a783c9', zbytek: '#64748b' };
+const BARVY = { topeni: '#3952a1', voda: '#5892d8', voda2: '#acc9ec', bazen: '#37c3cc', solinator: '#058191', auta: '#b54b77',
+  bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#94602c', pracky: '#ae78e4', zbytek: '#64748b',
+  pretok: '#9dc92f', baterie: '#1f9a55', sit: '#e5534b' };
 
 // Přihlášení vypršelo nebo bylo zrušené: server u /api vrátí 401 s X-Prihlaseni —
 // appka se znovu načte a server místo ní ukáže přihlašovací stránku.
@@ -5885,7 +5885,7 @@ const fveRangeEl = document.getElementById('fveRange');
 let fveChart = null;
 
 // Barvy proudu a vody (stejné jako --slunce, --vt v CSS)
-const BARVA_SLUNCE = '#e3a900', BARVA_VT = '#c0392b';
+const BARVA_SLUNCE = '#f0a020', BARVA_VT = '#c0392b';
 const FVE_PANELS = [
   { h: 72, label: 'Výkon FVE (kW)', draw: panelPv },
   { h: 60, label: 'Baterie (%)', draw: panelSoc },
@@ -5919,7 +5919,7 @@ function panelPv(ctx, g) {
   panNula(ctx, g, y(0));
   panOsaY(ctx, g, [[max, panCis(max)], [0, '0']], y);
   g.clip(() => drawSmoothArea(ctx, pts, p => p.pv, g.x, y, {
-    half: 3, baseV: 0, stroke: BARVA_SLUNCE, fill: 'rgba(227,169,0,0.18)'
+    half: 3, baseV: 0, stroke: BARVA_SLUNCE, fill: 'rgba(240,160,32,0.2)'
   }));
 }
 
@@ -5931,7 +5931,7 @@ function panelSoc(ctx, g) {
   // SOC sám nekmitá — klouzavý průměr by jen zaoblil reálné zlomy (např. ostrý
   // večerní pokles), takže tady vyhlazujeme jen tvarem křivky
   g.clip(() => drawSmoothArea(ctx, pts, p => p.soc, g.x, y, {
-    half: 0, baseV: 0, stroke: '#27ae60', fill: 'rgba(39,174,96,0.16)'
+    half: 0, baseV: 0, stroke: BARVY.baterie, fill: 'rgba(31,154,85,0.16)'
   }));
 }
 
@@ -5948,9 +5948,9 @@ function panelFeedin(ctx, g) {
   const radky = [[max, panCis(max)], [0, '0']];
   if (min < 0) radky.push([min, panCis(min)]);
   panOsaY(ctx, g, radky, y);
-  // Nad nulou přetok (slunce), pod nulou odběr ze sítě
+  // Nad nulou přetok, pod nulou odběr ze sítě
   g.clip(() => {
-    for (const [od, vyska, stroke, fill] of [[g.top - 20, y(0) - g.top + 20, BARVA_SLUNCE, 'rgba(227,169,0,0.18)'],
+    for (const [od, vyska, stroke, fill] of [[g.top - 20, y(0) - g.top + 20, BARVY.pretok, 'rgba(157,201,47,0.18)'],
       [y(0), g.top + g.h + 20 - y(0), BARVA_VT, 'rgba(192,57,43,0.14)']]) {
       ctx.save();
       ctx.beginPath();
@@ -10962,10 +10962,10 @@ function panelWbPower(ctx, g, sNadpisem = false) {
   const y = panY(g, 0, max * 1.17);      // nahoře místo na popisek
   panNula(ctx, g, y(0));
   if (vw.length >= 2) g.clip(() => drawSmoothArea(ctx, vw, p => p.w / 1000, g.x, y, {
-    half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(217,171,92,0.2)'
+    half: 5, baseV: 0, stroke: WB_BARVA_VW, fill: 'rgba(245,147,61,0.16)'
   }));
   if (bmw.length >= 2) g.clip(() => drawSmoothArea(ctx, bmw, p => p.w / 1000, g.x, y, {
-    half: 5, baseV: 0, stroke: WB_BARVA_BMW, fill: 'rgba(186,104,89,0.16)'
+    half: 5, baseV: 0, stroke: WB_BARVA_BMW, fill: 'rgba(47,111,219,0.14)'
   }));
   // Popisek osy uvnitř plochy vlevo; na FVE je tam název panelu, číslo patří na osu jako jinde
   if (sNadpisem) return panOsaY(ctx, g, [[max, panCis(max)], [0, '0']], y);
@@ -12508,29 +12508,48 @@ const SP_DILY = [
   { k: 'sauna', popis: 'Sauna', barva: BARVY.sauna },
   { k: 'bazen', popis: 'Bazén', barva: BARVY.bazen },
   { k: 'pracky', popis: 'Pračka + sušička', barva: BARVY.pracky },
-  { k: 'auto', popis: 'Auta', barva: BARVY.bmw }
+  { k: 'auto', popis: 'Auta', barva: BARVY.auta }
 ];
 // `loni` = pod číslem srovnání se stejným měsícem loni; `fmt` = jiný než kWh formát
 const SP_SLOUPCE = [
-  { k: 'celkova', popis: 'Celková', cls: 'c-celk', loni: true, sk: 'sp' },
-  { k: 'bazen', popis: 'Bazén', sk: 'sp' },
-  { k: 'sauna', popis: 'Sauna', cls: 'c-or', sk: 'sp' },
-  { k: 'auto', popis: 'Auto', sk: 'sp' },
-  { k: 'tcTopeni', popis: 'TČ topení', cls: 'c-or', loni: true, sk: 'sp' },
-  { k: 'tcVoda', popis: 'TČ voda', cls: 'c-vodas', sk: 'voda' },
-  { k: 'b1', popis: 'TČ dohřev bojler 1', cls: 'c-vodas', sk: 'voda' },
-  { k: 'b2', popis: 'Bojler 2 (přídavný)', cls: 'c-vodas', sk: 'voda' },
-  { k: 'voda', popis: 'Voda celkem', cls: 'c-voda', sk: 'voda' },
-  { k: 'pracky', popis: 'Pračka + sušička', cls: 'c-dum', sk: 'dum' },
-  { k: 'zbytek', popis: 'Dům zbytek', cls: 'c-dum', sk: 'dum' },
-  { k: 'sit', popis: 'Ze sítě', cls: 'c-sit', sk: 'sit' },
-  { k: 'pretok', popis: 'Přetok', cls: 'c-pre', sk: 'sit' },
-  { k: 'vyroba', popis: 'Výroba FVE', cls: 'c-pre', sk: 'fve' },
+  { k: 'celkova', popis: 'Celková', barva: '#2c3e50', loni: true, sk: 'sp' },
+  { k: 'bazen', popis: 'Bazén', barva: BARVY.bazen, sk: 'sp' },
+  { k: 'sauna', popis: 'Sauna', barva: BARVY.sauna, sk: 'sp' },
+  { k: 'auto', popis: 'Auto', barva: BARVY.auta, sk: 'sp' },
+  { k: 'tcTopeni', popis: 'TČ topení', barva: BARVY.topeni, loni: true, sk: 'sp' },
+  { k: 'tcVoda', popis: 'TČ voda', barva: BARVY.voda2, cls: 'c-vodas', sk: 'voda' },
+  { k: 'b1', popis: 'TČ dohřev bojler 1', barva: BARVY.voda2, cls: 'c-vodas', sk: 'voda' },
+  { k: 'b2', popis: 'Bojler 2 (přídavný)', barva: BARVY.voda2, cls: 'c-vodas', sk: 'voda' },
+  { k: 'voda', popis: 'Voda celkem', barva: BARVY.voda, sk: 'voda' },
+  { k: 'pracky', popis: 'Pračka + sušička', barva: BARVY.pracky, cls: 'c-dum', sk: 'dum' },
+  { k: 'zbytek', popis: 'Dům zbytek', barva: BARVY.zbytek, cls: 'c-dum', sk: 'dum' },
+  { k: 'sit', popis: 'Ze sítě', barva: BARVY.sit, sk: 'sit' },
+  { k: 'pretok', popis: 'Přetok', barva: BARVY.pretok, sk: 'sit' },
+  { k: 'vyroba', popis: 'Výroba FVE', barva: BARVA_SLUNCE, sk: 'fve' },
   { k: 'sobestacnost', popis: 'Sobě­stač­nost', fmt: 'pct', sk: 'fve' },
   { k: 'venku', popis: 'Venku', fmt: 'teplota', sk: 'poc' },
-  { k: 'naklady', popis: 'Náklady', fmt: 'kc', cls: 'c-sit', sk: 'kc' },
-  { k: 'uspora', popis: 'Ušetřeno FVE', fmt: 'kc', cls: 'c-pre', sk: 'kc' }
+  { k: 'naklady', popis: 'Náklady', barva: BARVY.sit, fmt: 'kc', sk: 'kc' },
+  { k: 'uspora', popis: 'Ušetřeno FVE', barva: BARVA_SLUNCE, fmt: 'kc', sk: 'kc' }
 ];
+// Barvy sloupců: pod nadpisem proužek přesně jako v grafu, čísla stejný odstín ztmavený, aby šla na bílé přečíst
+function spBarvaTextu(hex) {
+  const slozky = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const jas = t => {
+    const [r, g, b] = t.map(x => x / 255).map(x => x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  let t = slozky;
+  for (let k = 1; k > 0.3 && 1.05 / (jas(t) + 0.05) < 4.3; k -= 0.02) t = slozky.map(x => Math.round(x * k));
+  return 'rgb(' + t.join(',') + ')';
+}
+function spBarvySloupcu() {
+  if (document.getElementById('spBarvy')) return;
+  const st = document.createElement('style');
+  st.id = 'spBarvy';
+  st.textContent = SP_SLOUPCE.filter(c => c.barva).map(c => '.sp-tabulka td.s-' + c.k + '{color:' + spBarvaTextu(c.barva) + ';}'
+    + '.sp-tabulka th.s-' + c.k + '{box-shadow:inset 0 -4px 0 ' + c.barva + ';padding-bottom:9px;}').join('');
+  document.head.appendChild(st);
+}
 // Skupiny sloupců (řádek záhlaví nad nimi)
 const SP_SKUPINY = { sp: 'Spotřeba', voda: 'Teplá voda', dum: 'Dům', sit: 'Síť', fve: 'FVE', poc: 'Počasí', kc: 'Peníze' };
 const SP_SOUCTY = ['celkova', 'bazen', 'sauna', 'auto', 'tcTopeni', 'tcVoda', 'b1', 'b2', 'voda', 'pracky', 'zbytek', 'sit', 'pretok', 'vyroba', 'naklady', 'uspora'];
@@ -12772,7 +12791,7 @@ function renderSpotreba() {
   const sit = document.createElement('div');
   sit.className = 'sp-sit';
   sit.innerHTML = '<span>ze sítě <b class="s">' + spCislo(s12.sit) + ' kWh</b></span><span>z FVE <b class="p">'
-    + spCislo(Math.max(0, s12.celkova - s12.sit)) + ' kWh</b></span><span>přetok <b class="p">'
+    + spCislo(Math.max(0, s12.celkova - s12.sit)) + ' kWh</b></span><span>přetok <b class="o">'
     + spCislo(s12.pretok) + ' kWh</b></span>';
   souhrnEl.appendChild(sit);
   // Výroba, soběstačnost, peníze, teplota, loňsko
@@ -12929,6 +12948,7 @@ function renderSpotreba() {
   // Tabulka: nejnovější nahoře, součet 12 měsíců první
   const t = document.createElement('table');
   t.className = 'sp-tabulka';
+  spBarvySloupcu();
   // Dva řádky záhlaví: skupiny (Spotřeba, Teplá voda…) a pod nimi sloupce
   const skup = [];
   for (const c of SP_SLOUPCE) {
@@ -12936,12 +12956,12 @@ function renderSpotreba() {
     if (z && z.sk === c.sk) z.n++; else skup.push({ sk: c.sk, n: 1 });
   }
   let html = '<thead><tr class="sp-skupiny"><th></th>' + skup.map(g => '<th colspan="' + g.n + '" class="sk-' + g.sk + '">' + SP_SKUPINY[g.sk] + '</th>').join('')
-    + '</tr><tr><th></th>' + SP_SLOUPCE.map(c => '<th>' + c.popis + '</th>').join('') + '</tr></thead><tbody>';
+    + '</tr><tr><th></th>' + SP_SLOUPCE.map(c => '<th class="s-' + c.k + '">' + c.popis + '</th>').join('') + '</tr></thead><tbody>';
   const radek = (r, cls, nazev, loni) => '<tr class="' + cls + '" data-m="' + (r.m || '') + '"><td>' + nazev + '</td>'
     + SP_SLOUPCE.map(c => {
       const zmena = c.loni && loni ? spZmenaHtml(spZmena(r[c.k], loni[c.k])) : '';
       const odhad = c.fmt === 'kc' && r.cenaOdhad ? '~' : '';
-      return '<td class="' + (c.cls || '') + '">' + odhad + spFormat(r[c.k], c.fmt || 'mwh') + zmena + '</td>';
+      return '<td class="s-' + c.k + (c.cls ? ' ' + c.cls : '') + '">' + odhad + spFormat(r[c.k], c.fmt || 'mwh') + zmena + '</td>';
     }).join('') + '</tr>';
   const pary12 = vyber.filter(r => podleM.has(spLoni(r.m)));
   const loni12 = pary12.length === vyber.length && vyber.length ? spSoucet(vyber.map(r => podleM.get(spLoni(r.m)))) : null;
