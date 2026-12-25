@@ -154,3 +154,11 @@
   dopsanými údaji je odložená v `state.terminy.smazane`: appka ji ukáže v Termínech, uživatel si ji opíše a smaže tlačítkem „Smazat nadobro“. Zprávy jiných
   aut z účtu BMW se zahazují (`bmwPrijmi`). Připojení a odpojení BMW je na kartě i5. Nevracet.
 - **VW nádrž:** litry a dojezd na nádrž jsou dopočet z % (`VW_NADRZ_L` 50 l, plná = `VW_NADRZ_KM` 550 km, údaje uživatele 24. 12. 2026).
+- **Vylepšení 25. 12. 2026** (uživatel vybral z návrhů; společný plán spotřebičů a zásah do nabíjení i5 při sauně **odmítl**, nenavrhovat znovu):
+  - *Teď doma* (`tedDoma`, nahoře na Ovládání): jen co běží nebo chce pozornost; garáž ze serveru (`garazPayload`, čte se po 5 min).
+  - *iPad v noci* (`nocKontrola`, `#noc`): 22–6 h, 2 min po dotyku ztmavne, kamery se do něj přestěhují (`#kalKamery`), první klepnutí jen rozsvítí,
+    při sauně a psaní ne, „Dnes neztmavovat“ v patě kalendáře od 20 h. Jen iPad (`jeIpad`), ne počítač.
+  - *Barvy proudu* jsou v CSS `--slunce`, `--nt`, `--vt` a v JS `BARVA_SLUNCE`, `BARVA_VT`; teplá voda tyrkysová. Auta a režimy wallboxu mají svoje.
+  - *Pračka doprala* (`prackyBeh`: konec = 6 min klidu podle příkonu i počítadla), *kdy zapnout pračku* (`pratOkno`, jen radí),
+    *měsíční shrnutí* (`mesicShrnuti`, `/api/spotreba/mesic`, zpráva 1. v 9 h), *neobvyklá noční spotřeba* (`nocniSpotreba`: 3 h o 800 W nad obvyklým při stejné teplotě).
+  - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.

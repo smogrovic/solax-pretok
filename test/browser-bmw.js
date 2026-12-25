@@ -28,7 +28,7 @@ setTimeout(async () => {
   renderBmw(bmwData);
   const blok = () => document.getElementById('bmwBlok');
   check('karta na Wallboxu s fotkou, v Termínech nic', !!blok().closest('.slide[data-title="Auta/Wallbox"]') + ' ' + document.querySelectorAll('.bmw-blok').length
-    + ' ' + document.querySelector('#i5Karta img.bmw-foto').getAttribute('src'), 'true 1 /i5.jpg');
+    + ' ' + document.querySelector('#i5Karta img.bmw-foto').getAttribute('src'), 'true 1 /i5.webp');
   check('nepřipojeno: pole na Client ID', !!document.getElementById('bmwClientId'), true);
   blok().querySelector('.bmw-tl.hlavni').click();
   await pockej();

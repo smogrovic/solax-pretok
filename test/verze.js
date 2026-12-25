@@ -22,7 +22,25 @@ check('version.json: 12 znaků SHA-256 obsahu stránky', JSON.stringify(v.telo),
 check('  bez cache', v.h['Cache-Control'], 'no-cache, no-store, must-revalidate');
 const s = volej('/');
 check('stránka má otisk v hlavičce', s.telo.includes(`<script>window.APP_BUILD = "${otisk}";</script>\n</head>`), true);
-check('  jinak beze změny', s.telo.replace(`<script>window.APP_BUILD = "${otisk}";</script>\n`, '') === html, true);
+// Vynechané jsou jen komentáře: skript má tytéž tokeny (acorn, když je po ruce) a jde přeložit
+const bez = s.telo.replace(`<script>window.APP_BUILD = "${otisk}";</script>\n`, '');
+const skript = t => [...t.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n;\n');
+new (require('vm').Script)(skript(bez));
+let acorn = null;
+for (const c of ['acorn', '/opt/node-tools/node_modules/acorn']) try { acorn = acorn || require(c); } catch {}
+if (acorn) {
+  const tok = t => [...acorn.tokenizer(skript(t), { ecmaVersion: 'latest' })].map(k => k.type.label + ':' + (k.value && k.value.pattern !== undefined ? k.value.pattern + '/' + k.value.flags : k.value));
+  const a = tok(html), b = tok(bez);
+  check('  zmenšený skript má stejné tokeny', a.length === b.length && a.every((x, i) => x === b[i]), true);
+}
+const znacky = t => t.replace(/<(script|style)>[\s\S]*?<\/\1>/g, '').replace(/<!--[\s\S]*?-->/g, '');
+check('  HTML beze změny (jen bez komentářů)', znacky(bez) === znacky(html), true);
+check('  a je menší', bez.length < html.length * 0.9, true);
+const zl = require('zlib');
+const zab = ae => { const r = { h: {} }; const res = { setHeader: (k, v) => { r.h[k] = v; }, type: () => res, send: t => { r.telo = t; } }; routy['/']({ get: k => (k === 'Accept-Encoding' ? ae : undefined) }, res, () => {}); return r; };
+const br = zab('gzip, deflate, br'), gz = zab('gzip');
+check('  brotli i gzip dají tutéž stránku', br.h['Content-Encoding'] + ' ' + gz.h['Content-Encoding'] + ' ' + (zl.brotliDecompressSync(br.telo).toString() === s.telo && zl.gunzipSync(gz.telo).toString() === s.telo), 'br gzip true');
+check('  brotli pod 180 kB', br.telo.length < 180000, true);
 // Stránka se smí uložit, ale pokaždé se ověří (304 beze změny); otisk = ETag,
 // takže po nasazení přijde nová. no-store by ji stahoval celou při každém otevření.
 check('  ověřit při každém otevření, html', [s.h['Cache-Control'], s.typ].join(' '), 'no-cache html');

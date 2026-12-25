@@ -688,7 +688,7 @@ setTimeout(async () => {
     check('  bez dat pomlčka', ka.map(k => k.querySelector('.kal-auto-cislo').textContent).join(','), '–,–');
     const r0 = ka[0].getBoundingClientRect(), r1 = ka[1].getBoundingClientRect();
     check('  vedle sebe, stejně velké', Math.abs(r0.top - r1.top) < 2 && r1.left > r0.right && Math.abs(r0.width - r1.width) < 2, true);
-    check('  s fotkami', ka.map(k => k.querySelector('img').getAttribute('src')).join(','), '/i5.jpg,/vw.jpg');
+    check('  s fotkami', ka.map(k => k.querySelector('img').getAttribute('src')).join(','), '/i5.webp,/vw.webp');
     const bmwPuv = bmwData, autoPuv = autoData;
     renderBmw({ pripojeno: true, stream: true, 
       ev: { stav: { socPct: 46, dojezdKm: 210, nabijeni: 'NOCHARGING' } } });

@@ -49,7 +49,7 @@ nadpis('Endpoint a appka');
   check('zamčené → 401', kod, 401);
   const { api } = build();
   check('do appky jen 14 dní a příkon teď (čerstvý)', JSON.stringify(api.prackyPayload()),
-    '{"dny":[{"d":"2026-12-13","pracka":900,"susicka":0}],"ted":{"pracka":1800,"susicka":null}}');
+    '{"dny":[{"d":"2026-12-13","pracka":900,"susicka":0}],"ted":{"pracka":1800,"susicka":null},"bezi":{"pracka":null,"susicka":null}}');
 }
 
 konec();

@@ -194,7 +194,7 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   // Týdenní shrnutí (totéž co nedělní notifikace) — dole na stránce, sbalené
   const tyTl = slide.querySelector('.sbal-btn[data-sbal="tyden"]');
   const tlacitka = [...slide.querySelectorAll('.page > .sbal-btn')];
-  check('týdenní shrnutí: poslední sekce na Spotřebě', tlacitka[tlacitka.length - 1] === tyTl && tyTl.textContent.startsWith('Týdenní shrnutí'), true);
+  check('týdenní a měsíční shrnutí: poslední sekce na Spotřebě', tlacitka[tlacitka.length - 2] === tyTl && tlacitka[tlacitka.length - 1].dataset.sbal === 'mesicni' && tyTl.textContent.startsWith('Týdenní shrnutí'), true);
   renderTyden([{ titul: '📊 Týden 23. 11. – 29. 11.', casti: ['Spotřeba 246 kWh (+17 % proti minulému týdnu)', 'ze sítě 182 kWh, z FVE 64 kWh'] },
     { titul: '📊 Týden 16. 11. – 22. 11.', casti: ['Spotřeba 210 kWh'] }]);
   const ty = document.getElementById('tydenObsah');

@@ -676,7 +676,15 @@ const APP_HTML_CESTA = path.join(__dirname, 'public', 'index.html');
 function appVerzeNacti() {
   const html = require('fs').readFileSync(APP_HTML_CESTA, 'utf8');
   const build = crypto.createHash('sha256').update(html).digest('hex').slice(0, 12);
-  return { build, html: html.replace('</head>', `<script>window.APP_BUILD = "${build}";</script>\n</head>`) };
+  return { build, html: appHtmlZmensi(html).replace('</head>', `<script>window.APP_BUILD = "${build}";</script>\n</head>`) };
+}
+// Do telefonu jdou jen řádky, které něco dělají: bez celořádkových // komentářů ve skriptu,
+// bez /* */ v CSS a <!-- --> v HTML. Kód se nemění — test/verze.js porovnává tokeny skriptu.
+function appHtmlZmensi(html) {
+  return html.split(/(<script>[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>)/).map((kus, i) => {
+    if (i % 2 === 0) return kus.replace(/<!--[\s\S]*?-->/g, '');
+    return kus.startsWith('<style>') ? kus.replace(/\/\*[\s\S]*?\*\//g, '') : kus.replace(/^[ \t]*\/\/.*\n/gm, '');
+  }).join('');
 }
 let appVerze = null;
 try { appVerze = appVerzeNacti(); } catch (err) { console.error('index.html se nepodařilo načíst:', err.message); }
@@ -691,8 +699,13 @@ app.get(['/', '/index.html'], (req, res, next) => {
   // Podle téhle hlavičky service worker pozná stránku appky (přihlašovací stránku neukládá)
   res.setHeader('X-Appka-Build', appVerze.build);
   res.type('html');
-  // Zabalená předem (930 kB → ~250 kB); 304 beze změny vyřeší send() podle ETagu
+  // Zabalená předem (940 kB → brotli ~160 kB, gzip ~196 kB); 304 beze změny vyřeší send() podle ETagu
   res.setHeader('Vary', 'Accept-Encoding');
+  if (/\bbr\b/.test(req.get('Accept-Encoding') || '')) {
+    if (!appVerze.br) appVerze.br = require('zlib').brotliCompressSync(appVerze.html);
+    res.setHeader('Content-Encoding', 'br');
+    return res.send(appVerze.br);
+  }
   if (!/\bgzip\b/.test(req.get('Accept-Encoding') || '')) return res.send(appVerze.html);
   if (!appVerze.gz) appVerze.gz = require('zlib').gzipSync(appVerze.html, { level: 9 });
   res.setHeader('Content-Encoding', 'gzip');
@@ -1017,6 +1030,7 @@ function snapshot() {
     saunaAnalyza: saunaAnalyza(),
     topeni: topeniProStream(),
     pracky: prackyPayload(),
+    garaz: garazPayload(),
     vwZasuvka: typeof vwZasuvkaPayload === 'function' ? vwZasuvkaPayload() : null,
     saunaZapnuto: state.saunaZapnuto,
     pripominky: state.pripominky,
@@ -1481,12 +1495,41 @@ function prackyZapocti(klic, totalWh, now = Date.now()) {
 }
 const PRACKY_DNU = 400;
 
+// Běží pračka / sušička? Začátek = příkon nad 15 W. Konec = 6 min klidu: ani okamžitý příkon,
+// ani průměr z počítadla (mezi obrátkami bubnu je chvíli nula, počítadlo ale přibývá).
+// Hlásí se jen skutečné praní (aspoň 10 min a 0,1 kWh) a jen čerstvý konec (ne po výpadku).
+const PRACKY_BEZI_W = 15, PRACKY_PRUMER_W = 10, PRACKY_KLID_MS = 6 * 60000;
+const PRACKY_MIN_MS = 10 * 60000, PRACKY_MIN_WH = 100, PRACKY_STARE_MS = 30 * 60000;
+function prackyBeh(klic, r, now = Date.now()) {
+  if (typeof r.powerW !== 'number' || r.online === false) return null;    // offline drží poslední příkon
+  if (!state.prackyBehy || typeof state.prackyBehy !== 'object') state.prackyBehy = {};
+  const wh = typeof r.totalWh === 'number' ? r.totalWh : null;
+  const b = state.prackyBehy[klic];
+  if (!b) {
+    if (r.powerW >= PRACKY_BEZI_W) state.prackyBehy[klic] = { od: now, bral: now, t: now, wh, wh0: wh };
+    return null;
+  }
+  const prumer = wh !== null && b.wh !== null && now > b.t ? (wh - b.wh) / ((now - b.t) / 3600000) : 0;
+  const mezera = now - b.t;
+  b.t = now; b.wh = wh;
+  if (r.powerW >= PRACKY_BEZI_W || prumer >= PRACKY_PRUMER_W) { b.bral = now; return null; }
+  if (now - b.bral < PRACKY_KLID_MS) return null;
+  delete state.prackyBehy[klic];
+  const delka = b.bral - b.od, kolik = wh !== null && b.wh0 !== null ? wh - b.wh0 : 0;
+  if (delka < PRACKY_MIN_MS || kolik < PRACKY_MIN_WH || mezera > PRACKY_STARE_MS) return null;
+  const min = Math.round(delka / 60000), h = Math.floor(min / 60);
+  const text = `Běžela ${h ? h + ' h ' : ''}${min % 60} min, ${(kolik / 1000).toFixed(1).replace('.', ',')} kWh.`;
+  sendPushToAll(klic === 'pracka' ? '🧺 Pračka doprala' : '🧺 Sušička dosušila', text).catch(() => {});
+  return text;
+}
+
 async function pollPracky(now = Date.now()) {
   for (const [klic, cfg] of Object.entries(PRACKY)) {
     const r = await fetchShellyPm(cfg.deviceId, PRACKY_SERVER_URI);
     if (!r) { if (state.pracky[klic]) state.pracky[klic].online = false; continue; }
     state.pracky[klic] = { ...r, fetchedAt: new Date(now).toISOString() };
     prackyZapocti(klic, r.totalWh, now);
+    prackyBeh(klic, r, now);
   }
   if (typeof prackyPayload === 'function') broadcast('pracky', { pracky: prackyPayload() });
   // Zásuvka s nabíječkou VW (jeden dotaz navíc za cyklus)
@@ -4697,6 +4740,98 @@ async function tydenReportTik(now = Date.now()) {
   return true;
 }
 
+// ---------- Měsíční shrnutí ----------
+// Prvního v měsíci (od 9 h) jedna notifikace za minulý měsíc; karta na stránce Spotřeba
+// ukazuje kterýkoli měsíc. Peníze: odběr × ceník + stálé platby (stejně jako appka).
+const MESIC_REPORT_HODINA = 9;
+const predMesic = m => { const [r, mm] = m.split('-').map(Number); return new Date(Date.UTC(r, mm - 2, 1)).toISOString().slice(0, 7); };
+function mesicShrnuti(m, now = Date.now()) {
+  const mesice = spotrebaPayload(now).mesice, r = mesice.find(x => x.m === m);
+  if (!r) return null;
+  const loni = mesice.find(x => x.m === (Number(m.slice(0, 4)) - 1) + m.slice(4));
+  const podil = typeof r.vtPodil === 'number' ? r.vtPodil : HDO_VT_PODIL;
+  const dnu = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5, 7), 0)).getUTCDate();
+  const stale = CENIK.mesicne * (r.bezi ? Number(pragueDateString(now).slice(8, 10)) / dnu : 1);
+  const naklady = Math.round(r.sit * (podil * CENIK.vt + (1 - podil) * CENIK.nt) + stale);
+  const zaloha = CENIK.zalohyZmeny.reduce((a, z) => (m >= z.od ? z.kc : a), CENIK.zaloha);
+  const o = { m, bezi: !!r.bezi, naklady, zaloha, celkova: r.celkova, sit: r.sit, zeSlunce: Math.max(0, r.celkova - r.sit),
+    zmena: loni && loni.celkova > 0 && !r.bezi ? Math.round((r.celkova / loni.celkova - 1) * 100) : null,
+    topeniVoda: (r.tcTopeni || 0) + (r.voda || 0), auto: r.auto || 0, sauna: r.sauna || 0, bazen: r.bazen || 0, pracky: r.pracky || 0 };
+  // i5 = nabíjení z wallboxu zapsaná u i5, zbytek aut je VW
+  const i5 = (state.wbNabijeni || []).filter(n => nabijeniVen(n).auto === 'i5' && pragueMonthString(n.od) === m).reduce((a, n) => a + ((n.pv || 0) + (n.nt || 0) + (n.vt || 0)) / 1000, 0);
+  o.i5 = Math.min(o.auto, Math.round(i5)); o.vw = o.auto - o.i5;
+  const hod = ((state.topeni && state.topeni.zaznamy) || []).filter(x => pragueMonthString(x.t) === m);
+  const km = hod.map(x => x.i5Km).filter(v => typeof v === 'number' && v > 0);
+  o.i5Km = km.length ? Math.round(Math.max(...km) - Math.min(...km)) : null;
+  o.saunCelkem = saunaSkupiny((state.saunaNahrev && state.saunaNahrev.zaznamy) || [])
+    .filter(s => s.length && pragueMonthString(s[0].start) === m && s.some(z => z.maxC >= 50)).length;
+  // Nejdražší den z hodinového odběru ze sítě (bez stálých plateb); jen dny s většinou hodin
+  const dny = {};
+  for (const x of hod) {
+    if (typeof x.importW !== 'number') continue;
+    const d = dny[pragueDateString(x.t)] || (dny[pragueDateString(x.t)] = { kc: 0, n: 0 });
+    d.kc += x.importW / 1000 * (hdoNizky(x.t) ? CENIK.nt : CENIK.vt); d.n++;
+  }
+  const nej = Object.entries(dny).filter(([, d]) => d.n >= 18).sort((a, b) => b[1].kc - a[1].kc)[0];
+  o.nejDen = nej ? { d: nej[0], kc: Math.round(nej[1].kc) } : null;
+  return o;
+}
+app.get('/api/spotreba/mesic', (req, res) => {
+  const m = String((req.query && req.query.m) || '');
+  const o = /^\d{4}-\d{2}$/.test(m) ? mesicShrnuti(m) : null;
+  if (!o) return res.status(404).json({ error: 'Pro tenhle měsíc nejsou data.' });
+  res.json(o);
+});
+const MESICE_CZ = ['Leden', 'Únor', 'Březen', 'Duben', 'Květen', 'Červen', 'Červenec', 'Srpen', 'Září', 'Říjen', 'Listopad', 'Prosinec'];
+async function mesicReportTik(now = Date.now()) {
+  const dnes = pragueDateString(now), m = predMesic(dnes.slice(0, 7));
+  if (dnes.slice(8) !== '01' || pragueTime(now).hour < MESIC_REPORT_HODINA || state.mesicReport === m) return false;
+  state.mesicReport = m;
+  const o = mesicShrnuti(m, now);
+  if (!o) return false;
+  const c = v => Math.round(v).toLocaleString('cs-CZ').replace(/\s/g, ' ');
+  const text = `Náklady ${c(o.naklady)} Kč (záloha ${c(o.zaloha)} Kč), spotřeba ${c(o.celkova)} kWh`
+    + (o.zmena === null ? '' : ` (${o.zmena > 0 ? '+' : o.zmena < 0 ? '−' : '±'}${Math.abs(o.zmena)} % proti loňsku)`)
+    + `, ze sítě ${c(o.sit)} kWh, ze slunce ${c(o.zeSlunce)} kWh.`;
+  await sendPushToAll(`📊 ${MESICE_CZ[+m.slice(5) - 1]} ${m.slice(0, 4)}`, text);
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  return true;
+}
+
+// ---------- Neobvyklá noční spotřeba ----------
+// Dům mezi 1. a 5. hodinou proti nocím za posledních 60 dní při stejné venkovní teplotě
+// (přímka W podle °C). Tři hodiny po sobě o 800 W víc → push, nejvýš jednou za noc.
+// Na datech 5. 10. – 22. 12. 2026 by to přišlo jednou (19. 11.).
+const NOC_NAVIC_W = 800, NOC_HODIN = 3, NOC_DNU = 60, NOC_MIN_VZORKU = 60;
+const nocW = r => r.dumW + (r.bojleryW || 0) - (r.prackyW || 0);
+function nocniSpotreba(now = Date.now()) {
+  const noc = ((state.topeni && state.topeni.zaznamy) || []).filter(r => {
+    const h = pragueTime(r.t).hour;
+    return h >= 1 && h < 5 && typeof r.dumW === 'number' && typeof r.venkuC === 'number' && r.t > now - NOC_DNU * 86400000;
+  });
+  const ted = noc.filter(r => r.t > now - 12 * 3600000).slice(-NOC_HODIN), drive = noc.filter(r => r.t <= now - 12 * 3600000);
+  if (ted.length < NOC_HODIN || drive.length < NOC_MIN_VZORKU) return null;
+  if (now - ted[ted.length - 1].t > 2.5 * 3600000 || ted[ted.length - 1].t - ted[0].t !== (NOC_HODIN - 1) * 3600000) return null;
+  const pr = f => drive.reduce((a, r) => a + f(r), 0) / drive.length;
+  const mx = pr(r => r.venkuC), my = pr(nocW), sxx = pr(r => (r.venkuC - mx) ** 2);
+  const k = sxx > 0.5 ? pr(r => (r.venkuC - mx) * (nocW(r) - my)) / sxx : 0;
+  const cekano = r => Math.max(0, my + k * (r.venkuC - mx));
+  if (!ted.every(r => nocW(r) - cekano(r) > NOC_NAVIC_W)) return null;
+  const p = f => ted.reduce((a, r) => a + f(r), 0) / ted.length;
+  return { bere: p(nocW), bezne: p(cekano), venkuC: p(r => r.venkuC) };
+}
+function nocniTik(now = Date.now()) {
+  const dnes = pragueDateString(now);
+  if (state.nocHlaseno === dnes) return false;
+  const o = nocniSpotreba(now);
+  if (!o) return false;
+  state.nocHlaseno = dnes;
+  const kw = w => (w / 1000).toFixed(1).replace('.', ',') + ' kW';
+  sendPushToAll('⚡ Dům bere v noci víc než obvykle', `Poslední ${NOC_HODIN} hodiny ${kw(o.bere)}, při ${Math.round(o.venkuC)} °C bývá ${kw(o.bezne)}.`).catch(() => {});
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  return true;
+}
+
 // Odkud se běžící měsíc skládá — počítadla elektroměru nejsou tajná
 app.get('/api/spotreba/diagnostika', (req, res) => {
   const s = spotrebaStav();
@@ -5593,7 +5728,9 @@ app.get('/api/analyza', (req, res) => {
 // Do appky jen malé: pračka a sušička po dnech (karta Data k analýze)
 function prackyPayload() {
   return { dny: (state.prackyDny || []).slice(-14), ted: Object.fromEntries(Object.keys(PRACKY).map(k => [k,
-    state.pracky[k] && cerstve(state.pracky[k].fetchedAt) ? state.pracky[k].powerW : null])) };
+    state.pracky[k] && cerstve(state.pracky[k].fetchedAt) ? state.pracky[k].powerW : null])),
+  // Od kdy běží (null = neběží) — „Teď doma" na Ovládání
+  bezi: Object.fromEntries(Object.keys(PRACKY).map(k => [k, ((state.prackyBehy || {})[k] || {}).od || null])) };
 }
 
 app.post('/api/sauna/nahrev/restore', (req, res) => {
@@ -6050,12 +6187,14 @@ const notif = {
 
 // Garáž otevřená moc dlouho. Rolety se čtou jen na vyžádání, tak si je doptáme sami.
 async function checkGarageOpen() {
-  if (!tahomaEnabled || !pushEnabled) return;
+  if (!tahomaEnabled) return;
+  const pred = garazPayload();
   try {
     const blinds = await getBlinds();
     const garage = blinds.find(b => b.uiClass === 'GarageDoor'
       || cz(b.label).includes('garaz') || cz(b.room).includes('garaz'));
     if (!garage || typeof garage.closure !== 'number') return;
+    notif.garageKdy = Date.now();
     if (garage.closure >= 50) { // zavřeno → odjistit
       notif.garageOpenSince = 0;
       notif.garageNotified = false;
@@ -6068,7 +6207,14 @@ async function checkGarageOpen() {
       const mins = Math.round(openMs / 60000);
       sendPushToAll('🚪 Garáž je otevřená', `Garáž je otevřená už ${mins} min.`, { kategorie: 'garaz' });
     }
-  } catch {}
+  } catch {} finally {
+    const ted = garazPayload();
+    if (JSON.stringify(ted) !== JSON.stringify(pred)) broadcast('garaz', { garaz: ted });
+  }
+}
+// Pro appku („Teď doma", noční iPad): od kdy je garáž otevřená; null = zatím nevíme
+function garazPayload() {
+  return notif.garageKdy ? { otevrenaOd: notif.garageOpenSince || null } : null;
 }
 
 // Auto dobito — stav wallboxu přešel na „Dokončeno". `null` po startu: když auto stojí
@@ -18112,6 +18258,10 @@ function storeSnapshot() {
     hodiny24: state.hodiny24 || [],
     // Pračka a sušička: stav počítadel (od něj se počítá přírůstek) a dny
     prackyCitac: state.prackyCitac || {},
+    prackyBehy: state.prackyBehy || {},
+    // Kdy se naposled hlásila neobvyklá noc a měsíční shrnutí (nasazení je nesmí poslat znovu)
+    nocHlaseno: state.nocHlaseno || null,
+    mesicReport: state.mesicReport || null,
     // Zásuvka s nabíječkou VW: počítadlo a denní kWh
     vwZasuvkaCitac: typeof state.vwZasuvkaCitac === 'number' ? state.vwZasuvkaCitac : null,
     vwZasuvkaDny: state.vwZasuvkaDny || [],
@@ -18146,6 +18296,19 @@ function storeApplyPrimo(p) {
     }
     state.vwZasuvkaDny = [...ma.values()].sort((a, b) => a.d.localeCompare(b.d)).slice(-800);
   }
+  if (p.prackyBehy && typeof p.prackyBehy === 'object') {
+    if (!state.prackyBehy) state.prackyBehy = {};
+    for (const k of Object.keys(PRACKY)) {
+      const b = p.prackyBehy[k];
+      // Běh ze zálohy je starší → jeho začátek platí, i když už si server začal nový
+      if (b && [b.od, b.bral, b.t].every(Number.isFinite) && now - b.t < PRACKY_STARE_MS) {
+        const ted = state.prackyBehy[k];
+        state.prackyBehy[k] = ted ? { ...ted, od: b.od, wh0: b.wh0 } : { ...b };
+      }
+    }
+  }
+  if (typeof p.nocHlaseno === 'string' && !(state.nocHlaseno >= p.nocHlaseno)) state.nocHlaseno = p.nocHlaseno;
+  if (typeof p.mesicReport === 'string' && !(state.mesicReport >= p.mesicReport)) state.mesicReport = p.mesicReport;
   if (p.prackyCitac && typeof p.prackyCitac === 'object') {
     if (!state.prackyCitac || typeof state.prackyCitac !== 'object') state.prackyCitac = {};
     for (const k of Object.keys(PRACKY)) {
@@ -18662,6 +18825,7 @@ const server = app.listen(PORT, async () => {
   scheduleEvery(() => bmwTik().catch(() => {}), BMW_TIK_MS, 15000);
   // Týdenní report v neděli večer
   scheduleEvery(() => tydenReportTik().catch(() => {}), TYDEN_REPORT_TIK_MS, TYDEN_REPORT_TIK_MS);
+  scheduleEvery(() => { mesicReportTik().catch(() => {}); nocniTik(); }, 15 * 60000, 4 * 60000);
   // Venkovní teplota pro stránku Spotřeba (archiv Open-Meteo), každých 6 h
   scheduleEvery(() => spotrebaTeplotyNacti().catch(() => {}), 6 * 3600000, 3 * 60000 + 40000);
   rozvrhMigrace();
