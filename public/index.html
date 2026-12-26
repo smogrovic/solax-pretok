@@ -1668,7 +1668,7 @@
   .sp-celkem{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:2px 0 8px;}
   .sp-celkem b{font-size:30px;font-weight:800;color:var(--navy);}
   .sp-celkem span{font-size:13px;color:var(--grey-text);}
-  .sp-pruh{display:flex;height:14px;border-radius:7px;overflow:hidden;background:rgba(44,62,80,0.06);}
+  .sp-pruh{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:rgba(44,62,80,0.06);}
   .sp-pruh i{display:block;height:100%;}
   .sp-legenda{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:10px;font-size:13px;}
   .sp-leg{display:flex;align-items:center;gap:6px;min-width:0;}
@@ -1678,7 +1678,7 @@
   .sp-leg em{font-style:normal;color:var(--grey-text);font-size:12px;min-width:34px;text-align:right;}
   .sp-sit{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);font-size:13px;color:var(--grey-text);flex-wrap:wrap;}
   .sp-sit b{font-weight:700;}
-  .sp-sit .s{color:var(--red);} .sp-sit .p{color:var(--slunce-text);} .sp-sit .o{color:var(--pretok-text);}
+  .sp-sit .s{color:var(--b-sit);} .sp-sit .p{color:var(--slunce-text);} .sp-sit .o{color:var(--pretok-text);}
   .sp-vyuct{margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);}
   .sp-vyuct-h{font-size:12px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px;}
   .sp-vyuct .sp-doplatek{color:var(--red);} .sp-vyuct .sp-preplatek{color:var(--green);}
@@ -1716,7 +1716,7 @@
   .sp-graf .sp-t{fill:#c0392b;}
   .sp-graf-leg{display:flex;align-items:center;gap:6px;justify-content:center;font-size:11px;color:var(--grey-text);margin-top:2px;}
   .sp-graf-leg i{display:inline-block;width:16px;border-top:2px dashed #c0392b;}
-  .sp-graf-leg .sp-leg-sit{display:inline-block;width:8px;height:10px;background:#e5534b;border-radius:1px;}
+  .sp-graf-leg .sp-leg-sit{display:inline-block;width:8px;height:10px;background:var(--b-sit);border-radius:1px;}
   /* Spotřeba přes celou obrazovku (iPad, počítač): souhrn a graf vedle sebe, tabulka pod nimi */
   .sp-zavrit{display:none;}
   .zaloha-btns{display:flex;flex-direction:column;gap:8px;margin-top:6px;}
@@ -1760,8 +1760,8 @@
   .aqp-pruh{flex:1;display:flex;height:22px;border-radius:6px;overflow:hidden;background:rgba(44,62,80,0.06);}
   .aqp-usek{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#5a3b1c;
     border-right:1px solid #fff;min-width:0;overflow:hidden;white-space:nowrap;}
-  .aqp-usek.topeni{background:#f0c4a5;}
-  .aqp-usek.voda{background:#e8847c;color:#fff;}
+  .aqp-usek.topeni{background:var(--b-topeni);color:#fff;}
+  .aqp-usek.voda{background:var(--b-voda);color:#fff;}
   .aqp-usek.vyp{background:rgba(44,62,80,0.08);color:var(--grey-text);}
   .aqp-osa{display:flex;justify-content:space-between;font-size:10px;color:var(--grey-text);margin:2px 0 6px 60px;}
   .aqp-upravit{width:100%;margin-top:4px;}
@@ -1778,7 +1778,7 @@
   .aqp-navic{font-size:13px;color:#b8650f;margin:4px 0 6px;}
   .aqp-varovani{font-size:13px;color:#c0392b;background:rgba(192,57,43,0.08);border-radius:10px;padding:8px 10px;margin:6px 0;}
   .aqp-zahodit{border:none;background:none;padding:0;font:inherit;font-weight:700;color:#1b6fb8;text-decoration:underline;cursor:pointer;}
-  .aqp-usek.slunce{background-image:linear-gradient(135deg, rgba(255,214,0,0.45), rgba(255,214,0,0) 60%);}
+  .aqp-usek.slunce{background-image:linear-gradient(90deg, #ffd60a 6px, transparent 6px);}
   .aqp-radek .timer-time{flex:1 1 0;min-width:0;}
   .aqp-radek .timer-select{flex:1 1 0;min-width:0;margin:0;}
   .aqp-smazat{flex:0 0 auto;width:30px;height:30px;border:none;border-radius:50%;background:rgba(44,62,80,0.08);color:var(--navy);font-weight:700;}
@@ -4910,9 +4910,11 @@
 // ---------- Barvy spotřebičů (paleta 3 „Jemné tóny", výběr uživatele 25. 12. 2026) ----------
 // Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
 // modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
-const BARVY = { topeni: '#3952a1', voda: '#5892d8', voda2: '#acc9ec', bazen: '#37c3cc', solinator: '#058191', auta: '#b54b77',
-  bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#94602c', pracky: '#ae78e4', klima: '#4fb286', zbytek: '#64748b',
-  pretok: '#9dc92f', baterie: '#1f9a55', sit: '#e5534b' };
+const BARVY = { topeni: '#0a3a94', voda: '#2b9df0', voda2: '#9dd2fa', bazen: '#00b39b', solinator: '#00655a', auta: '#c4124f',
+  bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#ff5a2b', pracky: '#b765ea', klima: '#ffbe0b', zbytek: '#8b9aac',
+  pretok: '#9dc92f', baterie: '#1f9a55', sit: '#22303f' };
+// Totéž pro CSS (pruhy programu tepelného čerpadla, „ze sítě“ ve Spotřebě)
+for (const k of ['topeni', 'voda', 'sit']) document.documentElement.style.setProperty('--b-' + k, BARVY[k]);
 
 // Přihlášení vypršelo nebo bylo zrušené: server u /api vrátí 401 s X-Prihlaseni —
 // appka se znovu načte a server místo ní ukáže přihlašovací stránku.
@@ -12928,12 +12930,12 @@ function renderSpotreba() {
         const h = v / (krok * 4) * vyska;
         if (h <= 0) continue;
         y -= h;
-        svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + h.toFixed(1) + '" fill="' + d.barva + '"/>';
+        svg += '<rect x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + (h > 3 ? h - 1.2 : h).toFixed(1) + '" fill="' + d.barva + '"/>';
       }
       if (maSit && r.sit > 0) {
         const hs = r.sit / (krok * 4) * vyska;
         svg += '<rect class="sp-sit-sloupec" x="' + (x + bw + sirka * 0.03).toFixed(1) + '" y="' + (H - dole - hs).toFixed(1)
-          + '" width="' + (sirka * 0.22).toFixed(1) + '" height="' + hs.toFixed(1) + '" fill="#e5534b"/>';
+          + '" width="' + (sirka * 0.22).toFixed(1) + '" height="' + hs.toFixed(1) + '" fill="' + BARVY.sit + '"/>';
       }
       svg += '</g>';
       if (typeof r.venku === 'number') body.push([x + bw / 2, yT(Math.max(tMin, Math.min(tMax, r.venku)))]);
