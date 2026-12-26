@@ -27,6 +27,9 @@ const v2st = (online, output) => ids => J(ids.map(id => ({ id, online, status: {
   let h = build({ stare: () => st(true, true), v2: v2st(1, false) });
   let s = await h.fetchShellyStatus('s.cz', 'd1');
   check('bere se staré, v2 se neptá', s.isOn + ' ' + h.dotazy.join(), 'true stare');
+  h.problemy.set('shelly-offline:d1', {});
+  await h.fetchShellyStatus('s.cz', 'd1');
+  check('zase online i podle starého API → výpadek vyřešen', h.problemy.has('shelly-offline:d1'), false);
 
   nadpis('2) Staré tvrdí offline, v2 online');
   h = build({ stare: () => st(false, true), v2: v2st(1, false) });

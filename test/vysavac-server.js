@@ -17,7 +17,7 @@ function build() {
   const logy = [], zpravy = [], routy = {};
   const h = { pustDal: true };
   const api = new Function('app', 'requireAuth', 'addLog', 'addLogDen', 'broadcast',
-    'function problem() {} function problemOk() {}\n' + CODE + '\n; return { vysavacZive, vysavacPayload, vysavacOcisti, vysavacZmena, vysavacZarad,'
+    'let probl = null; function problem(k, i) { probl = i; } function problemOk() {}\n' + CODE + '\n; return { get probl() { return probl; }, vysavacZive, vysavacPayload, vysavacOcisti, vysavacZmena, vysavacZarad,'
          + ' vysavacVyzvedni, vysavacUkol, VYSAVAC_TICHO_MS, VYSAVAC_UKOL_PLATI_MS, VYSAVAC_FRONTA_MAX,'
          + ' get fronta() { return vysavacFronta; }, set fronta(v) { vysavacFronta = v; },'
          + ' get stav() { return vysavacStav; }, set stav(v) { vysavacStav = v; },'
@@ -91,6 +91,8 @@ nadpis('2) Povely z appky');
   h.api.fronta = [{ typ: 'uklid', at: Date.now() - h.api.VYSAVAC_UKOL_PLATI_MS - 1 }];
   check('starý povel se zahodí', h.volej('POST /api/vysavac/stav', STAV).out.ukoly.length, 0);
   // Přihlášení vypršelo → povely nemají smysl
+  h.volej('POST /api/vysavac/stav', { ...STAV, chyba: '/miotspec/prop/get: HTTP 426' });
+  check('holé 426 = na NASu starý most', /stará verze mostu/.test(h.api.probl.zprava) + ' ' + h.api.probl.http, 'true 426');
   h.volej('POST /api/vysavac/stav', { ...STAV, relaceVyprsela: true });
   check('vypršelé přihlášení se zapíše', h.logy.includes('Vysavač: přihlášení na NASu vypršelo'), true);
   const r2 = h.volej('POST /api/vysavac/povel', { typ: 'uklid' });

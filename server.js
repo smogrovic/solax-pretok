@@ -1317,7 +1317,8 @@ async function shellyStavV2(serverUri, deviceId) {
 // Odpověď starého API → { online, status }; když tvrdí, že zařízení neběží (nebo selhalo),
 // rozhodne v2. Vrací null, když neodpovědělo ani jedno.
 async function shellyDopln(serverUri, deviceId, stare) {
-  if (stare && stare.online) return stare;
+  // I tady označit výpadek za vyřešený, jinak by v logu problémů „trval" napořád
+  if (stare && stare.online) { problemOk('shelly-offline:' + deviceId); return stare; }
   const nove = await shellyStavV2(serverUri, deviceId).catch(() => null);
   const v = nove && nove.status && (nove.online || !stare) ? nove : stare;
   // U relé je offline důležité: do logu problémů napsat, co řekla obě API
@@ -15994,7 +15995,9 @@ app.post('/api/vysavac/stav', (req, res) => {
   if (stav.chyba || stav.relaceVyprsela) {
     const m = /(\/[\w/.-]+)\s*:\s*HTTP\s*(\d{3})/.exec(stav.chyba || '');
     problem('vysavac', { zdroj: 'Vysavač (Xiaomi, most na NASu)',
-      zprava: (stav.relaceVyprsela ? 'Přihlášení vypršelo — na NASu spusť vysavac-most.js --prihlas. ' : '') + (stav.chyba || ''),
+      zprava: (stav.relaceVyprsela ? 'Přihlášení vypršelo — na NASu spusť vysavac-most.js --prihlas. '
+        // Nový most 426 vždy převede na vypršelé přihlášení — holé 426 posílá jen most před 21. 12. 2026
+        : m && m[2] === '426' ? 'Na NASu běží stará verze mostu — stáhnout novou a restartovat. ' : '') + (stav.chyba || ''),
       api: m ? `POST {region}.api.io.mi.com/app${m[1]}` : null, http: m ? Number(m[2]) : null });
   } else problemOk('vysavac');
   if (stav.posledniPovel && stav.posledniPovel.ok === false && !(vysavacStav && vysavacStav.posledniPovel
