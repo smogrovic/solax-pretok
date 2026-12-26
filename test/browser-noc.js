@@ -94,7 +94,8 @@ setTimeout(async () => {
   dotazy = []; await nactiMesicni();
   const mo = document.getElementById('mesicniObsah'), tx = () => mo.textContent.replace(/\\u00a0/g, ' ');
   check('poslední celý měsíc', dotazy.join() + ' ' + mo.querySelector('.mes-hlava span').textContent, '/api/spotreba/mesic?m=2026-12 Prosinec 2026');
-  check('  čísla', ['6 240 Kč', '−4 %', '210 kWh', '9× · 160 kWh', '+1 740 Kč', '318 Kč'].filter(x => !tx().includes(x)).join(), '');
+  check('  bez rozdílu proti záloze', /záloze/.test(tx()), false);
+  check('  čísla', ['6 240 Kč', '−4 %', '210 kWh', '9× · 160 kWh', '318 Kč'].filter(x => !tx().includes(x)).join(), '');
   check('  bazén bez spotřeby se neukáže', /Bazén/.test(tx()), false);
   mo.querySelectorAll('.mes-hlava button')[0].click(); await new Promise(r => setTimeout(r, 20));
   check('  šipka zpět', dotazy[1], '/api/spotreba/mesic?m=2026-11');

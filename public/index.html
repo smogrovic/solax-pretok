@@ -13445,13 +13445,12 @@ function renderMesicni(o, vse) {
   if (o.bazen) radky.push(['Bazén', kwh(o.bazen)]);
   if (o.pracky) radky.push(['Pračka + sušička', kwh(o.pracky)]);
   if (o.klima) radky.push(['Klimatizace', kwh(o.klima)]);
-  if (!o.bezi) radky.push(['Proti záloze ' + c(o.zaloha) + ' Kč', zn(o.naklady - o.zaloha) + ' Kč', o.naklady > o.zaloha ? 'sp-doplatek' : 'sp-preplatek']);
   if (o.nejDen) radky.push(['Nejdražší den', `${termDatumCz(o.nejDen.d).replace(/ \d{4}$/, '')} · ${c(o.nejDen.kc)} Kč`]);
   const statky = termEl('div', 'sp-statky');
-  for (const [k, v, cls] of radky) {
+  for (const [k, v] of radky) {
     const r = termEl('div', 'stat-row');
     r.appendChild(termEl('span', '', k));
-    r.appendChild(termEl('span', 'stat-val' + (cls ? ' ' + cls : ''), v));
+    r.appendChild(termEl('span', 'stat-val', v));
     statky.appendChild(r);
   }
   obal.replaceChildren(hlava, dl, statky);
