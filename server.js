@@ -406,13 +406,11 @@ function vwStojiDoma(now = Date.now()) {
 //   4 kabel v i5 podle BMW: připojený = i5, odpojený = VW
 //   3 VW nabíjí ze zásuvky → na wallboxu i5; VW hlásí nabíjení a zásuvka nic nedává → VW;
 //     VW hlásí odpojený kabel → i5
-//   2 i5 od zapojení poslala data, ale o kabelu nic → VW; nebo aspoň 5 min pod WB_VW_MAX_W
-//     a i5 není skoro na limitu → VW (dobíjení i5 na konci bere taky málo)
-//   1 kamera: VW doma a i5 ne → VW. Jakmile VW začne nabíjet, návrat i5 to nezmění.
+//   0 kamera: VW doma a i5 ne → VW. Jakmile VW začne nabíjet, návrat i5 to nezmění.
+// Bez důkazu zůstává i5 (přání uživatele: VW jen najisto) — z malého výkonu se neusuzuje.
 // Pozdější důkaz přepíše celé nabíjení i pruh (wbPrepis). Když už to jisté bylo a novější údaj říká
 // opak, auta se přehodila mezi dvěma čteními wallboxu → nové připojení.
 const WB_VW_MAX_W = 3900;
-const WB_MALO_MS = 5 * 60000;
 function wbDukaz(k, w, now) {
   const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
   const vwPryc = vidi && p.vw === false, i5Pryc = vidi && p.bmw === false;
@@ -432,14 +430,6 @@ function wbDukaz(k, w, now) {
     if (a.nabiji === true && zas === 0 && w > 300) return { auto: 'vw', sila: 3, t: at, proc: 'VW hlásí nabíjení a zásuvka nic nedává' };
     if (a.zapojeno === false && wbT > at + 60000) return { auto: 'i5', sila: 3, t: at, proc: 'VW má odpojený kabel' };
   }
-  if (odpojeno && port.t < k.od && !vwPryc) {
-    const nove = Math.max(0, ...Object.values(h).map(x => (x && Number.isFinite(x.t) && x.t <= now ? x.t : 0)));
-    if (nove >= k.od + 5 * 60000) return { auto: 'vw', sila: 2, t: nove, proc: 'i5 kabel nehlásí' };
-  }
-  if (k.malo && now - k.malo >= WB_MALO_MS && vidi && p.vw === true) {
-    const s = typeof evSocOdhad === 'function' ? evSocOdhad(now) : null;
-    if (s && s.pct < evLimit().pct - 3) return { auto: 'vw', sila: 2, t: now, proc: 'malý výkon' };
-  }
   return null;
 }
 function wbKdo(now = Date.now()) {
@@ -448,7 +438,6 @@ function wbKdo(now = Date.now()) {
   if (w <= 300 && !([1, 2, 3].includes(wb.status) && !wb.error)) return state.wbNaCem ? state.wbNaCem.auto : null;
   // nove = odpojení předtím server opravdu viděl (po startu ne: null × undefined)
   const k = state.wbNaCem || (state.wbNaCem = { auto: 'i5', od: now, ...(state.wbNaCem === null ? { nove: true } : {}) });
-  if (!(w > 300)) delete k.malo; else if (!k.malo) k.malo = now;
   const d = wbDukaz(k, w, now), sila = k.sila || 0;
   if (d && d.auto === k.auto) {
     k.sila = Math.max(sila, d.sila); k.t = Math.max(k.t || 0, d.t);
@@ -460,7 +449,7 @@ function wbKdo(now = Date.now()) {
     }
     k.sila = d.sila; k.t = d.t;
     wbPrepis(k, d.auto);
-  } else if (!d && sila < 2) {
+  } else if (!d && !sila) {
     const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
     if (vidi && p.vw === true && p.bmw === false) wbPrepis(k, 'vw');
     else if (vidi && p.bmw === true && !k.nabijelo) wbPrepis(k, 'i5');
