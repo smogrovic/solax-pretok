@@ -5821,7 +5821,8 @@ function analyzaNavod() {
     'DATA K ANALÝZE (pro AI): jeden balíček ze SMGhome — rodinný dům s FVE a baterií, tepelné čerpadlo Panasonic Aquarea (topení + teplá voda), druhý bojler (Infigy), venkovní sauna (měřák Shelly 3EM, kamna HUUM), bazén, wallbox, pračka a sušička (Shelly PM). Hlavní analýzy: (1) topení domu v závislosti na počasí a změnách nastavení — oddíl `topeni` + hodinové `zaznamy`, (2) náběh a spotřeba sauny — oddíl `sauna`. Ostatní oddíly jsou podklad pro další otázky.',
     'ČAS: `t` v hodinových záznamech = začátek hodiny v ms (UTC); dny (`d`, YYYY-MM-DD) a hodiny dne počítej v Europe/Prague. Chybějící pole = neměřeno, ne nula.',
     'HODINOVÉ ZÁZNAMY (`zaznamy`, až 2 roky): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta wallboxem, vwZasuvkaW = druhá nabíječka VW ze zásuvky (Shelly Plug, od 19. 12. 2026; v denních řadách `dny.vwZasuvka` Wh/den a v `dny.auto` je od té doby součet wallbox + zásuvka, dumW ji neobsahuje), bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%), i5Soc / i5Km / i5DojezdKm = BMW i5: baterie (%), najeto a dojezd (od 12/2026, až bude auto; u nabíjení auta socOd / socDo = baterie i5 na začátku a konci). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
-    'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh), klima = klimatizace v kWh podle Comfort Cloudu (odhad Panasonicu; topeniKwh = z toho topení, zbytek chlazení; jednotky = kWh po jednotkách, u společné venkovní jednotky celý systém pod jedním jménem; jen dny s nenulovou spotřebou). Denní řady drží jen pár týdnů (auto déle).',
+    'DOMÁCÍ BATERIE (`baterieSoc`): uživatel ji občas schválně dobije ze sítě a drží nabitou, aby se vybalancovala. Vysoké SOC při odběru ze sítě není závada.',
+    'DENNÍ ŘADY (`dny`): site =odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh), klima = klimatizace v kWh podle Comfort Cloudu (odhad Panasonicu; topeniKwh = z toho topení, zbytek chlazení; všechny klimatizace dohromady; jen dny s nenulovou spotřebou). Denní řady drží jen pár týdnů (auto déle).',
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`). klima = klimatizace (kWh, Comfort Cloud; klimaTopeni = z toho topení), taky odečtené ze zbytku.',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
@@ -11084,12 +11085,11 @@ app.post('/api/aquarea/spotreba/restore', (req, res) => {
 // Stejný údaj, jaký ukazuje appka Panasonicu: kWh po dnech za každou jednotku (odhad
 // Panasonicu, ne elektroměr). dataMode 2 = jeden záznam za každý den měsíce z `date`, -255 = nic.
 // Víc vnitřních jednotek na jedné venkovní (multisplit) hlásí každá spotřebu CELÉHO systému —
-// jednotky se stejnou řadou se proto počítají jen jednou (klimaVynechat).
+// klimatizace se proto počítají jako jedna (potvrdil uživatel 26. 12. 2026), nesčítat.
 // `dny` = { d, u: { jméno: [kWh celkem, kWh topení] } }, jen dny s nenulovou spotřebou;
 // `od` = první den, za který cloud něco poslal (dřív nevíme, potom chybějící den = 0).
 const KLIMA_SPOTREBA_TIK_MS = 3 * 60 * 60 * 1000;
 const KLIMA_PAUZA_MS = 2000;
-const KLIMA_SHODA_DNU = 5, KLIMA_BEH_KWH = 1;
 function klimaSpotrebaStav() {
   if (!state.klimaSpotreba || !Array.isArray(state.klimaSpotreba.dny)) {
     state.klimaSpotreba = { dny: [], od: null, ts: 0, chyba: null, historieM: null, historie: false };
@@ -11123,30 +11123,12 @@ function klimaSpotrebaSluc(jmeno, nove, dnes = pragueDateString()) {
   }
   t.dny = t.dny.filter(r => Object.keys(r.u).length).sort((a, b) => a.d.localeCompare(b.d)).slice(-TC_SPOTREBA_DNU);
 }
-// Jednotky, které opakují spotřebu jiné (společná venkovní). Poslední dva dny se neporovnávají,
-// cloud je ještě doplňuje a jednotky se čtou po sobě.
-function klimaVynechat(dnes = pragueDateString()) {
-  const dny = klimaSpotrebaStav().dny.filter(r => Date.parse(dnes) - Date.parse(r.d) >= 2 * 86400000);
-  const jmena = [...new Set(dny.flatMap(r => Object.keys(r.u)))].sort(), ven = new Set();
-  jmena.forEach((a, i) => {
-    if (ven.has(a)) return;
-    for (const b of jmena.slice(i + 1)) {
-      // Jen dny, kdy aspoň jedna opravdu běžela: pohotovost (~0,24 kWh/den) mají stejnou i cizí jednotky
-      const spolu = dny.filter(r => Math.max((r.u[a] || [0])[0], (r.u[b] || [0])[0]) >= KLIMA_BEH_KWH);
-      const stejne = spolu.filter(r => r.u[a] && r.u[b] && Math.abs(r.u[a][0] - r.u[b][0]) < 0.05).length;
-      if (stejne >= KLIMA_SHODA_DNU && stejne >= spolu.length * 0.9) ven.add(b);
-    }
-  });
-  return ven;
-}
-// Po dnech pro tabulku a analýzu: { d, kwh, topeniKwh, jednotky }
+// Po dnech pro tabulku a analýzu: { d, kwh, topeniKwh }. Všechny jednotky jsou jeden systém →
+// platí nejvyšší údaj dne (jednotky se čtou po sobě, některá může mít dnešek o kus starší).
 function klimaDny() {
-  const ven = klimaVynechat(), r2 = v => Math.round(v * 100) / 100;
   return klimaSpotrebaStav().dny.map(r => {
-    // Ozvala se zatím jen jednotka, která se jinak vynechává → vezme se aspoň ta
-    const plati = Object.entries(r.u).filter(([k]) => !ven.has(k)), u = plati.length ? plati : Object.entries(r.u).slice(0, 1);
-    return { d: r.d, kwh: r2(u.reduce((a, [, v]) => a + v[0], 0)), topeniKwh: r2(u.reduce((a, [, v]) => a + v[1], 0)),
-      jednotky: Object.fromEntries(u.map(([k, v]) => [k, v[0]])) };
+    const v = Object.values(r.u).reduce((a, x) => (x[0] > a[0] ? x : a));
+    return { d: r.d, kwh: v[0], topeniKwh: v[1] };
   });
 }
 async function klimaSpotrebaNacti(guid, datum) {

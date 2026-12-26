@@ -1,4 +1,4 @@
-// Spotřeba klimatizací z Comfort Cloudu: rozbor dnů, multisplit jen jednou, historie, chyby,
+// Spotřeba klimatizací z Comfort Cloudu: rozbor dnů, všechny jako jeden systém, historie, chyby,
 // obnova a sloupec ve Spotřebě odečtený ze zbytku domu.
 const { between, fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('klimatizace – spotřeba');
@@ -11,7 +11,7 @@ function build(cloud, jednotky = ['Obývák', 'Ložnice']) {
   const routy = {}, dotazy = [], zpravy = [];
   const state = { aircon: { devices: jednotky.map((name, i) => ({ guid: 'TAJNE-' + i, name })) }, klimaSpotreba: null };
   const api = new Function('app', 'state', 'panasonicEnabled', 'pccQueued', 'pccApiFetch', 'broadcast', 'storeUlozBrzy', 'spotrebaPayload',
-    CODE + '\n; return { klimaSpotrebaPoll, klimaSpotrebaRozeber, klimaSpotrebaSluc, klimaDny, klimaVynechat, spotrebaKlima };')(
+    CODE + '\n; return { klimaSpotrebaPoll, klimaSpotrebaRozeber, klimaSpotrebaSluc, klimaDny, spotrebaKlima };')(
     { post: (c, f) => { routy[c] = f; } }, state, true, f => f(),
     async (cesta, o) => { const t = JSON.parse(o.body); dotazy.push({ cesta, ...t }); return cloud(t); }, u => zpravy.push(u), () => {}, () => ({}));
   return { api, state, routy, dotazy, zpravy };
@@ -35,28 +35,16 @@ const mesic = (t, f) => ({ historyDataList: Array.from({ length: 28 }, (_, i) =>
     check('dotaz', JSON.stringify(h.dotazy[0]), '{"cesta":"/deviceHistoryData","deviceGuid":"TAJNE-0","dataMode":2,"date":"20261226","osTimezone":"+01:00"}');
     check('od ledna 2025: 24 měsíců × 2 jednotky', h.dotazy.length + ' ' + h.state.klimaSpotreba.historie, '48 true');
     check('nulové dny se neukládají, ví se odkdy', h.state.klimaSpotreba.dny.length + ' ' + h.state.klimaSpotreba.od, '28 2025-01-01');
-    check('různé jednotky se sčítají', JSON.stringify(h.api.klimaDny()[4]), '{"d":"2026-08-05","kwh":1.5,"topeniKwh":0,"jednotky":{"Obývák":0.5,"Ložnice":1}}');
+    check('jednotky se nesčítají, platí nejvyšší', JSON.stringify(h.api.klimaDny()[4]), '{"d":"2026-08-05","kwh":1,"topeniKwh":0}');
     check('tabulka se pošle do appky', h.zpravy.join(), 'spotreba');
     h.dotazy.length = 0;
     await h.api.klimaSpotrebaPoll(NOW);
     check('podruhé už jen běžící měsíc', h.dotazy.length, 2);
     const od = h.state.klimaSpotreba.od, dny = h.api.klimaDny();
     const srp = h.api.spotrebaKlima({ m: '2026-08', zbytek: 700 }, dny, od);
-    check('sloupec a odečet ze zbytku domu', srp.klima + ' ' + srp.zbytek, '69 631');
+    check('sloupec a odečet ze zbytku domu', srp.klima + ' ' + srp.zbytek, '45 655');
     check('  zima = 0, ne prázdno', h.api.spotrebaKlima({ m: '2026-11', zbytek: 700 }, dny, od).klima, 0);
     check('  dřív, než cloud data má, nic', 'klima' in h.api.spotrebaKlima({ m: '2024-12', zbytek: 1 }, dny, od), false);
-  }
-  nadpis('Multisplit');
-  {
-    const h = build(t => mesic(t, d => ({ consumption: t.date.startsWith('202608') ? d / 10 : 0 })), ['Elenka', 'Miky', 'Ložnice']);
-    await h.api.klimaSpotrebaPoll(NOW);
-    check('stejná řada u všech = jeden systém', [...h.api.klimaVynechat('2026-12-26')].join() + ' ' + h.api.klimaDny()[9].kwh, 'Ložnice,Miky 1');
-  }
-  {
-    // Zvláštní venkovní jednotky: přes zimu mají stejnou pohotovost, v létě každá svoje
-    const h = build(t => mesic(t, d => ({ consumption: !t.date.startsWith('202608') ? 0.24 : t.deviceGuid === 'TAJNE-0' ? 1 + d / 10 : 4 })));
-    await h.api.klimaSpotrebaPoll(NOW);
-    check('stejná pohotovost v zimě jednotky neslije', h.api.klimaVynechat('2026-12-26').size + ' ' + h.api.klimaDny().find(x => x.d === '2026-08-10').kwh, '0 6');
   }
   nadpis('Chyby');
   {
