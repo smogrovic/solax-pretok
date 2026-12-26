@@ -101,6 +101,8 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
     'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
 
   const sloupce = document.querySelectorAll('#spGraf .sp-sloupec');
+  const barvyG = [...sloupce[sloupce.length - 1].querySelectorAll('rect:not(.sp-sit-sloupec)')].sort((x, y) => x.getAttribute('y') - y.getAttribute('y')).map(x => x.getAttribute('fill'));
+  check('barvy v grafu shora dolů jako v legendě', barvyG.length > 2 && barvyG.join(), SP_DILY.map(d => d.barva).filter(b => barvyG.includes(b)).join());
   check('graf: sloupec na měsíc', sloupce.length, HISTORIE.length + 1);
   check('  běžící měsíc bledý', sloupce[sloupce.length - 1].getAttribute('opacity'), '0.45');
   const posun = document.getElementById('spGrafPosun');

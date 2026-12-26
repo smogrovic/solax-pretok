@@ -4859,8 +4859,6 @@ function mesicShrnuti(m, now = Date.now()) {
   const i5 = (state.wbNabijeni || []).filter(n => nabijeniVen(n).auto === 'i5' && pragueMonthString(n.od) === m).reduce((a, n) => a + ((n.pv || 0) + (n.nt || 0) + (n.vt || 0)) / 1000, 0);
   o.i5 = Math.min(o.auto, Math.round(i5)); o.vw = o.auto - o.i5;
   const hod = ((state.topeni && state.topeni.zaznamy) || []).filter(x => pragueMonthString(x.t) === m);
-  const km = hod.map(x => x.i5Km).filter(v => typeof v === 'number' && v > 0);
-  o.i5Km = km.length ? Math.round(Math.max(...km) - Math.min(...km)) : null;
   o.saunCelkem = saunaSkupiny((state.saunaNahrev && state.saunaNahrev.zaznamy) || [])
     .filter(s => s.length && pragueMonthString(s[0].start) === m && s.some(z => z.maxC >= 50)).length;
   // Nejdražší den z hodinového odběru ze sítě (bez stálých plateb); jen dny s většinou hodin

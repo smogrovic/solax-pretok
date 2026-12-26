@@ -41,7 +41,7 @@ nadpis('Měsíční shrnutí');
 {
   const d = (den, h) => Date.UTC(2026, 11, den, h);
   const zaznamy = [];
-  for (let den = 1; den <= 3; den++) for (let h = 0; h < 24; h++) zaznamy.push({ t: d(den, h - 1), importW: den === 2 ? 3000 : 1000, i5Km: 100 + den * 200 });
+  for (let den = 1; den <= 3; den++) for (let h = 0; h < 24; h++) zaznamy.push({ t: d(den, h - 1), importW: den === 2 ? 3000 : 1000 });
   const mesice = [{ m: '2025-12', celkova: 2000, sit: 1800 },
     { m: '2026-12', celkova: 1900, sit: 1500, vtPodil: 0.1, tcTopeni: 700, voda: 100, auto: 300, sauna: 160, bazen: 0, pracky: 20 }, { m: '2027-01', bezi: true, celkova: 100, sit: 80 }];
   const h = build({ topeni: { zaznamy }, wbNabijeni: [{ auto: 'i5', od: d(23, 1), pv: 1000, nt: 200000, vt: 0 }, { auto: 'vw', od: d(5, 1), nt: 9000 }],
@@ -49,7 +49,7 @@ nadpis('Měsíční shrnutí');
   const o = h.api.mesicShrnuti('2026-12', Date.UTC(2027, 0, 1, 9));
   check('náklady = odběr × ceník + stálé platby', o.naklady, Math.round(1500 * (0.1 * 4 + 0.9 * 3) + 900));
   check('  záloha, loňsko, slunce', [o.zaloha, o.zmena, o.zeSlunce].join(' '), '4500 -5 400');
-  check('  i5 a VW zvlášť, km', [o.i5, o.vw, o.i5Km].join(' '), '201 99 400');
+  check('  i5 a VW zvlášť', [o.i5, o.vw].join(' '), '201 99');
   check('  sauna jen opravdu natopená', o.saunCelkem, 2);
   check('  nejdražší den', JSON.stringify(o.nejDen), JSON.stringify({ d: '2026-12-02', kc: 20 * 3 * 3 + 4 * 3 * 4 }));
   check('leden má novou zálohu', h.api.mesicShrnuti('2027-01', Date.UTC(2027, 0, 10)).zaloha, 6000);

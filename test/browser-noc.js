@@ -84,17 +84,17 @@ setTimeout(async () => {
   R.push('\\n5) Kam mizí proud v domě');
   renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: { dnu: 7, skutecne: 15.7, cekano: 14 } });
   const dr = [...document.querySelectorAll('#dumObsah .dum-radek')].map(r => r.textContent);
-  check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Neměřený zbytek22,5 kWh | Topení18,3 kWh | Teplá voda6,6 kWh | Sauna6 kWh | Pračka + sušička0,3 kWh | Stálý odběr (asi 500 W)12 kWh | Večer 18–21 h navíc2,2 kWh | Ostatní přes den8,3 kWh | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');
+  check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Neměřený zbytek22,5 kWh/den | Topení18,3 kWh/den | Teplá voda6,6 kWh/den | Sauna6 kWh/den | Pračka + sušička0,3 kWh/den | Stálý odběr (asi 500 W)12 kWh/den | Večer 18–21 h navíc2,2 kWh/den | Ostatní přes den8,3 kWh/den | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');
   check('  části zbytku světle šedě', document.querySelectorAll('#dumObsah .dum-radek.vtom').length, 3);
   renderDum(null); check('  bez dat karta není', document.getElementById('dumKarta').hidden, true);
 
   R.push('\\n6) Měsíční shrnutí');
   spotrebaData = { mesice: [{ m: '2026-11' }, { m: '2026-12' }, { m: '2027-01', bezi: true }] };
-  odpoved = { m: '2026-12', bezi: false, naklady: 6240, zaloha: 4500, celkova: 1750, sit: 1610, zeSlunce: 140, zmena: -4, topeniVoda: 890, auto: 284, i5: 210, vw: 74, i5Km: 1050, sauna: 160, saunCelkem: 9, bazen: 0, pracky: 20, nejDen: { d: '2026-12-19', kc: 318 } };
+  odpoved = { m: '2026-12', bezi: false, naklady: 6240, zaloha: 4500, celkova: 1750, sit: 1610, zeSlunce: 140, zmena: -4, topeniVoda: 890, auto: 284, i5: 210, vw: 74, sauna: 160, saunCelkem: 9, bazen: 0, pracky: 20, nejDen: { d: '2026-12-19', kc: 318 } };
   dotazy = []; await nactiMesicni();
   const mo = document.getElementById('mesicniObsah'), tx = () => mo.textContent.replace(/\\u00a0/g, ' ');
   check('poslední celý měsíc', dotazy.join() + ' ' + mo.querySelector('.mes-hlava span').textContent, '/api/spotreba/mesic?m=2026-12 Prosinec 2026');
-  check('  čísla', ['6 240 Kč', '−4 %', '210 kWh · 1 050 km', '9× · 160 kWh', '+1 740 Kč', '318 Kč'].filter(x => !tx().includes(x)).join(), '');
+  check('  čísla', ['6 240 Kč', '−4 %', '210 kWh', '9× · 160 kWh', '+1 740 Kč', '318 Kč'].filter(x => !tx().includes(x)).join(), '');
   check('  bazén bez spotřeby se neukáže', /Bazén/.test(tx()), false);
   mo.querySelectorAll('.mes-hlava button')[0].click(); await new Promise(r => setTimeout(r, 20));
   check('  šipka zpět', dotazy[1], '/api/spotreba/mesic?m=2026-11');

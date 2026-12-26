@@ -12922,7 +12922,8 @@ function renderSpotreba() {
       const titul = mesicNadpis(r.m) + ': ' + spCislo(r.celkova) + ' kWh'
         + (maSit ? ', ze sítě ' + spCislo(r.sit) + ' kWh, z FVE ' + spCislo(Math.max(0, r.celkova - r.sit)) + ' kWh' : '') + (typeof r.venku === 'number' ? ', venku ' + spFormat(r.venku, 'teplota') : '');
       svg += '<g class="sp-sloupec" data-m="' + r.m + '"' + (r.bezi ? ' opacity="0.45"' : '') + '><title>' + titul + '</title>';
-      for (const d of SP_DILY) {
+      // Shora dolů stejné pořadí barev jako v legendě souhrnu → skládá se odspodu od poslední
+      for (const d of [...SP_DILY].reverse()) {
         const v = Math.max(0, r[d.k] || 0);
         const h = v / (krok * 4) * vyska;
         if (h <= 0) continue;
@@ -13365,7 +13366,7 @@ function renderDum(o) {
   const ma = !!o && typeof o.zbytek === 'number';
   karta.hidden = !ma;
   if (!ma) return;
-  const c = v => v.toFixed(1).replace('.', ',').replace(/,0$/, ''), kwh = v => c(v) + ' kWh';
+  const c = v => v.toFixed(1).replace('.', ',').replace(/,0$/, ''), kwh = v => c(v) + ' kWh/den';
   const casti = [['Neměřený zbytek', o.zbytek, BARVY.zbytek], ['Topení', o.topeni, BARVY.topeni], ['Teplá voda', o.voda, BARVY.voda], ['Sauna', o.sauna, BARVY.sauna],
     ['Pračka + sušička', o.pracky, BARVY.pracky], ['Klimatizace', o.klima || 0, BARVY.klima], ['Oběh, televize, světla', o.obeh + o.tv + o.svetla, '#b3bcc7']].filter(x => x[1] >= 0.1);
   const pruh = termEl('div', 'dum-pruh');
@@ -13378,9 +13379,9 @@ function renderDum(o) {
   };
   for (const [, v, barva] of casti) { const i = termEl('i'); i.style.background = barva; i.style.flex = String(v); pruh.appendChild(i); }
   const den = d => termDatumCz(d).replace(/ \d{4}$/, '');
-  const deti = [termEl('div', 'dum-pod', `průměrný den ${den(o.od)} – ${den(o.do)}, bez aut a bazénu`), pruh, ...casti.map(x => radek(x[0], kwh(x[1]), x[2])),
+  const deti = [termEl('div', 'dum-pod', `denní průměr ${den(o.od)} – ${den(o.do)}, bez aut a bazénu`), pruh, ...casti.map(x => radek(x[0], kwh(x[1]), x[2])),
     termEl('div', 'dum-nad', 'Neměřený zbytek'), radek(`Stálý odběr (asi ${o.stalyW} W)`, kwh(o.staly), null, true), radek('Večer 18–21 h navíc', kwh(o.vecer), null, true), radek('Ostatní přes den', kwh(o.ostatni), null, true)];
-  if (o.kontrola) deti.push(termEl('div', 'dum-nad', `Topení, posledních ${o.kontrola.dnu} dní`), radek('Skutečně', kwh(o.kontrola.skutecne) + '/den'), radek('Podle venkovní teploty', kwh(o.kontrola.cekano) + '/den'));
+  if (o.kontrola) deti.push(termEl('div', 'dum-nad', `Topení, posledních ${o.kontrola.dnu} dní`), radek('Skutečně', kwh(o.kontrola.skutecne)), radek('Podle venkovní teploty', kwh(o.kontrola.cekano)));
   obal.replaceChildren(...deti);
 }
 let dumNactenoV = 0;
@@ -13438,7 +13439,7 @@ function renderMesicni(o, vse) {
   const radky = [];
   if (o.zmena !== null) radky.push(['Spotřeba', kwh(o.celkova)]);
   if (o.topeniVoda) radky.push(['Topení a voda', kwh(o.topeniVoda)]);
-  if (o.i5) radky.push(['BMW i5', kwh(o.i5) + (o.i5Km ? ` · ${c(o.i5Km)} km` : '')]);
+  if (o.i5) radky.push(['BMW i5', kwh(o.i5)]);
   if (o.vw) radky.push([o.i5 ? 'VW' : 'Auto', kwh(o.vw)]);
   if (o.sauna) radky.push(['Sauna', (o.saunCelkem ? o.saunCelkem + '× · ' : '') + kwh(o.sauna)]);
   if (o.bazen) radky.push(['Bazén', kwh(o.bazen)]);
