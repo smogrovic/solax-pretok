@@ -1,4 +1,4 @@
-// iPad v noci (22–6 h), „Teď doma", kdy zapnout pračku a měsíční shrnutí.
+// iPad v noci (22–6 h), „Teď doma" a měsíční shrnutí.
 //
 // OKNO: 1180,820
 const fs = require('fs');
@@ -81,18 +81,7 @@ setTimeout(async () => {
   check('  garáž chvíli otevřená není červená', dl().split(' | ')[0], 'Garáž otevřená 3 min');
   huumData = null;
 
-  R.push('\\n5) Kdy zapnout pračku');
-  const NT = [[0, 8], [9, 12], [13, 15], [16, 19], [20, 24]], okno = (h, vyr) => { const o = pratOkno(+den0 + h * H, vyr, +den0 + 8 * H, +den0 + 16 * H, NT, 3.4, 4.3).nej; return o ? o.od + '–' + o.do + ' ' + Math.round(o.slunce * 100) : null; };
-  check('slunečno → kolem poledne ze slunce', okno(7, 30), '9–12 100');
-  check('zataženo → nejbližší nízký tarif', okno(7, 1), '9–12 0');
-  check('odpoledne bez slunce', okno(15.5, 1), '16–19 0');
-  check('večer', okno(19.5, 0), '20–23 0');
-  check('pozdě v noci už nic', okno(22, 0), 'null');
-  nabData = { cenik: { nt: 3.4, vt: 4.3, hdoNt: NT }, nabijeni: [] }; weatherData = { sunriseMs: +den0 + 8 * H, sunsetMs: +den0 + 16 * H }; infigyData = { forecastPv: 20 };
-  pratKlic = ''; renderPrat();
-  check('karta s pruhem dne', document.getElementById('pratKarta').hidden + ' ' + document.querySelectorAll('.prat-pruh i:not(.prat-nej)').length, 'false 24');
-
-  R.push('\\n5b) Kam mizí proud v domě');
+  R.push('\\n5) Kam mizí proud v domě');
   renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: { dnu: 7, skutecne: 15.7, cekano: 14 } });
   const dr = [...document.querySelectorAll('#dumObsah .dum-radek')].map(r => r.textContent);
   check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Neměřený zbytek22,5 kWh | Topení18,3 kWh | Teplá voda6,6 kWh | Sauna6 kWh | Pračka + sušička0,3 kWh | Stálý odběr (asi 500 W)12 kWh | Večer 18–21 h navíc2,2 kWh | Ostatní přes den8,3 kWh | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');

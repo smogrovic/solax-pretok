@@ -1274,13 +1274,6 @@
   .ted-dl span{display:block;font-size:12px;color:var(--grey-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .ted-dl.pozor{background:#fdeaea;}
   .ted-dl.pozor b,.ted-dl.pozor span{color:#b3322b;}
-  /* Kdy zapnout pračku */
-  .prat-okno{font-size:22px;font-weight:700;color:var(--navy);text-align:center;}
-  .prat-pod{font-size:13px;color:var(--grey-text);text-align:center;margin:3px 0 12px;}
-  .prat-pruh{display:flex;height:22px;border-radius:8px;overflow:hidden;position:relative;}
-  .prat-pruh i{display:block;flex:1;}
-  .prat-pruh .prat-nej{position:absolute;top:0;bottom:0;border:3px solid var(--navy);border-radius:8px;flex:none;}
-  .prat-osa{display:flex;justify-content:space-between;font-size:11px;color:var(--grey-text);margin-top:5px;}
   /* Kam mizí proud v domě */
   .dum-pod{font-size:12.5px;color:var(--grey-text);text-align:center;margin-bottom:12px;}
   .dum-pruh{display:flex;gap:2px;height:22px;margin-bottom:8px;}
@@ -1746,7 +1739,7 @@
   body.sp-cela #spotrebaSlide .page > .prehled-karta,
   body.sp-cela #spotrebaSlide .page > [data-sbal-obsah="sptabulka"]{grid-column:1 / -1;}
   /* Rady a rozpad domu až dole vedle sebe, ať souhrn a graf zůstanou v jedné řadě */
-  body.sp-cela #pratKarta, body.sp-cela #dumKarta{order:5;}
+  body.sp-cela #dumKarta{order:5;}
   body.sp-cela .sp-graf text{font-size:11px;}
   .sp-bezi-stitek{font-size:9px;font-weight:700;font-style:normal;color:var(--orange-dark);margin-left:4px;}
   .sbal-btn[hidden]{display:none;}
@@ -3334,11 +3327,6 @@
         <div class="wbsrc-note">Celý dům včetně auta, bazénu, obou bojlerů a sauny. Rozpad na auto a bazén je i na jejich stránkách.</div>
       </div>
 
-      <!-- Kdy zapnout pračku: slunce podle dnešního odhadu výroby + nízký tarif -->
-      <div class="card stats-card" id="pratKarta" data-emoji="🧺" hidden>
-        <div class="graph-title">Kdy zapnout pračku</div>
-        <div id="pratObsah"></div>
-      </div>
 
       <!-- Kam mizí proud v domě: průměrný den za 30 dní, změřené části a neměřený zbytek -->
       <div class="card stats-card" id="dumKarta" data-emoji="🏠" hidden>
@@ -12814,18 +12802,11 @@ function renderSpotreba() {
     + spCislo(Math.max(0, s12.celkova - s12.sit)) + ' kWh</b></span><span>přetok <b class="o">'
     + spCislo(s12.pretok) + ' kWh</b></span>';
   souhrnEl.appendChild(sit);
-  // Výroba, soběstačnost, peníze, teplota, loňsko
+  // Výroba, soběstačnost, srovnání s loňskem (peníze a teplotu tu uživatel nechce)
   const radky = [
     ['Výroba FVE', spCislo(s12.vyroba) + ' kWh'],
     ['Soběstačnost', spFormat(s12.sobestacnost, 'pct')]
   ];
-  if (cenik) {
-    radky.push(['Zaplaceno za elektřinu', '~' + spFormat(s12.naklady, 'kc')]);
-    radky.push(['Ušetřeno díky FVE', '~' + spFormat(s12.uspora, 'kc')]);
-    // Na zálohy: průměr za měsíc, zaokrouhlený na stovky
-    if (s12.pocet) radky.push(['Měsíčně průměrně', '~' + spFormat(Math.round(s12.naklady / s12.pocet / 100) * 100, 'kc')]);
-  }
-  if (typeof s12.venku === 'number') radky.push(['Průměrně venku', spFormat(s12.venku, 'teplota')]);
   // Proti loňsku: jen měsíce, které mají loňský protějšek
   const pary = vyber.filter(r => podleM.has(spLoni(r.m)));
   if (pary.length) {
@@ -13355,59 +13336,7 @@ function renderTedDoma() {
     return b;
   }));
 }
-setInterval(() => { if (!document.hidden) { bezpecne(renderTedDoma); bezpecne(renderPrat); } }, 15000);
-
-// ---------- Kdy zapnout pračku ----------
-// Nejlevnější tři hodiny do půlnoci: slunce podle dnešního odhadu výroby (rozložený do
-// oblouku mezi východem a západem, bez běžné spotřeby domu) a nízký tarif. Jen radí.
-const PRAT_HODIN = 3, PRAT_KW = 0.7, PRAT_DUM_KW = 0.6;
-function pratOkno(now, vyroba, vychod, zapad, nt, cenaNt, cenaVt) {
-  const pul = new Date(now); pul.setHours(0, 0, 0, 0);
-  const hodiny = Array.from({ length: 24 }, (_, h) => {
-    const t = new Date(pul); t.setHours(h, 30);
-    const x = vychod && zapad > vychod ? (t.getTime() - vychod) / (zapad - vychod) : -1;
-    const kw = x > 0 && x < 1 && vyroba > 0 ? vyroba * Math.PI / 2 * Math.sin(Math.PI * x) / ((zapad - vychod) / 3600000) : 0;
-    const slunce = Math.min(1, Math.max(0, (kw - PRAT_DUM_KW) / PRAT_KW));
-    const nizky = nt.some(([a, b]) => h + 0.5 >= a && h + 0.5 < b);
-    return { h, slunce, nizky, cena: (1 - slunce) * (nizky ? cenaNt : cenaVt) };
-  });
-  let nej = null;
-  for (let h = new Date(now).getHours() + (new Date(now).getMinutes() > 20 ? 1 : 0); h + PRAT_HODIN <= 24; h++) {
-    const u = hodiny.slice(h, h + PRAT_HODIN), cena = u.reduce((a, x) => a + x.cena, 0);
-    if (!nej || cena < nej.cena - 0.05) nej = { od: h, do: h + PRAT_HODIN, cena, slunce: u.reduce((a, x) => a + x.slunce, 0) / PRAT_HODIN, nizky: u.every(x => x.nizky) };
-  }
-  return { hodiny, nej };
-}
-let pratKlic = '';
-function renderPrat() {
-  const karta = document.getElementById('pratKarta'), obal = document.getElementById('pratObsah');
-  if (!karta) return;
-  const cen = (nabData && nabData.cenik) || {}, w = weatherData || {};
-  const nt = Array.isArray(cen.hdoNt) ? cen.hdoNt : null;
-  karta.hidden = !nt;
-  if (!nt) return;
-  const vyr = infigyData && typeof infigyData.forecastPv === 'number' ? infigyData.forecastPv : 0;
-  const { hodiny, nej } = pratOkno(Date.now(), vyr, w.sunriseMs, w.sunsetMs, nt, cen.nt, cen.vt);
-  const klic = JSON.stringify([nej, vyr, new Date().getDate()]);
-  if (klic === pratKlic) return;
-  pratKlic = klic;
-  const pruh = termEl('div', 'prat-pruh');
-  for (const x of hodiny) {
-    const i = termEl('i');
-    i.style.background = x.slunce >= 0.5 ? 'var(--slunce)' : x.nizky ? 'var(--nt)' : 'var(--vt)';
-    pruh.appendChild(i);
-  }
-  if (nej) {
-    const r = termEl('i', 'prat-nej');
-    r.style.left = nej.od / 24 * 100 + '%';
-    r.style.width = (nej.do - nej.od) / 24 * 100 + '%';
-    pruh.appendChild(r);
-  }
-  const osa = termEl('div', 'prat-osa');
-  for (const h of [0, 6, 12, 18, 24]) osa.appendChild(termEl('span', '', String(h)));
-  obal.replaceChildren(termEl('div', 'prat-okno', nej ? `Dnes ${nej.od}–${nej.do} h` : 'Zítra ráno'),
-    termEl('div', 'prat-pod', !nej ? 'nízký tarif' : nej.slunce >= 0.1 ? `slunce pokryje asi ${Math.round(nej.slunce * 10) * 10} %` : nej.nizky ? 'nízký tarif' : 'z větší části nízký tarif'), pruh, osa);
-}
+setInterval(() => { if (!document.hidden) bezpecne(renderTedDoma); }, 15000);
 
 // ---------- Kam mizí proud v domě (Spotřeba) ----------
 function renderDum(o) {
@@ -14870,7 +14799,6 @@ function applySnapshot(snap) {
   bezpecne(renderPracky);
   garazData = snap.garaz || null;
   bezpecne(renderTedDoma);
-  bezpecne(renderPrat);
   saunaZapnutoData = snap.saunaZapnuto || null;
   bezpecne(renderHuum);
   pripData = snap.pripominky || null;

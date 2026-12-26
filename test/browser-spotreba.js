@@ -97,8 +97,8 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
   }
   check('  bez zálohy nic', spVyuctovani(sada, { ...C, zaloha: 0 }), null);
   const statky = [...souhrn.querySelectorAll('.sp-statky .stat-row')].map(r => r.children[0].textContent + ': ' + r.children[1].textContent);
-  check('  výroba, soběstačnost, peníze, teplota, loňsko', statky.join(' / '),
-    'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Zaplaceno za elektřinu: ~41 809 Kč / Ušetřeno díky FVE: ~32 826 Kč / Měsíčně průměrně: ~3 500 Kč / Průměrně venku: 9,4 °C / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
+  check('  výroba, soběstačnost, loňsko', statky.join(' / '),
+    'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
 
   const sloupce = document.querySelectorAll('#spGraf .sp-sloupec');
   check('graf: sloupec na měsíc', sloupce.length, HISTORIE.length + 1);

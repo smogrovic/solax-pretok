@@ -168,7 +168,7 @@
     *Barvy spotřebičů* jsou jen v `BARVY` na začátku skriptu (paleta 2 „Ovocné“, výběr uživatele 25. 12. 2026): topení a voda modré, bazén a Solinátor tyrkys/petrolej,
     BMW modrá a VW oranžová (Auta i FVE), auta dohromady ve Spotřebě malinová (`auta`), sauna hnědá, pračka fialová, neměřený zbytek šedý; výroba FVE
     žlutooranžová, přetok limetkový, baterie zelená. Tabulka spotřeby si barvy bere z `SP_SLOUPCE.barva` (`spBarvySloupcu`), musí sedět s grafy. Jinde barvy spotřebičů nepsat natvrdo.
-  - *Pračka doprala* (`prackyBeh`: konec = 6 min klidu podle příkonu i počítadla), *kdy zapnout pračku* (`pratOkno`, jen radí),
+  - *Pračka doprala* (`prackyBeh`: konec = 6 min klidu podle příkonu i počítadla), (karta *kdy zapnout pračku* i peníze a teplota v souhrnu Spotřeby zrušené 26. 12. 2026, nevracet),
     *měsíční shrnutí* (`mesicShrnuti`, `/api/spotreba/mesic`, zpráva 1. v 9 h), *neobvyklá noční spotřeba* (`nocniSpotreba`: 3 h o 800 W nad obvyklým při stejné teplotě).
   - *Žrouti v domě* (od 25. 12. 2026, `/api/analyza` → `dum`): `dumDny` = dům po dnech minus vše změřené (topení a voda z Comfort Cloudu, bojlery, sauna, pračka, oběh, TV, světla),
     karta „Kam mizí proud v domě“ ve Spotřebě (`dumSouhrn`, `/api/spotreba/dum`),

@@ -38,7 +38,6 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   const slide = document.getElementById('spotrebaSlide');
   // Nové karty jsou v celé obrazovce až dole
   renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: null });
-  document.getElementById('pratKarta').hidden = false;
   window.dispatchEvent(new Event('resize'));
   await wait(50);
   check('  kam mizí proud je pod tabulkou', document.getElementById('dumKarta').getBoundingClientRect().top > slide.querySelectorAll('.page > .sp-karta')[2].getBoundingClientRect().top, true);
