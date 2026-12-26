@@ -89,6 +89,9 @@ nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
   kdo = 'i5';
   h.api.recordNabijeni(11000, 11000, 0.1, true, T + 166 * M);
   check('  upřesnění při stejném připojení záznam neroztrhne', st.wbNabijeni.length + ' ' + v.auto, '3 i5');
+  st.wbNaCem = { auto: 'i5', od: T + 168 * M, nove: true };
+  h.api.recordNabijeni(3500, 3500, 0.1, true, T + 172 * M);
+  check('  nové zapojení = nové nabíjení, i když se auto ještě neví', st.wbNabijeni.length, 4);
   delete globalThis.wbKdo;
 }
 

@@ -400,23 +400,90 @@ function vwStojiDoma(now = Date.now()) {
   return !!(p && p.vw === true && now - (p.kdy || 0) <= 15 * 60000);
 }
 
-// Které auto visí na wallboxu: 'i5' | 'vw' | null (nic). Většinou i5; VW, když je podle kamery doma
-// a i5 ne (přání uživatele 26. 12. 2026). Pojistka proti omylu kamery: i5 bere na třech fázích
-// aspoň 4,1 kW, VW nejvýš 3,7 — jednou nad WB_VW_MAX_W = i5 do odpojení kabelu. Jakmile VW začne
-// nabíjet, zůstává jím do odpojení, i když se i5 mezitím vrátí.
+// Které auto visí na wallboxu: 'i5' | 'vw' | null (nic). Většinou i5. Důkazy podle síly (`sila`,
+// návrh odsouhlasil uživatel 26. 12. 2026), slabší nepřebije silnější:
+//   5 výkon nad WB_VW_MAX_W = i5 (bere na třech fázích aspoň 4,1 kW, VW nejvýš 3,7)
+//   4 kabel v i5 podle BMW: připojený = i5, odpojený = VW
+//   3 VW nabíjí ze zásuvky → na wallboxu i5; VW hlásí nabíjení a zásuvka nic nedává → VW;
+//     VW hlásí odpojený kabel → i5
+//   2 i5 od zapojení poslala data, ale o kabelu nic → VW; nebo aspoň 5 min pod WB_VW_MAX_W
+//     a i5 není skoro na limitu → VW (dobíjení i5 na konci bere taky málo)
+//   1 kamera: VW doma a i5 ne → VW. Jakmile VW začne nabíjet, návrat i5 to nezmění.
+// Pozdější důkaz přepíše celé nabíjení i pruh (wbPrepis). Když už to jisté bylo a novější údaj říká
+// opak, auta se přehodila mezi dvěma čteními wallboxu → nové připojení.
 const WB_VW_MAX_W = 3900;
+const WB_MALO_MS = 5 * 60000;
+function wbDukaz(k, w, now) {
+  const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
+  const vwPryc = vidi && p.vw === false, i5Pryc = vidi && p.bmw === false;
+  if (w > WB_VW_MAX_W) return { auto: 'i5', sila: 5, t: now, proc: 'výkon' };
+  const h = state.bmwHodnotyEv || {}, port = h['vehicle.body.chargingPort.status'];
+  const kabel = port && typeof port.v === 'string' && Number.isFinite(port.t) ? port.v : '';
+  const odpojeno = /^(dis|not|un)/i.test(kabel);
+  // Připojená jinde (veřejná nabíječka) taky hlásí kabel → nesmí ji kamera vidět pryč
+  if (/^connected/i.test(kabel) && port.t >= k.od - 10 * 60000 && !i5Pryc) return { auto: 'i5', sila: 4, t: port.t, proc: 'kabel v i5' };
+  // Wallbox se čte po 2 min: až čtení po odpojení i5 ukáže, jestli v něm kabel pořád je
+  const wbT = Date.parse((state.wallbox || {}).fetchedAt);
+  if (odpojeno && port.t >= k.od && wbT > port.t + 60000 && !vwPryc) return { auto: 'vw', sila: 4, t: port.t, proc: 'i5 má odpojený kabel' };
+  const zas = typeof vwZasuvkaW === 'function' ? vwZasuvkaW() : null;      // null = nevíme
+  if (zas > 300 && w > 300) return { auto: 'i5', sila: 3, t: now, proc: 'VW nabíjí ze zásuvky' };
+  const a = typeof autoStav !== 'undefined' && autoStav ? autoStav : {}, at = Date.parse(a.zmerenoV);
+  if (at >= k.od && !vwPryc) {
+    if (a.nabiji === true && zas === 0 && w > 300) return { auto: 'vw', sila: 3, t: at, proc: 'VW hlásí nabíjení a zásuvka nic nedává' };
+    if (a.zapojeno === false && wbT > at + 60000) return { auto: 'i5', sila: 3, t: at, proc: 'VW má odpojený kabel' };
+  }
+  if (odpojeno && port.t < k.od && !vwPryc) {
+    const nove = Math.max(0, ...Object.values(h).map(x => (x && Number.isFinite(x.t) && x.t <= now ? x.t : 0)));
+    if (nove >= k.od + 5 * 60000) return { auto: 'vw', sila: 2, t: nove, proc: 'i5 kabel nehlásí' };
+  }
+  if (k.malo && now - k.malo >= WB_MALO_MS && vidi && p.vw === true) {
+    const s = typeof evSocOdhad === 'function' ? evSocOdhad(now) : null;
+    if (s && s.pct < evLimit().pct - 3) return { auto: 'vw', sila: 2, t: now, proc: 'malý výkon' };
+  }
+  return null;
+}
 function wbKdo(now = Date.now()) {
   const wb = state.wallbox || {}, w = typeof wallboxWatts === 'function' ? wallboxWatts() || 0 : 0;
   if (w <= 300 && wb.status === 0 && !wb.error) { state.wbNaCem = null; return null; }
   if (w <= 300 && !([1, 2, 3].includes(wb.status) && !wb.error)) return state.wbNaCem ? state.wbNaCem.auto : null;
-  const k = state.wbNaCem || (state.wbNaCem = { auto: 'i5', od: now });
-  const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
-  if (w > WB_VW_MAX_W) { k.auto = 'i5'; k.jiste = true; }
-  if (k.jiste) return k.auto;
-  if (vidi && p.vw === true && p.bmw === false) k.auto = 'vw';
-  else if (vidi && p.bmw === true && !k.nabijelo) k.auto = 'i5';
+  // nove = odpojení předtím server opravdu viděl (po startu ne: null × undefined)
+  const k = state.wbNaCem || (state.wbNaCem = { auto: 'i5', od: now, ...(state.wbNaCem === null ? { nove: true } : {}) });
+  if (!(w > 300)) delete k.malo; else if (!k.malo) k.malo = now;
+  const d = wbDukaz(k, w, now), sila = k.sila || 0;
+  if (d && d.auto === k.auto) {
+    k.sila = Math.max(sila, d.sila); k.t = Math.max(k.t || 0, d.t);
+  } else if (d && (d.sila > sila || (d.t > (k.t || 0) && d.sila >= Math.min(sila, 4)))) {
+    if (typeof addLog === 'function') addLog(`Wallbox: na kabelu je ${d.auto === 'vw' ? 'VW' : 'BMW i5'} (${d.proc})`);
+    if (sila >= 3 && d.t > k.t) {
+      state.wbNaCem = { auto: d.auto, od: now, nove: true, sila: d.sila, t: d.t };
+      return d.auto;
+    }
+    k.sila = d.sila; k.t = d.t;
+    wbPrepis(k, d.auto);
+  } else if (!d && sila < 2) {
+    const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
+    if (vidi && p.vw === true && p.bmw === false) wbPrepis(k, 'vw');
+    else if (vidi && p.bmw === true && !k.nabijelo) wbPrepis(k, 'i5');
+  }
   if (k.auto === 'vw' && w > 300) k.nabijelo = true;
   return k.auto;
+}
+// Ukázalo se, že na kabelu je druhé auto: nabíjení a pruh kabelu od zapojení patří jemu
+function wbPrepis(k, auto) {
+  if (k.auto === auto) return;
+  k.auto = auto;
+  let zmena = false;
+  for (const n of state.wbNabijeni || []) {
+    if (n.do < k.od || n.auto === auto) continue;
+    n.auto = auto; zmena = true;
+    if (auto === 'vw') { n.proc = null; for (const x of ['socOd', 'socDo', 'mer', 'bSum', 'bH']) delete n[x]; }
+  }
+  if (zmena && typeof broadcast === 'function') broadcast('wbNabijeni', nabijeniPayload());
+  const tl = state.timeline || {}, z = auto === 'vw' ? 'wbPlugged' : 'wbPluggedVw', kam = auto === 'vw' ? 'wbPluggedVw' : 'wbPlugged';
+  const jeho = (tl[z] || []).filter(s => s.to >= k.od);
+  if (!jeho.length) return;
+  tl[z] = tl[z].filter(s => s.from < k.od).map(s => ({ ...s, to: Math.min(s.to, k.od) }));
+  tl[kam] = mergeSegments((tl[kam] || []).concat(jeho.map(s => ({ from: Math.max(s.from, k.od), to: s.to }))));
 }
 
 // Spodní půlka pruhu VW: zásuvka zapnutá. Při výpadku Wi-Fi platí poslední známý stav (relé se
@@ -1865,9 +1932,10 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   const pv = Math.max(0, wbW * dtH - zeSite);
   if (!Array.isArray(state.wbNabijeni)) state.wbNabijeni = [];
   let n = state.wbNabijeni[state.wbNabijeni.length - 1];
-  // Které auto: jiné než minule = nové nabíjení, ledaže jde o totéž připojení a jen se upřesnilo
+  // Které auto: jiné než minule = nové nabíjení, ledaže jde o totéž připojení a jen se upřesnilo.
+  // Nové zapojení kabelu je nové nabíjení vždycky (auto se může poznat až později).
   const vw = typeof wbKdo === 'function' && wbKdo(now) === 'vw', auto = vw ? 'vw' : 'i5';
-  const jine = !!n && !!n.auto && n.auto !== auto && !!state.wbNaCem && state.wbNaCem.od > n.do;
+  const jine = !!n && !!n.auto && !!state.wbNaCem && state.wbNaCem.od > n.do && (n.auto !== auto || state.wbNaCem.nove === true);
   if (!n || jine || now - dtH * 3600000 - n.do > NAB_MEZERA_MS) {    // přestávka = od konce minulého vzorku
     n = { od: Math.round(now - dtH * 3600000), do: now, pv: 0, nt: 0, vt: 0, maxW: 0, hod: {} };
     state.wbNabijeni.push(n);
@@ -18798,7 +18866,8 @@ function storeApplyPrimo(p) {
   }
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
-  if (p.wbNaCem && ['i5', 'vw'].includes(p.wbNaCem.auto) && Number.isFinite(p.wbNaCem.od) && !state.wbNaCem) state.wbNaCem = p.wbNaCem;
+  if (p.wbNaCem && ['i5', 'vw'].includes(p.wbNaCem.auto) && Number.isFinite(p.wbNaCem.od)
+      && (state.wbNaCem === undefined || (state.wbNaCem && !state.wbNaCem.nove && p.wbNaCem.od < state.wbNaCem.od))) state.wbNaCem = p.wbNaCem;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.vwZasAuto && typeof p.vwZasAuto.cil === 'boolean' && !state.vwZasAuto) state.vwZasAuto = p.vwZasAuto;
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;

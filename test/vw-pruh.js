@@ -3,8 +3,9 @@ const { fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('vw-pruh');
 let vykon = 0;
 let ted = Date.UTC(2026, 11, 24, 13), start = 0;
-const build = state => new Function('state', 'Date', 'wallboxWatts', 'const TIMELINE_GAP_MS = 360000, HISTORY_MAX_AGE_MS = 4 * 86400000, SERVER_START_TS = ' + start + ', PRUH_PO_STARTU_MS = 600000, PRUH_MEZERA_STARTU_MS = 1500000, WB_VW_MAX_W = 3900;\n' + ['function mergeSegments(', 'function wbKdo(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
-  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis, wbKdo };')(state, class extends Date { static now() { return ted; } }, () => vykon);
+let zasuvka = null, vwAuto = null, soc = null;
+const build = state => new Function('state', 'Date', 'wallboxWatts', 'vwZasuvkaW', 'evSocOdhad', 'evLimit', 'dejAuto', 'let autoStav = dejAuto; const TIMELINE_GAP_MS = 360000, HISTORY_MAX_AGE_MS = 4 * 86400000, SERVER_START_TS = ' + start + ', PRUH_PO_STARTU_MS = 600000, PRUH_MEZERA_STARTU_MS = 1500000, WB_VW_MAX_W = 3900, WB_MALO_MS = 300000;\n' + ['function mergeSegments(', 'function wbDukaz(', 'function wbKdo(', 'function wbPrepis(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
+  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis, wbKdo };')(state, class extends Date { static now() { return ted; } }, () => vykon, () => zasuvka, () => (soc === null ? null : { pct: soc }), () => ({ pct: 80 }), vwAuto);
 
 nadpis('Teď');
 const T = 1e12;
@@ -56,6 +57,54 @@ nadpis('Kdo visí na wallboxu');
   check('  a platí to do odpojení', a.wbKdo(T), 'i5');
   s.wbNaCem = null; s.parkovani.kdy = T - 3600000;
   check('kamera slepá → i5', a.wbKdo(T), 'i5');
+}
+
+nadpis('Kdo visí na wallboxu, když stojí doma obě');
+{
+  const M = 60000, PORT = 'vehicle.body.chargingPort.status', iso = t => new Date(t).toISOString();
+  const nove = (o = {}) => { vykon = 0; zasuvka = null; vwAuto = null; soc = null;
+    return { timeline: {}, wbNaCem: null, wbNabijeni: [], bmwHodnotyEv: {}, ...o,
+      wallbox: { status: 2, fetchedAt: iso(T) }, parkovani: { vw: true, bmw: true, kdy: T } }; };
+  const cas = (s, t) => { s.wallbox.fetchedAt = iso(t); s.parkovani.kdy = t; };
+  const port = (s, v, t) => { s.bmwHodnotyEv[PORT] = { v, t }; };
+
+  let s = nove(), a = build(s); vykon = 3500;
+  check('bez důkazu i5', a.wbKdo(T), 'i5');
+  s.wbNabijeni.push({ od: T - 90 * M, do: T - 60 * M, auto: 'i5' }, { od: T, do: T + 4 * M, auto: 'i5', socOd: 50, socDo: 52, mer: [], proc: 'zima-nt' });
+  s.timeline.wbPlugged = [{ from: T - 100 * M, to: T - 50 * M }, { from: T, to: T + 4 * M }];
+  port(s, 'DISCONNECTED', T + M); cas(s, T + M);
+  check('i5 odpojeno, ale wallbox se od té doby nečetl', a.wbKdo(T + M), 'i5');
+  cas(s, T + 4 * M);
+  check('i5 hlásí odpojený kabel a wallbox dál zapojený → VW', a.wbKdo(T + 4 * M), 'vw');
+  check('  nabíjení se přepíše zpětně, minulé ne', s.wbNabijeni.map(n => n.auto + ('socOd' in n)).join(), 'i5false,vwfalse');
+  check('  pruh kabelu taky', JSON.stringify([s.timeline.wbPlugged, s.timeline.wbPluggedVw]), JSON.stringify([[{ from: T - 100 * M, to: T - 50 * M }], [{ from: T, to: T + 4 * M }]]));
+
+  s = nove(); a = build(s); vykon = 3500; soc = 40; port(s, 'CONNECTED', T - M);
+  a.wbKdo(T); cas(s, T + 10 * M);
+  check('i5 hlásí kabel → i5 i při malém výkonu', a.wbKdo(T + 10 * M), 'i5');
+  s = nove(); a = build(s); vykon = 3500; port(s, 'CONNECTED', T); s.parkovani.bmw = false;
+  check('i5 připojená jinde (kamera ji nevidí) → VW', a.wbKdo(T), 'vw');
+
+  s = nove(); vykon = 3500; soc = 40; port(s, 'CONNECTED', T - 600 * M); a = build(s); a.wbKdo(T); cas(s, T + 4 * M);
+  check('starý údaj o kabelu nic neříká, 4 min malý výkon', a.wbKdo(T + 4 * M), 'i5');
+  cas(s, T + 6 * M);
+  check('  6 min → VW', a.wbKdo(T + 6 * M), 'vw');
+  port(s, 'CONNECTED', T + M);
+  check('  i5 se ozve později s kabelem → zpátky i5, totéž připojení', a.wbKdo(T + 7 * M) + ' ' + s.wbNaCem.od, 'i5 ' + T);
+  s = nove(); a = build(s); vykon = 2000; soc = 78; a.wbKdo(T); cas(s, T + 9 * M);
+  check('i5 skoro na limitu dobíjí pomalu → zůstane i5', a.wbKdo(T + 9 * M), 'i5');
+
+  s = nove(); vykon = 3500; zasuvka = 0; vwAuto = { nabiji: true, zmerenoV: iso(T + 2 * M) }; a = build(s); a.wbKdo(T);
+  check('VW nabíjí a zásuvka nic nedává → VW', a.wbKdo(T + 3 * M), 'vw');
+  s = nove(); vykon = 3500; vwAuto = { nabiji: true, zmerenoV: iso(T + 2 * M) }; a = build(s); a.wbKdo(T);
+  check('  zásuvka bez Wi-Fi → nic se netvrdí', a.wbKdo(T + 3 * M), 'i5');
+  s = nove(); vykon = 3500; zasuvka = 2200; soc = 40; a = build(s); a.wbKdo(T); cas(s, T + 9 * M);
+  check('VW nabíjí ze zásuvky → na wallboxu i5', a.wbKdo(T + 9 * M), 'i5');
+
+  s = nove(); a = build(s); vykon = 11000; a.wbKdo(T); vykon = 3500; port(s, 'DISCONNECTED', T + 5 * M); cas(s, T + 8 * M);
+  s.wbNabijeni.push({ od: T, do: T + 4 * M, auto: 'i5' });
+  check('po 11 kW se auta přehodí mezi čteními → nové připojení', [a.wbKdo(T + 8 * M), s.wbNaCem.od - T, s.wbNabijeni[0].auto].join(' '), 'vw ' + 8 * M + ' i5');
+  vykon = 0; zasuvka = null; vwAuto = null; soc = null;
 }
 
 nadpis('Zpětně z hodinových záznamů');

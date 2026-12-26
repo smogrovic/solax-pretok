@@ -4596,7 +4596,7 @@
             <li><b>Zpět do automatiky:</b> po dobití na limit, po odpojení auta, nebo tlačítkem <b>Automatika</b>.</li>
             <li><b>Ruční STOP</b> platí jen z appky a drží do odpojení auta nebo do <b>Automatika</b>.</li>
             <li>Když má ve FAST nabíjet a <b>20 min</b> nebere proud, přijde <b>upozornění</b>.</li>
-            <li><b>VW na wallboxu:</b> když je i5 pryč a VW doma, nabíjení se počítá VW. Režimy platí stejně.</li>
+            <li><b>Které auto je na wallboxu:</b> nad 3,9 kW i5, jinak podle kabelu v autech, výkonu a kamery. Opraví se i zpětně.</li>
           </ul>
         </div>
 
@@ -10101,7 +10101,7 @@ async function maybeRestoreWbMorning(serverManual) {
 
 // ---- Wallbox s BMW i5 (server posílá `ev`, jakmile je i5 v BMW CarData) ----
 const wbEvBoxEl = document.getElementById('wbEvBox');
-// Na wallboxu je VW (i5 podle kamery doma není; rozhoduje server, wbKdo)
+// Na wallboxu je VW (rozhoduje server, wbKdo)
 let wbKdoKlic = false;
 const wbJeVw = () => !!(wbEvData && wbEvData.kdo === 'vw');
 // Výkon wallboxu rozdělený podle auta: nabíjení VW z wallboxu patří k VW, ne k i5

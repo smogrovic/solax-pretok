@@ -64,8 +64,10 @@
   kde je jen odhad režimu (`rezimy`; `makePanChart` okno/dopredu),
   kWh BMW / VW po dnech jsou jen v kartě Nabíjení auta (denní řada obou aut − wallbox = VW).
   **Wallbox nabíjí většinou BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy). **VW na wallboxu** (od 26. 12. 2026, `wbKdo`):
-  VW podle kamery doma a i5 ne → nabíjení patří VW (kWh, křivka, „Teď doma“, analýza `auto: vw`), v pruhu VW světle modře jako kabel i5 (`wbPluggedVw`), baterie, plán
-  a hlídání i5 se ho netýkají. Pojistka: nad 3,9 kW je to vždy i5 (VW bere nejvýš ~3,7). Platí do odpojení kabelu.
+  pozná se podle důkazů (`wbDukaz`, i když stojí doma obě): nad 3,9 kW i5 → kabel v i5 z BMW → VW nabíjí / kabel z mostu + zásuvka VW → 5 min malý výkon → kamera.
+  Pozdější důkaz přepíše celé nabíjení i pruh zpětně (`wbPrepis`); do logu jde „Wallbox: na kabelu je …“. **Ověřit na prvním odpojení i5**, jak rychle a jakou hodnotou BMW hlásí odpojený kabel
+  (`body.chargingPort.status`, zatím viděno jen CONNECTED). Nabíjení VW: patří mu (kWh, křivka, „Teď doma“, analýza `auto: vw`), v pruhu VW světle modře jako kabel i5 (`wbPluggedVw`), baterie, plán
+  a hlídání i5 se ho netýkají. VW bere nejvýš ~3,7 kW.
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); každé auto jedna barva
   a dva pruhy: nahoře sytě stojí na místě podle kamery (`bmwDoma`, `vwZas`), dole světleji kabel ve wallboxu (`wbPlugged`) /
