@@ -193,6 +193,22 @@ function stav(d) {
   renderWbModeLegend();
   check('  legenda: jen režimy', [...document.querySelectorAll('#wbModeLegend span')].map(x => x.textContent).join(','), WB_MODE_LEGEND.map(x => x[1]).join(','));
   check('  bez BMW a VW', /BMW|VW/.test(document.getElementById('wbModeLegend').textContent), false);
+  {
+    const t = Date.now(), H = 3600000;
+    wallboxHistory = [{ t: t - 5 * H, w: 11000 }, { t: t - 2 * H, w: 3500 }]; vwZasHistory = [{ t: t - 5 * H, w: 2300 }, { t: t - 2 * H, w: 0 }];
+    nabData = { cenik: {}, nabijeni: [{ auto: 'vw', od: t - 3 * H, do: t - H, pvWh: 0, ntWh: 7000, vtWh: 0, hod: {} }] };
+    const r = wbPodleAuta(), w = x => x.map(p => p.w).join();
+    check('VW na wallboxu: výkon jde do čáry VW', w(r.bmw) + ' | ' + w(r.vw), '11000,0 | 2300,3500');
+    const puv = timelineData;
+    timelineData = { wbPluggedVw: [{ from: t - 3 * H, to: t }] };
+    check('  modrý pruh ve VW, v BMW nic', wbLaneRows({ now: t }).map(x => x.segs.filter(y => !y.vyhled && y.color === WB_MODE_COLORS.bmw).length).join(), '0,0,0,0,1');
+    timelineData = puv;
+    const ev = wbEvData; wbEvData = { ...(ev || {}), kdo: 'vw' }; infigyData = { wbPower: 3.5 }; wallboxData = { status: 2, power: 3500 };
+    renderWallbox();
+    const e = id => document.getElementById(id).textContent;
+    check('  horní box', [e('wbPower'), e('wbStatusVal'), e('vwZasW'), e('vwZasStav')].join(' | '), '– | Na wallboxu VW | 3,5 kW | Nabíjí z wallboxu');
+    wbEvData = ev; renderWallbox(); nabData = null;
+  }
   const T0 = Date.now() - 3 * 3600000;
   wallboxHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 7000 }));
   vwZasHistory = [0, 1, 2, 3].map(i => ({ t: T0 + i * 1800000, w: 2300 }));

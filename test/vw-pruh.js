@@ -1,9 +1,10 @@
 // Pruh „VW" v grafu Výkon a režimy: kdy auto stojí doma podle kamery, i zpětně z hodin.
 const { fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('vw-pruh');
+let vykon = 0;
 let ted = Date.UTC(2026, 11, 24, 13), start = 0;
-const build = state => new Function('state', 'Date', 'const TIMELINE_GAP_MS = 360000, HISTORY_MAX_AGE_MS = 4 * 86400000, SERVER_START_TS = ' + start + ', PRUH_PO_STARTU_MS = 600000, PRUH_MEZERA_STARTU_MS = 1500000;\n' + ['function mergeSegments(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
-  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis };')(state, class extends Date { static now() { return ted; } });
+const build = state => new Function('state', 'Date', 'wallboxWatts', 'const TIMELINE_GAP_MS = 360000, HISTORY_MAX_AGE_MS = 4 * 86400000, SERVER_START_TS = ' + start + ', PRUH_PO_STARTU_MS = 600000, PRUH_MEZERA_STARTU_MS = 1500000, WB_VW_MAX_W = 3900;\n' + ['function mergeSegments(', 'function wbKdo(', 'function vwStojiDoma(', 'function vwZasOnZapis(', 'function bmwDomaZapis(', 'function pruhZapis(', 'function pruhDoplnZHodin(', 'function vwPruhDopln('].map(fn).join('\n')
+  + '\n; return { vwStojiDoma, vwPruhDopln, vwZasOnZapis, bmwDomaZapis, wbKdo };')(state, class extends Date { static now() { return ted; } }, () => vykon);
 
 nadpis('Teď');
 const T = 1e12;
@@ -38,6 +39,24 @@ check('starý snímek se nepočítá', build({ parkovani: { vw: true, kdy: T - 3
   start = 0;
 }
 check('bez kamery', build({}).vwStojiDoma(T), false);
+nadpis('Kdo visí na wallboxu');
+{
+  const s = { timeline: {}, wallbox: { status: 2 }, parkovani: { vw: true, bmw: false, kdy: T } }, a = build(s);
+  a.bmwDomaZapis(T, 3500);
+  check('i5 pryč, VW doma → VW; pruh „stojí" u VW, u BMW ne', [a.wbKdo(T), s.timeline.vwZas.length, !!s.timeline.bmwDoma].join(), 'vw,1,false');
+  vykon = 3500; a.wbKdo(T); s.parkovani.bmw = true;
+  check('  i5 se vrátí, VW nabíjí dál', a.wbKdo(T), 'vw');
+  vykon = 0; s.wallbox.status = 0;
+  check('  odpojeno', a.wbKdo(T), 'null');
+  s.wallbox.status = 1;
+  check('  pak připojí i5 (obě doma)', a.wbKdo(T), 'i5');
+  s.parkovani.bmw = false; vykon = 11000;
+  check('kamera se splete, ale 11 kW umí jen i5', a.wbKdo(T), 'i5');
+  vykon = 0; s.wallbox.status = 3;
+  check('  a platí to do odpojení', a.wbKdo(T), 'i5');
+  s.wbNaCem = null; s.parkovani.kdy = T - 3600000;
+  check('kamera slepá → i5', a.wbKdo(T), 'i5');
+}
 
 nadpis('Zpětně z hodinových záznamů');
 const H = 3600000;

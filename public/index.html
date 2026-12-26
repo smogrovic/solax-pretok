@@ -3896,7 +3896,7 @@
         <canvas id="wbChart" class="pan-chart"></canvas>
         <div class="graph-total" id="wbEnergyTotal"></div>
         <div class="timeline-legend" id="wbModeLegend"></div>
-        <div class="wb-pruhy-info">Pruh auta: nahoře stojí na místě · dole kabel / zásuvka</div>
+        <div class="wb-pruhy-info">Pruh auta: nahoře stojí na místě · dole kabel / zásuvka (VW modře = wallbox)</div>
       </div>
 
       <!-- Nabíjení po dnech: součet všech nabíjení dne, z FVE / sítě v NT / ve VT a cena (server recordNabijeni) -->
@@ -6857,9 +6857,9 @@ function pruneTimelineLocal(tl) {
   const now = Date.now();
   const out = {};
   for (const k of Object.keys(tl || {})) {
-    if (!/^(shelly|pool|solinator|wallbox|wbPlugged|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_)/.test(k)) continue;
+    if (!/^(shelly|pool|solinator|wallbox|wbPlugged|wbPluggedVw|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_)/.test(k)) continue;
     // Dráhy „kabel" (BMW, VW) se kreslí v posouvacím grafu wallboxu, tak se drží 4 dny
-    const cutoff = now - (['wbPlugged', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(k) ? HIST_MAX_AGE_MS : 48 * 60 * 60 * 1000);
+    const cutoff = now - (['wbPlugged', 'wbPluggedVw', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(k) ? HIST_MAX_AGE_MS : 48 * 60 * 60 * 1000);
     out[k] = (Array.isArray(tl[k]) ? tl[k] : [])
       .filter(s => s && typeof s.from === 'number' && typeof s.to === 'number' && s.to >= cutoff)
       .map(s => ({ from: Math.max(s.from, cutoff), to: s.to }));
@@ -10096,6 +10096,18 @@ async function maybeRestoreWbMorning(serverManual) {
 
 // ---- Wallbox s BMW i5 (server posílá `ev`, jakmile je i5 v BMW CarData) ----
 const wbEvBoxEl = document.getElementById('wbEvBox');
+// Na wallboxu je VW (i5 podle kamery doma není; rozhoduje server, wbKdo)
+let wbKdoKlic = false;
+const wbJeVw = () => !!(wbEvData && wbEvData.kdo === 'vw');
+// Výkon wallboxu rozdělený podle auta: nabíjení VW z wallboxu patří k VW, ne k i5
+function wbPodleAuta() {
+  const useky = ((nabData && nabData.nabijeni) || []).filter(n => n.auto === 'vw').map(n => [n.od - 180000, n.do + 180000]);
+  const vVw = t => useky.some(([a, b]) => t >= a && t <= b);
+  const wb = wallboxHistory || [], zas = vwZasHistory || [];
+  if (!useky.length) return { bmw: wb, vw: zas };
+  return { bmw: wb.map(p => (vVw(p.t) ? { ...p, w: 0 } : p)),
+    vw: zas.filter(p => p.w > 0 || !vVw(p.t)).concat(wb.filter(p => vVw(p.t))).sort((a, b) => a.t - b.t) };
+}
 const WB_EV_PROC = {
   'zima-nt': 'Zima · nabíjí v NT',
   'zima-vt': 'Zima · ve VT stojí, pokračuje v NT',
@@ -10118,7 +10130,7 @@ function wbEvKdy(ms) {
 const WB_PRUH_ZPET_MS = 12 * 3600000, WB_PRUH_MS = 36 * 3600000;
 function wbEvHistorie(od, ted) {
   const rezimy = wbModeHistoryData || [], out = [];
-  const body = (wallboxHistory || []).filter(p => p.t >= od - 600000 && p.t <= ted);
+  const body = wbPodleAuta().bmw.filter(p => p.t >= od - 600000 && p.t <= ted);
   let m = -1;
   body.forEach((p, i) => {
     while (m + 1 < rezimy.length && rezimy[m + 1].t <= p.t) m++;
@@ -10172,6 +10184,8 @@ function wbEvPruh(ev) {
 function renderWbEv() {
   if (!wbEvBoxEl) return;
   const ev = wbEvData;
+  // Změnilo se, čí je auto na wallboxu → překreslit výkon a stav (renderWallbox volá zase sem)
+  if (wbKdoKlic !== wbJeVw()) { wbKdoKlic = wbJeVw(); bezpecne(renderWallbox); }
   const toggle = wbAutoSwitchEl && wbAutoSwitchEl.closest('.wb-mode-toggle');
   wbEvBoxEl.hidden = !ev;
   if (toggle) toggle.hidden = !!ev;
@@ -10346,10 +10360,12 @@ function renderWallbox() {
   const w = wallboxData || {};
   const kw = wbPowerKw();
   const kwStr = kw !== null ? kw.toFixed(1).replace('.', ',') + ' kW' : '– kW';
-  wbPowerEl.textContent = kw !== null ? kw.toFixed(1).replace('.', ',') + ' kW' : '–';
+  const vw = wbJeVw();
+  wbPowerEl.textContent = kw !== null && !vw ? kw.toFixed(1).replace('.', ',') + ' kW' : '–';
   // Spotřeba wallboxu (aktuální výkon) i na první stránce (dlaždice)
   if (wallboxValueEl) wallboxValueEl.textContent = kwStr;
-  wbStatusValEl.textContent = (typeof w.status === 'number' && WB_STATUS_LABELS_UI[w.status]) || '–';
+  wbStatusValEl.textContent = vw ? 'Na wallboxu VW' : (typeof w.status === 'number' && WB_STATUS_LABELS_UI[w.status]) || '–';
+  bezpecne(renderVwZas);
   wbHintEl.textContent = '';    // chyby jsou v Logu problémů
   // Zvýraznění aktuálního režimu na ručních tlačítkách. Nabíječka svůj režim hlásí
   // se zpožděním (a po deployi vůbec) — než dorazí, svítí cíl automatiky.
@@ -10447,6 +10463,11 @@ function renderVwZas() {
   const zive = d && d.online && typeof d.powerW === 'number';
   el('vwZasW').textContent = zive ? (d.powerW >= 1000 ? (d.powerW / 1000).toFixed(1).replace('.', ',') + ' kW' : Math.round(d.powerW) + ' W') : '–';
   el('vwZasStav').textContent = !d || !d.fetchedAt ? '–' : !zive ? 'Offline' : d.powerW > 0 ? 'Nabíjí' : 'Nenabíjí';
+  if (wbJeVw()) {      // VW visí na wallboxu
+    const kw = (wbPowerKw() || 0) + (zive ? d.powerW / 1000 : 0), st = wallboxData && wallboxData.status;
+    el('vwZasW').textContent = kw.toFixed(1).replace('.', ',') + ' kW';
+    el('vwZasStav').textContent = kw > 0.3 ? 'Nabíjí z wallboxu' : 'Wallbox: ' + ((typeof st === 'number' && WB_STATUS_LABELS_UI[st]) || '–').toLowerCase();
+  }
   // Semafor: zásuvka sepnutá (zelená) / vypnutá (červená) / nevíme (šedá)
   const zap = d && d.online && typeof d.zapnuto === 'boolean' ? d.zapnuto : null;
   el('vwZasLight').className = 'traffic-light' + (zap === true ? ' on' : zap === false ? ' off' : '');
@@ -10946,8 +10967,8 @@ function wbFooter(g) {
 // Dvě čáry v jednom grafu: cihlová BMW i5 (wallbox), písková VW (zásuvka)
 const WB_BARVA_BMW = BARVY.bmw, WB_BARVA_VW = BARVY.vw;
 function panelWbPower(ctx, g, sNadpisem = false) {
-  const bmw = panPts(wallboxHistory, g, p => typeof p.w === 'number');
-  const vw = panPts(vwZasHistory, g, p => typeof p.w === 'number');
+  const auta = wbPodleAuta(), bmw = panPts(auta.bmw, g, p => typeof p.w === 'number');
+  const vw = panPts(auta.vw, g, p => typeof p.w === 'number');
   if (bmw.length < 2 && vw.length < 2) return panPrazdny(ctx, g);
   let max = 0.5;
   for (const p of bmw.concat(vw)) if (p.w / 1000 > max) max = p.w / 1000;
@@ -10995,7 +11016,8 @@ function wbLaneRows(g) {
     { label: 'BMW', segs: useky('wbPlugged', WB_MODE_COLORS.bmwOn, true), h: 9, mezera: 2 },
     { label: '', segs: rezim, h: 5, mezera: 9 },      // barvy vysvětluje legenda pod grafem
     { label: '', segs: useky('vwZas', WB_MODE_COLORS.vw), h: 5, mezera: 0 },
-    { label: 'VW', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true), h: 9 }
+    // …a sytě modře, když VW visí na wallboxu
+    { label: 'VW', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true).concat(useky('wbPluggedVw', WB_MODE_COLORS.bmw)), h: 9 }
   ];
 }
 
@@ -13295,11 +13317,12 @@ function tedDoma(now = Date.now()) {
     const t = je(h.temperature) ? Math.round(h.temperature) + ' °C' : 'topí';
     v.push({ ikona: '🧖', nazev: 'Sauna', text: t + (je(h.targetTemperature) ? ', topí na ' + Math.round(h.targetTemperature) : ''), kam: 'Sauna' });
   }
-  const i5 = bmwData && bmwData.ev && bmwData.ev.stav, w = wbPowerKw() || 0;
+  const i5 = bmwData && bmwData.ev && bmwData.ev.stav, wb = wbPowerKw() || 0, w = wbJeVw() ? 0 : wb;
   if (w > 0.3) v.push({ ikona: '🚗', nazev: 'BMW i5', text: (i5 && je(i5.socPct) ? Math.round(i5.socPct) + ' %, ' : '') + 'nabíjí ' + kw(w), karta: 'i5Karta' });
-  if (vwZasData && vwZasData.online && vwZasData.powerW > 300) {
+  const vwKw = (vwZasData && vwZasData.online && vwZasData.powerW > 300 ? vwZasData.powerW / 1000 : 0) + (wbJeVw() && wb > 0.3 ? wb : 0);
+  if (vwKw > 0) {
     const s = autoData && autoData.stav;
-    v.push({ ikona: '🚐', nazev: 'VW', text: (s && je(s.soc) ? Math.round(s.soc) + ' %, ' : '') + 'nabíjí ' + kw(vwZasData.powerW / 1000), karta: 'vwKarta' });
+    v.push({ ikona: '🚐', nazev: 'VW', text: (s && je(s.soc) ? Math.round(s.soc) + ' %, ' : '') + 'nabíjí ' + kw(vwKw), karta: 'vwKarta' });
   }
   const bezi = (prackyData && prackyData.bezi) || {};
   if (bezi.pracka) v.push({ ikona: '🧺', nazev: 'Pračka', text: 'běží ' + tedMin(bezi.pracka, now), kam: 'Spotřeba' });
@@ -15259,6 +15282,7 @@ function connectStream() {
   es.addEventListener('wbNabijeni', e => {
     nabData = JSON.parse(e.data);
     renderNabijeni();
+    if (wbChart) wbChart.schedule();
   });
   es.addEventListener('wbDays', e => {
     wbDaysData = mergeWbDays(JSON.parse(e.data).wbDays || [], wbDaysData);
@@ -16439,11 +16463,11 @@ function renderKalAuta() {
   if (!obal) return;
   const cislo = v => typeof v === 'number';
   const km = v => Math.round(v).toLocaleString('cs-CZ') + ' km';
-  // i5: nabíjí podle auta, nebo když bere wallbox (nabíjí jen i5)
+  // i5: nabíjí podle auta, nebo když bere wallbox (a nevisí na něm VW)
   const s = bmwData && bmwData.pripojeno && bmwData.ev && bmwData.ev.stav;
   const i5 = [];
   if (s) {
-    const nabiji = /charging.?active|^charging$/i.test(s.nabijeni || '') || (wbPowerKw() || 0) > 0.3;
+    const nabiji = /charging.?active|^charging$/i.test(s.nabijeni || '') || (!wbJeVw() && (wbPowerKw() || 0) > 0.3);
     if (cislo(s.socPct)) i5.push(`${nabiji ? '⚡' : '🔋'} ${Math.round(s.socPct)} %`);
     if (cislo(s.dojezdKm)) i5.push('🛣️ ' + km(s.dojezdKm));
   }
@@ -16452,7 +16476,7 @@ function renderKalAuta() {
   const vw = [];
   const sBaterii = a && cislo(a.soc);
   if (sBaterii) {
-    const nabiji = a.nabiji || (vwZasData && vwZasData.online && vwZasData.powerW > 0);
+    const nabiji = a.nabiji || (vwZasData && vwZasData.online && vwZasData.powerW > 0) || (wbJeVw() && (wbPowerKw() || 0) > 0.3);
     vw.push(`${nabiji ? '⚡' : '🔋'} ${Math.round(a.soc)} %`);
   } else if (a && cislo(a.palivoPct)) vw.push(`⛽ ${Math.round(a.palivoPct)} %`);
   // Dojezd s ikonou paliva; baterie a palivo pod sebou, v široké kartě na jednom řádku

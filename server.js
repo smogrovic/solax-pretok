@@ -400,6 +400,25 @@ function vwStojiDoma(now = Date.now()) {
   return !!(p && p.vw === true && now - (p.kdy || 0) <= 15 * 60000);
 }
 
+// Které auto visí na wallboxu: 'i5' | 'vw' | null (nic). Většinou i5; VW, když je podle kamery doma
+// a i5 ne (přání uživatele 26. 12. 2026). Pojistka proti omylu kamery: i5 bere na třech fázích
+// aspoň 4,1 kW, VW nejvýš 3,7 — jednou nad WB_VW_MAX_W = i5 do odpojení kabelu. Jakmile VW začne
+// nabíjet, zůstává jím do odpojení, i když se i5 mezitím vrátí.
+const WB_VW_MAX_W = 3900;
+function wbKdo(now = Date.now()) {
+  const wb = state.wallbox || {}, w = typeof wallboxWatts === 'function' ? wallboxWatts() || 0 : 0;
+  if (w <= 300 && wb.status === 0 && !wb.error) { state.wbNaCem = null; return null; }
+  if (w <= 300 && !([1, 2, 3].includes(wb.status) && !wb.error)) return state.wbNaCem ? state.wbNaCem.auto : null;
+  const k = state.wbNaCem || (state.wbNaCem = { auto: 'i5', od: now });
+  const p = state.parkovani, vidi = !!p && now - (p.kdy || 0) <= 15 * 60000;
+  if (w > WB_VW_MAX_W) { k.auto = 'i5'; k.jiste = true; }
+  if (k.jiste) return k.auto;
+  if (vidi && p.vw === true && p.bmw === false) k.auto = 'vw';
+  else if (vidi && p.bmw === true && !k.nabijelo) k.auto = 'i5';
+  if (k.auto === 'vw' && w > 300) k.nabijelo = true;
+  return k.auto;
+}
+
 // Spodní půlka pruhu VW: zásuvka zapnutá. Při výpadku Wi-Fi platí poslední známý stav (relé se
 // samo nepřepne), nejvýš 6 h.
 function vwZasOnZapis(now = Date.now()) {
@@ -409,9 +428,10 @@ function vwZasOnZapis(now = Date.now()) {
 }
 // Horní půlka pruhu BMW: i5 stojí na místě podle kamery (nebo zrovna nabíjí z wallboxu)
 function bmwDomaZapis(now = Date.now(), wbW = 0) {
-  const p = state.parkovani;
+  const p = state.parkovani, vw = wbKdo(now) === 'vw';
   const wb = state.wallbox || {}, kabel = [1, 2, 3].includes(wb.status) && !wb.error;   // zapojené = stojí tam
-  if (kabel || wbW > 300 || (p && p.bmw === true && now - (p.kdy || 0) <= 15 * 60000)) pruhZapis('bmwDoma', now);
+  if (vw && (kabel || wbW > 300)) pruhZapis('vwZas', now);
+  if ((!vw && (kabel || wbW > 300)) || (p && p.bmw === true && now - (p.kdy || 0) <= 15 * 60000)) pruhZapis('bmwDoma', now);
 }
 // Mezera do 6 min se spojí. Prvních 10 min po startu serveru až 25 min: záloha pruhů je po
 // nasazení až 10 min stará a v grafu by po každém zůstala díra.
@@ -493,7 +513,7 @@ function backfillWallboxTimeline() {
 // Dráha „připojeno" se kreslí v posouvacím grafu wallboxu, takže se drží stejně
 // dlouho jako jeho data; ostatní dráhy stačí na 48 h (osa na Přehledu kreslí 24 h).
 function timelineMaxAge(key) {
-  return ['wbPlugged', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(key) ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
+  return ['wbPlugged', 'wbPluggedVw', 'bmwDoma', 'vwZas', 'vwZasOn'].includes(key) ? HISTORY_MAX_AGE_MS : TIMELINE_MAX_AGE_MS;
 }
 
 function pruneTimeline() {
@@ -1845,7 +1865,10 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   const pv = Math.max(0, wbW * dtH - zeSite);
   if (!Array.isArray(state.wbNabijeni)) state.wbNabijeni = [];
   let n = state.wbNabijeni[state.wbNabijeni.length - 1];
-  if (!n || now - dtH * 3600000 - n.do > NAB_MEZERA_MS) {    // přestávka = od konce minulého vzorku
+  // Které auto: jiné než minule = nové nabíjení, ledaže jde o totéž připojení a jen se upřesnilo
+  const vw = typeof wbKdo === 'function' && wbKdo(now) === 'vw', auto = vw ? 'vw' : 'i5';
+  const jine = !!n && !!n.auto && n.auto !== auto && !!state.wbNaCem && state.wbNaCem.od > n.do;
+  if (!n || jine || now - dtH * 3600000 - n.do > NAB_MEZERA_MS) {    // přestávka = od konce minulého vzorku
     n = { od: Math.round(now - dtH * 3600000), do: now, pv: 0, nt: 0, vt: 0, maxW: 0, hod: {} };
     state.wbNabijeni.push(n);
     if (state.wbNabijeni.length > NAB_MAX) state.wbNabijeni = state.wbNabijeni.slice(-NAB_MAX);
@@ -1853,8 +1876,9 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   n.do = now;
   n.maxW = Math.max(n.maxW || 0, Math.round(wbW));
   // BMW i5: baterie na začátku a na konci nabíjení (kWh do auta vs. z wallboxu = ztráty)
-  const ev = typeof evAktivni === 'function' && evAktivni();
+  const ev = !vw && typeof evAktivni === 'function' && evAktivni();
   const soc = ev ? evSocOdhad(now) : null;
+  if (vw) { delete n.socOd; delete n.socDo; delete n.mer; }
   if (soc) {
     if (typeof n.socOd !== 'number') n.socOd = Math.round(soc.pct);
     n.socDo = Math.round(soc.pct);
@@ -1869,7 +1893,7 @@ function recordNabijeni(wbW, importW, dtH, nt, now = Date.now()) {
   }
   // Podrobnosti k analýze (od 12/2026): které auto, proč se nabíjelo, jak dlouho,
   // při jaké teplotě, v jakém režimu wallboxu a křivka výkonu a baterie
-  if (!n.auto) { n.auto = 'i5'; n.proc = ev ? evTarget(now).proc : null; }   // wallbox = jen BMW i5
+  if (n.auto !== auto) { n.auto = auto; n.proc = typeof evAktivni === 'function' && evAktivni() ? evTarget(now).proc : null; }
   n.min = (n.min || 0) + dtH * 60;
   const pocasi = state.weather;
   if (pocasi && typeof pocasi.tempC === 'number' && typeof cerstve === 'function' && cerstve(pocasi.fetchedAt, 2 * 3600000)) {
@@ -5995,7 +6019,7 @@ app.post('/api/timeline/restore', (req, res) => {
   const now = Date.now();
   let changed = false;
   // Klíče: pevná zařízení + dynamické klimatizace (ac_<guid>)
-  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
+  const validKey = k => /^(shelly|pool|solinator|wallbox|wbPlugged|wbPluggedVw|bmwDoma|vwZas|vwZasOn|sauna|obeh|tvMiky|tvElenka|ac_[\w+/=.:-]{1,64})$/.test(k);
   const keys = new Set([...Object.keys(state.timeline), ...Object.keys(tl).filter(validKey)]);
   for (const k of Array.from(keys).slice(0, 24)) {
     if (!state.timeline[k]) state.timeline[k] = [];
@@ -11462,7 +11486,7 @@ function recordWbMode(mode) {
 function recordWbPlugged(status) {
   const pripojeno = status === 1 || status === 2 || status === 3;
   if (!pripojeno) return;
-  pruhZapis('wbPlugged', Date.now());
+  pruhZapis(typeof wbKdo === 'function' && wbKdo() === 'vw' ? 'wbPluggedVw' : 'wbPlugged', Date.now());
   pruneTimeline();
   broadcast('timeline', { timeline: state.timeline });
 }
@@ -12025,6 +12049,8 @@ function evTeplotaBaterie(at = Date.now()) {
   }
   return null;
 }
+// Na wallboxu je VW: baterie, limit ani cesta i5 se ho netýkají
+function evNaVw(at) { return typeof wbKdo === 'function' && wbKdo(at) === 'vw'; }
 function evNt(t) { return typeof hdoNizky === 'function' ? !!hdoNizky(t) : true; }
 
 // Baterie auta: poslední údaj z CarData + kWh, které od něj prošly wallboxem. Dopočítává se
@@ -12050,7 +12076,10 @@ function evKwhOd(od, at) {
   const body = (state.wallboxHistory || []).filter(p => p && p.t > od - 10 * 60000 && p.t <= at && typeof p.w === 'number');
   if (!body.length || body[body.length - 1].t < od) return null;
   let wh = 0;
+  // Co z wallboxu nabilo VW, do baterie i5 nepatří
+  const vw = (state.wbNabijeni || []).filter(n => n.auto === 'vw' && n.do >= od);
   for (let i = 0; i < body.length; i++) {
+    if (vw.some(n => body[i].t >= n.od - 180000 && body[i].t <= n.do + 180000)) continue;
     const zac = Math.max(od, body[i].t);
     const kon = Math.min(i + 1 < body.length ? body[i + 1].t : at, body[i].t + 10 * 60000);
     if (kon > zac) wh += Math.max(0, body[i].w) * (kon - zac) / 3600000;
@@ -12080,7 +12109,7 @@ function evNabite(soc, limit) {
 const EV_FVE_REZERVA_KWH = 3;
 let evSlunceNestaci = false;
 function evSlunceHlidej(at = Date.now()) {
-  const s = evSocOdhad(at), w = state.weather;
+  const s = evNaVw(at) ? null : evSocOdhad(at), w = state.weather;
   const den = !!w && typeof w.sunriseMs === 'number' && typeof w.sunsetMs === 'number' && at >= w.sunriseMs && at < w.sunsetMs;
   const fve = typeof forecastBand === 'function' && state.solax ? forecastBand(state.solax.batterySoc).volny : null;
   if (!s || !den || fve === null) { evSlunceNestaci = false; return; }
@@ -12111,7 +12140,7 @@ function evPlan(at, soc, cil, deadline, cilVt = cil) {
 function evTarget(at = Date.now()) {
   const r = state.wbRucne;
   if (r && r.mode) return { mode: r.mode, proc: 'rucne', plan: null };
-  const s = evSocOdhad(at);
+  const s = evNaVw(at) ? null : evSocOdhad(at);
   const soc = s ? s.pct : null, limit = evLimit().pct;
   // Vždy do 100 %: když si uživatel zvedne limit v My BMW, stihne se to bez dalšího kroku.
   // Při limitu 80 % se auto zastaví samo a FAST už nic nebere.
@@ -12164,8 +12193,9 @@ function evPayload(at = Date.now()) {
   const r = state.wbRucne;
   // Na kartě přednostně číslo z auta; dopočet, jen když od něj přiteklo aspoň 1 % a je starší 10 min
   const odhad = !!s && at - s.t > 10 * 60000 && s.pct - s.auto >= 1;
-  const vyhled = evVyhled(at, s ? s.pct : null, limit.pct, t.plan);
+  const naVw = evNaVw(at), vyhled = evVyhled(at, s && !naVw ? s.pct : null, limit.pct, t.plan);
   return {
+    kdo: naVw ? 'vw' : 'i5',
     soc: s ? Math.round(odhad ? s.pct : s.auto) : null, socOdhad: odhad, chyba: state.evChyba ? state.evChyba.text : null,
     limit: limit.pct, limitZAuta: limit.zAuta, nabito: evNabite(s ? s.pct : null, limit.pct), cesta: evPristiCesta(at),
     rucne: r ? { mode: r.mode, zdroj: r.zdroj, od: r.od } : null,
@@ -12206,7 +12236,7 @@ function evHlidejRucne(at = Date.now()) {
 const EV_STOJI_MS = 20 * 60000, EV_STOJI_CHYBA_MS = 4 * 60000;
 let evStojiOd = 0;
 function evHlidejNenabiji(at, t, limit) {
-  const wb = state.wallbox || {}, s = evSocOdhad(at);
+  const wb = state.wallbox || {}, s = evNaVw(at) ? null : evSocOdhad(at);
   const w = typeof wallboxWatts === 'function' ? wallboxWatts() : null;
   const porucha = wb.status === 4 && !wb.error;
   const ma = porucha || (t.mode === 'fast' && state.wbLastTarget === 'fast' && [1, 2, 3].includes(wb.status) && !wb.error
@@ -12245,7 +12275,7 @@ async function evRizeni(at = Date.now()) {
   const t = evTarget(at);
   evHlidejNenabiji(at, t, limit);
   const p = evPayload(at);
-  const klic = `${!!p.chyba}|${p.socOdhad}|${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
+  const klic = `${p.kdo}|${!!p.chyba}|${p.socOdhad}|${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
   if (t.mode && state.wbLastTarget !== t.mode) {
@@ -15321,10 +15351,12 @@ function parkRozpoznej(mrizka, vzorky = [...PARK_ZAKLAD, ...state.parkVzorky]) {
   };
   return { vw: misto('vw'), bmw: misto('bmw') };
 }
-// Co zrovna nabíjí, to doma stojí, i kdyby obraz mátl: VW v zásuvce, i5 na wallboxu
+// Co zrovna nabíjí, to doma stojí, i kdyby obraz mátl: VW v zásuvce, na wallboxu i5 (nebo VW, viz wbKdo)
 function parkPodleNabijeni(v) {
   if (typeof vwZasuvkaW === 'function' && vwZasuvkaW() > 300) v.vw = { stoji: true, jistota: 1 };
-  if (typeof wallboxWatts === 'function' && wallboxWatts() > 300) v.bmw = { stoji: true, jistota: 1 };
+  if (typeof wallboxWatts === 'function' && wallboxWatts() > 300) {
+    v[typeof wbKdo === 'function' && wbKdo() === 'vw' ? 'vw' : 'bmw'] = { stoji: true, jistota: 1 };
+  }
   return v;
 }
 
@@ -18593,6 +18625,7 @@ function storeSnapshot() {
     bmwHodnotyEv: state.bmwHodnotyEv || {},
     // Wallbox s i5: ruční režim drží do odpojení auta, „Do práce 100 %" do té cesty
     wbRucne: state.wbRucne || null,
+    wbNaCem: state.wbNaCem || null,      // které auto visí na wallboxu (wbKdo)
     // Bazén: denní řada, ruční zápisy vody (pH, Cl, Solinátor %) a rozběhnutý dnešek
     bazenDny: state.bazenDny || [],
     bazenZapisy: state.bazenZapisy || [],
@@ -18753,6 +18786,7 @@ function storeApplyPrimo(p) {
   }
   if (p.bazenDnes && typeof p.bazenDnes === 'object' && (!state.bazenDnes || state.bazenDnes.d !== p.bazenDnes.d
       || (state.bazenDnes.vN || 0) < (p.bazenDnes.vN || 0))) state.bazenDnes = p.bazenDnes;
+  if (p.wbNaCem && ['i5', 'vw'].includes(p.wbNaCem.auto) && Number.isFinite(p.wbNaCem.od) && !state.wbNaCem) state.wbNaCem = p.wbNaCem;
   if (p.wbRucne && typeof p.wbRucne === 'object' && typeof p.wbRucne.mode === 'string' && !state.wbRucne) state.wbRucne = p.wbRucne;
   if (p.vwZasAuto && typeof p.vwZasAuto.cil === 'boolean' && !state.vwZasAuto) state.vwZasAuto = p.vwZasAuto;
   if (p.evSocRef && typeof p.evSocRef === 'object' && !state.evSocRef) state.evSocRef = p.evSocRef;

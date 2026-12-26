@@ -79,6 +79,17 @@ nadpis('1b) Jednotlivá nabíjení (kdy, FVE / NT / VT po hodinách)');
   delete globalThis.cerstve;
   check('  GREEN: slunce / domácí baterie / síť, h, min W, přebytek', JSON.stringify(st.wbNabijeni[st.wbNabijeni.length - 1].zdroj.green), '[750,750,500,0.5,4000,750]');
   check('  režim wallboxu v minutách', Math.round(st.wbNabijeni[1].rez.fast), 15);
+  // Na wallboxu VW (i5 není doma): zvlášť nabíjení, bez baterie i5
+  let kdo = 'vw';
+  globalThis.wbKdo = () => kdo;
+  st.wbNaCem = { auto: 'vw', od: T + 155 * M };
+  h.api.recordNabijeni(3500, 3500, 0.1, true, T + 160 * M);
+  const v = st.wbNabijeni[st.wbNabijeni.length - 1];
+  check('VW na wallboxu = nové nabíjení, patří VW', [st.wbNabijeni.length, v.auto, 'socOd' in v].join(' '), '3 vw false');
+  kdo = 'i5';
+  h.api.recordNabijeni(11000, 11000, 0.1, true, T + 166 * M);
+  check('  upřesnění při stejném připojení záznam neroztrhne', st.wbNabijeni.length + ' ' + v.auto, '3 i5');
+  delete globalThis.wbKdo;
 }
 
 const HOD = 3600000;
