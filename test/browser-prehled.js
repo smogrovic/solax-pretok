@@ -51,7 +51,6 @@ setTimeout(() => {
   check('legenda říká, že je ranní', legenda.join(','), 'Ranní odhad (Infigy),Skutečnost (Solax)');
 
   // ---- Jedna karta: 24 h a 7 dní vedle sebe, pod tím dva listy „odkud“ ----
-  sbalNastav('fve', false);
   const tab = document.querySelector('.prehled-tab');
   const prehledKarta = tab.closest('.stats-card');
   check('24 h a 7 dní jsou v jedné kartě', prehledKarta.contains(document.getElementById('statFeedinYest')) && prehledKarta.contains(document.getElementById('usageSrcList')), true);

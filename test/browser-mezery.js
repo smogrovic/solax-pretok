@@ -86,11 +86,11 @@ setTimeout(() => {
     // v pořadí stránek: FVE, Klima, Žaluzie, Wallbox, Bazén, Sauna, Závlaha, Log/Nastavení
     klice.join(', '),
     // a k tomu každý časovač (casovac-…), ten ukazuje nastavené i sbalený
-    'odhad, fve, sptabulka, mesicni, aqprogram, klima, casovac-timerList, casovac-zaluzie1, rozvrh, casovac-zaluzie2, casovac-relayTimerList, auto-i5, auto-vw, auto-gs, '
+    'odhad, sptabulka, mesicni, aqprogram, klima, casovac-timerList, casovac-zaluzie1, rozvrh, casovac-zaluzie2, casovac-relayTimerList, auto-i5, auto-vw, auto-gs, '
     + 'bazen, solinator, sauna, zavlaha, terminy, termvloz, log, problemy, zaloha, analyza, prihlaseni, velikost, kameryinfo, tvrozvrh, bmwpole, zkratky, oblibene');
   // Přehled spotřeby na FVE: odkud šla spotřeba, dnešek i týden (z bývalé stránky Přehled)
-  check('Přehled spotřeby na FVE je jedna karta (24 h, 7 dní, odkud)',
-    document.querySelectorAll('.card[data-sbal-obsah="fve"]').length, 1);
+  check('Přehled spotřeby je jedna karta a je vidět pořád (bez rozbalování)',
+    document.querySelectorAll('.prehled-karta').length + ' ' + document.querySelector('.prehled-karta').hidden, '1 false');
   check('  a u závlahy je srozumitelný název',
     document.querySelector('.sbal-btn[data-sbal="zavlaha"]').textContent.trim(),
     'Přehled zavlažování▾');
@@ -99,16 +99,16 @@ setTimeout(() => {
   const obsah = k => [...document.querySelectorAll('[data-sbal-obsah="' + k + '"]')];
   check('bez volby je všechno sbalené',
     klice.filter(k => obsah(k).some(el => !el.hidden)).join(', ') || 'nic', 'nic');
-  sbalNastav('fve', false);
-  check('rozbalení ukáže kartu', obsah('fve').filter(el => !el.hidden).length, 1);
+  sbalNastav('mesicni', false);
+  check('rozbalení ukáže kartu', obsah('mesicni').filter(el => !el.hidden).length, 1);
   check('  a tlačítko to dá najevo',
-    document.querySelector('.sbal-btn[data-sbal="fve"]').classList.contains('otevreno'), true);
+    document.querySelector('.sbal-btn[data-sbal="mesicni"]').classList.contains('otevreno'), true);
   check('  a sousedi zůstanou sbalení', obsah('wallbox').some(el => !el.hidden), false);
-  check('volba se pamatuje', localStorage.getItem('sbaleno:fve'), 'ne');
+  check('volba se pamatuje', localStorage.getItem('sbaleno:mesicni'), 'ne');
   sbalPripoj();
-  check('  a přežije nové načtení', obsah('fve').filter(el => !el.hidden).length, 1);
-  sbalNastav('fve', true);
-  check('zavření zase schová', obsah('fve').some(el => !el.hidden), false);
+  check('  a přežije nové načtení', obsah('mesicni').filter(el => !el.hidden).length, 1);
+  sbalNastav('mesicni', true);
+  check('zavření zase schová', obsah('mesicni').some(el => !el.hidden), false);
 
   // Sauna jediná neměla rozpis po dnech, i když ho ostatní stránky mají
   saunaDaysData = [{ d: new Date().toISOString().slice(0, 10), wh: 8000, ms: 0 }];
