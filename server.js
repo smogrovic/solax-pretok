@@ -11571,7 +11571,7 @@ app.post('/api/wallbox/set', async (req, res) => {
       state.wbRucne = { mode, od: Date.now(), zdroj: 'appka' };
       state.wbLastTarget = mode;
       state.wbLastSetAt = Date.now();
-      addLog(`Wallbox: režim ${WB_MODE_LABELS[mode]} ručně (drží do odpojení auta)`);
+      addLog(`Wallbox: režim ${WB_MODE_LABELS[mode]} ručně (${mode === 'stop' ? 'drží do odpojení auta' : 'drží do dobití nebo odpojení auta'})`);
       broadcast('wbAuto', wbSwitchPayload());
       res.json({ success: true });
       setTimeout(pollWallbox, 3000);
@@ -11841,7 +11841,7 @@ app.post('/api/wallbox/auto', async (req, res) => {
       state.wbRucne = { mode, od: Date.now(), zdroj: 'appka' };
       state.wbLastTarget = mode;
       state.wbLastSetAt = Date.now();
-      addLog(`Wallbox: ručně ${WB_MODE_LABELS[mode] || mode} (drží do odpojení auta)`);
+      addLog(`Wallbox: ručně ${WB_MODE_LABELS[mode] || mode} (${mode === 'stop' ? 'drží do odpojení auta' : 'drží do dobití nebo odpojení auta'})`);
     }
     broadcast('wbAuto', wbSwitchPayload());
     res.json(wbSwitchPayload());
@@ -12006,8 +12006,8 @@ app.get('/api/bazen', (req, res) => {
 // Do té doby jede wallbox po staru (VW): okna podle dne a hystereze výš.
 //
 // Pořadí (první, co platí, vyhrává):
-//  0. Ručně — režim z appky nebo přepnutý přímo na wallboxu drží, dokud se auto
-//     neodpojí nebo se v appce nevrátí automatika.
+//  0. Ručně — režim z appky nebo přepnutý přímo na wallboxu drží, dokud se auto nedobije
+//     na svůj limit (STOP ne), neodpojí nebo se v appce nevrátí automatika.
 //  1. Cesta do práce (z kalendáře): auto má být v čase odjezdu na svém limitu. Začátek se
 //     počítá, jako by se nabíjelo do 100 % (rezerva) — čtvrthodiny NT těsně před cestou,
 //     VT jen když NT nestačí ani na limit.
@@ -12215,6 +12215,23 @@ function evRucneZrus(proc) {
   addLog(`Wallbox: zpět v automatice (${proc})`);
 }
 
+// Ručně zapnuté nabíjení došlo na limit auta → zpět do automatiky (přání uživatele 26. 12. 2026).
+// Auto muselo od přepnutí nabíjet (nebo je to přes 20 min — přepnuto, když už bylo plné) a 4 min
+// nic nebrat; pauza v GREEN pod limitem se nepočítá. Ruční STOP zůstává. U VW na wallboxu limit
+// neznáme, stačí „dokončeno" ve FAST.
+const EV_RUCNE_KLID_MS = 4 * 60000;
+function evRucneHotovo(at = Date.now()) {
+  const r = state.wbRucne;
+  if (!r || r.mode === 'stop') return false;
+  const w = typeof wallboxWatts === 'function' ? wallboxWatts() : null;
+  if (w === null || w > 300) { if (w > 300) r.nabijelo = true; delete r.klidOd; return false; }
+  const s = evNaVw(at) ? null : evSocOdhad(at), st = state.wallbox && state.wallbox.status;
+  const plne = evNaVw(at) ? st === 3 && r.mode === 'fast' : !!s && (s.pct >= evLimit().pct - 1 || evNabite(s.pct, evLimit().pct));
+  if (!plne || !(r.nabijelo || at - r.od > 20 * 60000)) { delete r.klidOd; return false; }
+  if (!r.klidOd) r.klidOd = at;
+  return at - r.klidOd >= EV_RUCNE_KLID_MS;
+}
+
 // Přepnul někdo režim přímo na wallboxu? Wallbox hlásí jiný režim, než jaký mu
 // appka poslala — dvakrát po sobě a ne hned po vlastním přepnutí. STOP se nebere:
 // do něj se wallbox dává sám (dobito, odpojeno).
@@ -12226,7 +12243,7 @@ function evHlidejRucne(at = Date.now()) {
   if (++evCizi < 2) return false;
   evCizi = 0;
   state.wbRucne = { mode: wb.mode, od: at, zdroj: 'wallbox' };
-  addLog(`Wallbox: ručně ${WB_MODE_LABELS[wb.mode] || wb.mode} na wallboxu — drží do odpojení auta`);
+  addLog(`Wallbox: ručně ${WB_MODE_LABELS[wb.mode] || wb.mode} na wallboxu — drží do dobití nebo odpojení auta`);
   return true;
 }
 
@@ -12263,6 +12280,7 @@ let evPrevKlic = null, evLimitMinule = null;
 async function evRizeni(at = Date.now()) {
   const st = state.wallbox && typeof state.wallbox.status === 'number' ? state.wallbox.status : null;
   if (state.wbRucne && st === 0) evRucneZrus('auto odpojené');
+  else if (evRucneHotovo(at)) evRucneZrus('dobito na limit');
   // Po dobití na limit spadne wallbox sám do STOP. Zvedne-li se limit v My BMW, poslat režim znovu,
   // jinak by auto čekalo až na další změnu tarifu.
   const limit = evLimit();

@@ -36,7 +36,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
                    'Data, notifikace, časovače', 'Oběhové čerpadlo', 'Rozvrh žaluzií', 'Nejsme doma'])
     check('je tam ' + s, sekce.some(x => x.startsWith(s)), 'true');
   // Po zjednodušení jen to, jak se to chová — žádné zdůvodňování na pozadí
-  check('odrážek je nejvýš 58', li.length <= 58, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu
+  check('odrážek je nejvýš 63', li.length <= 63, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu; 26. 12. celá logika wallboxu na přání uživatele (+5)
   // Přepínač automatiky a Nejsme doma nahoře, nákupní seznam až úplně dole
   check('nahoře Obecné, Nejsme doma, čerpadlo, Zima', sekce.slice(0, 4).join(' | '), 'Obecné | Nejsme doma | Tepelné čerpadlo (program) | Zima');
   const karty = [...page.querySelectorAll(':scope > .page > .card')];
@@ -68,7 +68,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   check('  včetně zahrady po západu', /po západu zahrada dole/.test(txt), 'true');
   check('wallbox: zima NT FAST, ve VT stojí', /Zima: v nízkém tarifu FAST, ve vysokém stojí/.test(txt), 'true');
   check('  léto GREEN, při málu slunce ECO', /Léto: GREEN .*nestačí, v nízkém tarifu ECO/.test(txt), 'true');
-  check('  cesta do práce a ručně do odpojení', /Cesta do práce: začne včas/.test(txt) && /Ručně drží, dokud auto neodpojíš/.test(txt), 'true');
+  check('  cesta do práce a ručně do odpojení', /Cesta do práce: začne včas/.test(txt) && /Zpět do automatiky: po dobití na limit, po odpojení auta/.test(txt), 'true');
 
   OUT.push('\\n1b) Zpoždění po západu');
   // Jedno číslo pro všechna pravidla rozvrhu. Bez něj by se posun musel přepisovat
@@ -110,7 +110,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   // Wallbox byl nejdelší sekce v appce — po zeštíhlení nesmí zase nabobtnat
   const wbIdx = sekce.findIndex(x => x.startsWith('Wallbox'));
   const wbSekce = [...page.querySelectorAll('.logic-sec')][wbIdx];
-  check('wallbox má nejvýš pět odrážek', wbSekce.querySelectorAll('li').length <= 5, 'true');
+  check('wallbox má nejvýš devět odrážek', wbSekce.querySelectorAll('li').length <= 9, 'true');
 
   OUT.push('\\n3) Pokyny ze zkratek iPhonu');
   const zkK = document.getElementById('zkratkyKarta');

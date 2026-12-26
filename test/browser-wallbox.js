@@ -151,7 +151,7 @@ function stav(d) {
   check('  na Přehledu žádný štítek', document.getElementById('wbRucneStitek').hidden, true);
   stav({ ev: { soc: 61, limit: 80, limitZAuta: false, cesta: null, rucne: { mode: 'fast', zdroj: 'wallbox', od: Date.now() }, mode: 'fast', proc: 'rucne', plan: null, hdoNt: [] } });
   check('ručně z wallboxu: oranžově Ručně', document.getElementById('wbEvRucne').classList.contains('on') + ' ' + document.getElementById('wbEvPlan').classList.contains('rucne'), 'true true');
-  check('  text říká, odkud a dokdy', /na wallboxu/.test(document.getElementById('wbEvPlan').textContent) && /neodpojíš/.test(document.getElementById('wbEvPlan').textContent), true);
+  check('  text říká, odkud a dokdy', /na wallboxu/.test(document.getElementById('wbEvPlan').textContent) && /do dobití na limit, odpojení/.test(document.getElementById('wbEvPlan').textContent), true);
   check('  na Přehledu štítek', document.getElementById('wbRucneStitek').hidden + ' ' + document.getElementById('wbRucneStitek').textContent, 'false Ručně FAST');
   check('  bez údaje z auta jen „limit 80 %"', document.getElementById('wbEvLimit').textContent, 'limit 80 %');
   stav({ ev: { soc: 80, limit: 80, limitZAuta: true, nabito: true, cesta: null, rucne: null, mode: 'fast', proc: 'zima-nt', plan: null, hdoNt: [] } });

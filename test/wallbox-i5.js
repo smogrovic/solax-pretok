@@ -142,6 +142,24 @@ nadpis('3) Ručně do odpojení auta, i z wallboxu');
   check('STOP od wallboxu (dobito) není ruční', h.state.wbRucne || null, null);
 }
 
+nadpis('3b) Ručně → po dobití na limit zpět do automatiky');
+{
+  const beh = async (mode, soc, w, status = 2) => {
+    const h = build({ now: zitra('11:00'), soc: 60, mode, limit: 80 });
+    h.state.wbRucne = { mode, od: h.ted(), zdroj: 'appka' }; h.state.wbLastTarget = mode;
+    const krok = async (min, s, v, st) => { h.posun(min * MIN); h.soc = s; h.w = v; h.state.wallbox.status = st; await h.api.evRizeni(h.ted()); };
+    await krok(2, 60, 11000, 2); await krok(60, soc, w, status); await krok(2, soc, w, status);
+    h.hned = !h.state.wbRucne; await krok(3, soc, w, status);
+    return h;
+  };
+  const h = await beh('fast', 80, 0, 3);
+  check('dobito, 5 min nebere → automatika (GREEN)', [h.hned, h.state.wbRucne, h.prikazy.join()].join(' '), 'false  green');
+  check('  v logu proč', h.log.some(t => /dobito na limit/.test(t)), true);
+  check('na 80 %, ale pořád bere → drží', !!(await beh('fast', 80, 5000)).state.wbRucne, true);
+  check('GREEN bez slunce pod limitem → drží', !!(await beh('green', 65, 0)).state.wbRucne, true);
+  check('ruční STOP drží i na limitu', !!(await beh('stop', 80, 0, 3)).state.wbRucne, true);
+}
+
 nadpis('4) Léto: režim podle odhadu výroby');
 {
   // 60 → 80 % = 18 kWh ze sítě
