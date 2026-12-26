@@ -11089,7 +11089,7 @@ app.post('/api/aquarea/spotreba/restore', (req, res) => {
 // `od` = první den, za který cloud něco poslal (dřív nevíme, potom chybějící den = 0).
 const KLIMA_SPOTREBA_TIK_MS = 3 * 60 * 60 * 1000;
 const KLIMA_PAUZA_MS = 2000;
-const KLIMA_SHODA_DNU = 5;
+const KLIMA_SHODA_DNU = 5, KLIMA_BEH_KWH = 1;
 function klimaSpotrebaStav() {
   if (!state.klimaSpotreba || !Array.isArray(state.klimaSpotreba.dny)) {
     state.klimaSpotreba = { dny: [], od: null, ts: 0, chyba: null, historieM: null, historie: false };
@@ -11131,7 +11131,8 @@ function klimaVynechat(dnes = pragueDateString()) {
   jmena.forEach((a, i) => {
     if (ven.has(a)) return;
     for (const b of jmena.slice(i + 1)) {
-      const spolu = dny.filter(r => r.u[a] || r.u[b]);
+      // Jen dny, kdy aspoň jedna opravdu běžela: pohotovost (~0,24 kWh/den) mají stejnou i cizí jednotky
+      const spolu = dny.filter(r => Math.max((r.u[a] || [0])[0], (r.u[b] || [0])[0]) >= KLIMA_BEH_KWH);
       const stejne = spolu.filter(r => r.u[a] && r.u[b] && Math.abs(r.u[a][0] - r.u[b][0]) < 0.05).length;
       if (stejne >= KLIMA_SHODA_DNU && stejne >= spolu.length * 0.9) ven.add(b);
     }

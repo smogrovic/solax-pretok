@@ -52,6 +52,12 @@ const mesic = (t, f) => ({ historyDataList: Array.from({ length: 28 }, (_, i) =>
     await h.api.klimaSpotrebaPoll(NOW);
     check('stejná řada u všech = jeden systém', [...h.api.klimaVynechat('2026-12-26')].join() + ' ' + h.api.klimaDny()[9].kwh, 'Ložnice,Miky 1');
   }
+  {
+    // Zvláštní venkovní jednotky: přes zimu mají stejnou pohotovost, v létě každá svoje
+    const h = build(t => mesic(t, d => ({ consumption: !t.date.startsWith('202608') ? 0.24 : t.deviceGuid === 'TAJNE-0' ? 1 + d / 10 : 4 })));
+    await h.api.klimaSpotrebaPoll(NOW);
+    check('stejná pohotovost v zimě jednotky neslije', h.api.klimaVynechat('2026-12-26').size + ' ' + h.api.klimaDny().find(x => x.d === '2026-08-10').kwh, '0 6');
+  }
   nadpis('Chyby');
   {
     const h = build(t => { if (t.deviceGuid === 'TAJNE-1') throw new Error('HTTP 403 TAJNE-1'); return mesic(t, () => ({ consumption: 1 })); });
