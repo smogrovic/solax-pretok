@@ -1,166 +1,207 @@
-// Sauna → okamžité vypnutí bazénu a solinátoru
+// Sauna -> okamzite vypnuti bazenu a solinatoru (verze 26. 12. 2026)
 // ------------------------------------------------------------------
-// Běží PŘÍMO v Shelly 3EM-63 Gen3 za jističem sauny (Scripts → Add script).
-// Jakmile odběr sauny přeskočí práh, letí oběma relé povel OFF po místní síti —
-// do vteřiny a bez cloudu. Reaguje na nové měření, jak dorazí (status handler);
-// časovač je jen záloha. Zpátky nic nezapíná: to je věc appky, která obě relé
-// drží vypnuté ještě BLOKACE_MIN po posledním nátopu.
-//
-// Pořadí je schválně takové: nejdřív lokální OFF, teprve pak zpráva na Render.
-// Jistič nesmí čekat na internet.
+// Bezi PRIMO v Shelly 3EM-63 Gen3 za jisticem sauny (Scripts -> Add script).
+// Jakmile odber sauny preskoci prah, leti obema rele povel OFF po mistni siti.
+// Nepouziva Shelly cloud, zmeny jeho API a adres se ho netykaji.
+// Zpatky nic nezapina: to je vec appky, ktera obe rele drzi vypnute jeste
+// BLOKACE_MIN po poslednim natopu.
 
-// ---- nastavení ----------------------------------------------------
+// ---- nastaveni ----------------------------------------------------
 
-// Nad tímhle odběrem se bere, že sauna topí. MUSÍ SEDĚT s prahem v appce
-// (stránka Logika automatiky) — appka o téhle hodnotě neví, mění se na obou místech.
+// Nad timhle odberem se bere, ze sauna topi. MUSI SEDET s prahem v appce (500 W).
 let PRAH_W = 500;
 
-// Jak dlouho po posledním odběru nad prahem držet relé dole. Appka má vlastní,
-// stejně dlouhou blokaci; tahle je pojistka pro případ, že by appka nejela.
+// Jak dlouho po poslednim odberu nad prahem drzet rele dole.
 let BLOKACE_MIN = 30;
 
-// Pomalá záložní kontrola. Na první reakci nemá vliv (tu dělá status handler),
-// jen prodlužuje blokaci, drží relé dole a zkouší znovu doručit zprávu appce.
+// Pomala kontrola: drzi rele dole, prodluzuje blokaci, dotahuje zpravu
+// pro appku a mezi saunami zkousi, jestli obe rele odpovidaji.
 let KONTROLA_S = 30;
 
-// Appka na Renderu. Blokace na serveru díky tomu naskočí ve stejnou vteřinu
-// a appka relé nezapne dřív, než si sama sáhne na měřák (až 2 min).
+// Rychla kontrola vykonu (jen pamet merace, zadna sit). 0 = vypnuto.
+let RYCHLA_KONTROLA_MS = 100;
+
+// Kdyz rele OFF nepotvrdi, zkusi se to znovu po tolika ms.
+let OPAKOVAT_MS = 1500;
+
+// Appka na Renderu.
 let APPKA = 'https://solax-pretok.onrender.com';
 let APP_ENDPOINT = '/api/sauna/active';
 
-// Relé k vypnutí. Gen3 (i Gen2/Plus/Pro) poslouchá na /rpc/Switch.Set.
-// V routeru jim dej pevnou adresu, ať se IP nezmění.
+// Rele k vypnuti. V routeru jim dej pevnou adresu, heslo na nich byt nesmi.
 let RELE = [
-  { jmeno: 'BAZEN', ip: '192.168.188.131' },
-  { jmeno: 'SOLINATOR', ip: '192.168.188.171' }
+  { jmeno: 'BAZEN', ip: '192.168.188.131', bezi: false, chyba: false, zkouska: 0, ok: true },
+  { jmeno: 'SOLINATOR', ip: '192.168.188.171', bezi: false, chyba: false, zkouska: 0, ok: true }
 ];
 
-// ---- konec nastavení ----------------------------------------------
+// ---- konec nastaveni ----------------------------------------------
 
-let posledniNadPrahem = 0;   // kdy naposledy byl odběr nad prahem
-let blokaceAktivni = false;  // sauna topí (nebo dobíhá blokace)
-let renderInformovan = false; // zpráva pro appku už prošla
+let posledniNadPrahem = 0;
+let blokaceAktivni = false;
+let renderInformovan = false;
+let renderBezi = false;
+let casDetekce = 0;
+
+// Cas od zapnuti merace. Date.now() po vypadku proudu poskoci, az si merak
+// stahne presny cas, a blokace by tim skoncila driv.
+function ted() {
+  let sys = Shelly.getComponentStatus('sys');
+  return sys.uptime * 1000;
+}
+
+// Duvod chyby, nebo prazdny text, kdyz rele opravdu odpovedelo OK.
+// Spatna odpoved (treba 401 pri zapnutem hesle) neni pro Shelly.call chyba.
+function chybaOdpovedi(res, err, msg) {
+  if (err) return JSON.stringify(err) + ' ' + JSON.stringify(msg);
+  if (!res) return 'bez odpovedi';
+  if (res.code === 401) return '401 - zarizeni ma zapnute heslo';
+  if (res.code !== 200) return 'HTTP ' + JSON.stringify(res.code);
+  return '';
+}
 
 function vypniRele(r) {
-  let url = 'http://' + r.ip + '/rpc/Switch.Set?id=0&on=false';
-  Shelly.call('HTTP.GET', { url: url, timeout: 3 }, function (res, err) {
-    if (err) {
-      print('CHYBA OFF ' + r.jmeno + ': ' + JSON.stringify(err));
-    } else {
-      print('OFF → ' + r.jmeno);
-    }
-  });
-}
-
-// Oba povely se odešlou hned za sebou, nečeká se na dokončení prvního
-function vypniVse() {
-  for (let i = 0; i < RELE.length; i++) {
-    vypniRele(RELE[i]);
-  }
-}
-
-// POZOR: tohle volá JEN pomalý časovač (a jednou start topení). Ze status
-// handleru se to volat nesmí — 3EM hlásí změnu výkonu klidně několikrát za
-// vteřinu, a kdyby byl Render nedostupný, `renderInformovan` by zůstalo false
-// a skript by na něj pálil dotaz při každém hlášení. Takhle se to zkusí
-// nejvýš jednou za KONTROLA_S.
-function informujRender() {
-  if (APPKA === '') return;
-  if (renderInformovan) return;
-
-  Shelly.call('HTTP.POST', { url: APPKA + APP_ENDPOINT, body: '{}', timeout: 5 },
-    function (res, err) {
-      if (err) {
-        print('RENDER CHYBA: ' + JSON.stringify(err) + ' (zkusím za ' + KONTROLA_S + ' s)');
-        return;
+  if (r.bezi) return;                 // minuly povel jeste ceka na odpoved
+  r.bezi = true;
+  r.zkouska = Date.now();
+  Shelly.call('HTTP.GET',
+    { url: 'http://' + r.ip + '/rpc/Switch.Set?id=0&on=false', timeout: 3 },
+    function (res, err, msg) {
+      let ch = chybaOdpovedi(res, err, msg);
+      r.bezi = false;
+      r.chyba = ch !== '';            // nepotvrzeny povel zopakuje rychly casovac
+      if (r.chyba) {
+        print('CHYBA OFF ' + r.jmeno + ': ' + ch);
+      } else if (casDetekce > 0) {
+        print('OFF -> ' + r.jmeno + ' (' + JSON.stringify(Date.now() - casDetekce) + ' ms od detekce)');
+      } else {
+        print('OFF -> ' + r.jmeno);
       }
-      renderInformovan = true;
-      print('RENDER INFORMOVÁN O SAUNĚ');
+      // Appka az po obou rele, at internet nikdy nezdrzuje jistic
+      if (!RELE[0].bezi && !RELE[1].bezi && casDetekce > 0) {
+        casDetekce = 0;
+        informujRender();
+      }
     });
 }
 
-// 3EM hlásí součet i jednotlivé fáze — bereme součet, fáze jsou záloha
-function ziskejVykon(em) {
+// Oba povely se odeslou hned za sebou, neceka se na dokonceni prvniho
+function vypniVse() {
+  vypniRele(RELE[0]);
+  vypniRele(RELE[1]);
+}
+
+function opakujNepotvrzene() {
+  let i = 0;
+  for (i = 0; i < RELE.length; i = i + 1) {
+    if (RELE[i].chyba && !RELE[i].bezi && Date.now() - RELE[i].zkouska >= OPAKOVAT_MS) vypniRele(RELE[i]);
+  }
+}
+
+// Mezi saunami: jen cteni stavu. Drzi cestu k rele teplou a hned ukaze,
+// kdyz se zmenila IP adresa nebo nekdo zapnul heslo.
+function zkusRele(r) {
+  if (r.bezi) return;
+  Shelly.call('HTTP.GET', { url: 'http://' + r.ip + '/rpc/Switch.GetStatus?id=0', timeout: 2 },
+    function (res, err, msg) {
+      let ch = chybaOdpovedi(res, err, msg);
+      if (ch !== '') print('POZOR: ' + r.jmeno + ' (' + r.ip + ') neodpovida: ' + ch);
+      if (ch === '' && !r.ok) print(r.jmeno + ' zase odpovida');
+      r.ok = ch === '';
+    });
+}
+
+// Zprava pro appku. Kdyz neprojde, zkusi ji pomaly casovac nejvys jednou za KONTROLA_S.
+function informujRender() {
+  if (APPKA === '' || renderInformovan || renderBezi || !blokaceAktivni) return;
+  renderBezi = true;
+  Shelly.call('HTTP.POST',
+    { url: APPKA + APP_ENDPOINT, body: '{}', content_type: 'application/json', timeout: 10 },
+    function (res, err, msg) {
+      let ch = chybaOdpovedi(res, err, msg);
+      renderBezi = false;
+      if (ch !== '') {
+        print('APPKA CHYBA: ' + ch + ' (zkusim znovu)');
+        return;
+      }
+      renderInformovan = true;
+      print('APPKA VI O SAUNE');
+    });
+}
+
+// Soucet vsech fazi, jednotlive faze jsou zaloha. Nejde po siti.
+function aktualniVykon() {
+  let em = Shelly.getComponentStatus('em:0');
   if (!em) return null;
   if (typeof em.total_act_power === 'number') return em.total_act_power;
-
   let vykon = 0;
-  if (typeof em.a_act_power === 'number') vykon += em.a_act_power;
-  if (typeof em.b_act_power === 'number') vykon += em.b_act_power;
-  if (typeof em.c_act_power === 'number') vykon += em.c_act_power;
-  return vykon;
+  let mam = false;
+  if (typeof em.a_act_power === 'number') { vykon = vykon + em.a_act_power; mam = true; }
+  if (typeof em.b_act_power === 'number') { vykon = vykon + em.b_act_power; mam = true; }
+  if (typeof em.c_act_power === 'number') { vykon = vykon + em.c_act_power; mam = true; }
+  return mam ? vykon : null;
 }
 
-function aktualniVykon() {
-  return ziskejVykon(Shelly.getComponentStatus('em:0'));
-}
-
-function aktivujSaunu(w) {
-  posledniNadPrahem = Date.now();
-
-  // Sauna už topí — jen jsme si poznamenali čas. Zprávu pro appku zkusí
-  // znovu časovač, tady by se z ní stala salva dotazů.
+function zpracujVykon(w) {
+  if (w === null || w <= PRAH_W) return;
+  posledniNadPrahem = ted();
   if (blokaceAktivni) return;
 
   blokaceAktivni = true;
   renderInformovan = false;
-
-  print('');
-  print('================================');
-  print('SAUNA AKTIVNÍ — ' + JSON.stringify(Math.round(w)) + ' W');
-  print('VYPÍNÁM BAZÉN A SOLINÁTOR');
-  print('================================');
-
-  vypniVse();        // nejdřív jistič
-  informujRender();  // a teprve pak internet
+  casDetekce = Date.now();
+  vypniVse();                         // nejdriv rele, teprve pak log
+  print('SAUNA TOPI - ' + JSON.stringify(Math.round(w)) + ' W, vypinam bazen a solinator');
 }
 
-function zpracujVykon(w) {
-  if (w === null) return;
-  if (w > PRAH_W) aktivujSaunu(w);
-}
-
-// ---- rychlá detekce -----------------------------------------------
-// Tudy jde první reakce: žádný časovač, žádné čekání. Jakmile měřák hlásí
-// nový odběr, hned se vyhodnotí.
+// ---- rychla detekce ------------------------------------------------
+// Cesta A: merak sam hlasi zmenu.
 Shelly.addStatusHandler(function (e) {
-  if (!e) return;
-  if (e.component !== 'em:0') return;
-  zpracujVykon(aktualniVykon());
+  if (e && e.component === 'em:0') zpracujVykon(aktualniVykon());
 });
 
-// ---- pomalá záloha -------------------------------------------------
-// Drží relé dole po celou blokaci, prodlužuje ji a dotahuje zprávu pro appku.
-Timer.set(KONTROLA_S * 1000, true, function () {
-  let w = aktualniVykon();
-  if (w === null) return;
+// Cesta B: vlastni dotazovani, a pri blokaci opakovani nepotvrzenych povelu.
+if (RYCHLA_KONTROLA_MS > 0) {
+  Timer.set(RYCHLA_KONTROLA_MS, true, function () {
+    if (blokaceAktivni) {
+      opakujNepotvrzene();
+      return;
+    }
+    zpracujVykon(aktualniVykon());
+  });
+}
 
-  if (w > PRAH_W) {
-    posledniNadPrahem = Date.now();
-    vypniVse();
-    informujRender();   // jediné místo, odkud se to opakuje
+// ---- pomala kontrola -----------------------------------------------
+Timer.set(KONTROLA_S * 1000, true, function () {
+  zpracujVykon(aktualniVykon());
+
+  if (!blokaceAktivni) {
+    zkusRele(RELE[0]);
+    zkusRele(RELE[1]);
     return;
   }
 
-  if (!blokaceAktivni) return;
-
-  if (Date.now() - posledniNadPrahem < BLOKACE_MIN * 60 * 1000) {
-    vypniVse();         // sauna dotopila, ale blokace ještě běží
+  if (ted() - posledniNadPrahem < BLOKACE_MIN * 60 * 1000) {
+    vypniVse();
+    informujRender();
     return;
   }
 
   blokaceAktivni = false;
   renderInformovan = false;
-  print('BLOKACE PO SAUNĚ SKONČILA (' + BLOKACE_MIN + ' min od posledního nátopu)');
+  RELE[0].chyba = false;
+  RELE[1].chyba = false;
+  print('BLOKACE PO SAUNE SKONCILA (' + JSON.stringify(BLOKACE_MIN) + ' min od posledniho natopu)');
 });
 
-// Kdyby se skript restartoval během topení, ať se reaguje hned
-zpracujVykon(aktualniVykon());
+// ---- start ---------------------------------------------------------
+print('SAUNA OCHRANA SPUSTENA');
+print('Prah ' + JSON.stringify(PRAH_W) + ' W, blokace ' + JSON.stringify(BLOKACE_MIN) + ' min, odber ted '
+  + JSON.stringify(aktualniVykon()) + ' W');
+print('Bazen ' + RELE[0].ip + ', solinator ' + RELE[1].ip);
 
-print('');
-print('================================');
-print('SAUNA OCHRANA SPUŠTĚNA');
-print('Práh: ' + PRAH_W + ' W · blokace: ' + BLOKACE_MIN + ' min · záloha: ' + KONTROLA_S + ' s');
-print('Bazén: ' + RELE[0].ip + ' · Solinátor: ' + RELE[1].ip);
-print('Appka: ' + APPKA);
-print('================================');
+// Kdyby se skript restartoval behem topeni, at se reaguje hned
+zpracujVykon(aktualniVykon());
+if (!blokaceAktivni) {
+  zkusRele(RELE[0]);
+  zkusRele(RELE[1]);
+}

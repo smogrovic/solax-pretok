@@ -86,13 +86,14 @@ Soubor: [`shelly/sauna.js`](shelly/sauna.js)
      na `/rpc/Switch.Set`; staré Gen1 by potřebovaly `/relay/0?turn=off`.
 4. **Save** → **Start** a zaškrtni **Run on startup**, ať se skript pustí i po výpadku
    proudu.
-5. V logu skriptu (tlačítko *Console*) uvidíš při topení `SAUNA AKTIVNÍ — 6200 W`,
-   pak `OFF → BAZEN` / `OFF → SOLINATOR` a nakonec `RENDER INFORMOVÁN O SAUNĚ`.
+5. V logu skriptu (tlačítko *Console*) uvidíš při topení `SAUNA TOPI - 6200 W`,
+   pak `OFF -> BAZEN` / `OFF -> SOLINATOR` a nakonec `APPKA VI O SAUNE`. `POZOR: … neodpovida` mezi
+   saunami znamená změněnou IP nebo zapnuté heslo na relé. Skript nepoužívá Shelly cloud, jeho změny se ho netýkají.
 
 **Proč se zpráva pro appku posílá jen z časovače.** 3EM hlásí změnu výkonu klidně
 několikrát za vteřinu. Kdyby se POST na Render zkoušel při každém hlášení, stačilo
 by, aby byl Render chvíli nedostupný, a skript by na něj pálil dotaz co chvíli.
-Proto se zkusí jednou na začátku topení a pak nejvýš jednou za `KONTROLA_S`.
+Proto se zkusí jednou na začátku topení (až po relé) a pak nejvýš jednou za `KONTROLA_S`.
 Na rychlost vypnutí to nemá vliv — to je lokální a na appce nezávisí.
 
 **Práh je ve skriptu vlastní.** Appka má natvrdo 500 W, `PRAH_W` ve skriptu drž
