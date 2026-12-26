@@ -22,8 +22,8 @@
   z počítadla v měřáku. Ve Spotřebě vlastní sloupec, odečtený ze zbytku domu; historie (sušička od 12/2024, pračka od 1/2025,
   do 13. 12. 2026) je v `data/pracky-historie.json` (export z appky Shelly).
 - **Klimatizace – spotřeba** (od 26. 12. 2026, `klimaSpotrebaPoll`): Comfort Cloud `/deviceHistoryData` po dnech (odhad Panasonicu), zpětně od 1/2025,
-  `state.klimaSpotreba`, čte se po 3 h. Ve Spotřebě sloupec Klimatizace, odečtený ze zbytku domu (i na kartě „Kam mizí proud“). Všechny jednotky
-  se **sčítají** do jedné spotřeby (přání uživatele 26. 12. 2026). Kdyby měly v `jednotky` stejná čísla, je to společná venkovní a součet je násobný. Chyba jde do Logu problémů („Klimatizace — spotřeba“).
+  `state.klimaSpotreba`, čte se po 3 h. Ve Spotřebě sloupec Klimatizace, odečtený ze zbytku domu (i na kartě „Kam mizí proud“). Všechny 4 jednotky
+  jsou na jedné venkovní a každá hlásí celý systém (ověřeno 26. 12. 2026: 5. 8. u všech 21,35 kWh) → platí nejvyšší údaj dne, **nesčítat**. Chyba jde do Logu problémů („Klimatizace — spotřeba“).
 - **Domácí baterie:** uživatel ji občas schválně dobije a drží nabitou kvůli balancování; vysoké SOC při odběru ze sítě není závada.
 - **Na místě VW občas parkuje jiné auto** a bere se jako VW; detekci nechat (uživatel 26. 12. 2026), není to závada. Data z VW od 24. 12. 2026 stojí, protože je pryč.
 - **Televize dětí:** rozvrh řídí appka (Log/Nastavení → Rozvrh televize dětí, server `runTvRozvrh`),

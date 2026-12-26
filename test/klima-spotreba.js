@@ -1,4 +1,4 @@
-// Spotřeba klimatizací z Comfort Cloudu: rozbor dnů, součet všech jednotek, historie, chyby,
+// Spotřeba klimatizací z Comfort Cloudu: rozbor dnů, všechny jako jeden systém, historie, chyby,
 // obnova a sloupec ve Spotřebě odečtený ze zbytku domu.
 const { between, fn, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('klimatizace – spotřeba');
@@ -35,14 +35,14 @@ const mesic = (t, f) => ({ historyDataList: Array.from({ length: 28 }, (_, i) =>
     check('dotaz', JSON.stringify(h.dotazy[0]), '{"cesta":"/deviceHistoryData","deviceGuid":"TAJNE-0","dataMode":2,"date":"20261226","osTimezone":"+01:00"}');
     check('od ledna 2025: 24 měsíců × 2 jednotky', h.dotazy.length + ' ' + h.state.klimaSpotreba.historie, '48 true');
     check('nulové dny se neukládají, ví se odkdy', h.state.klimaSpotreba.dny.length + ' ' + h.state.klimaSpotreba.od, '28 2025-01-01');
-    check('jednotky se sčítají', JSON.stringify(h.api.klimaDny()[4]), '{"d":"2026-08-05","kwh":1.5,"topeniKwh":0,"jednotky":{"Obývák":0.5,"Ložnice":1}}');
+    check('jednotky se nesčítají, platí nejvyšší', JSON.stringify(h.api.klimaDny()[4]), '{"d":"2026-08-05","kwh":1,"topeniKwh":0}');
     check('tabulka se pošle do appky', h.zpravy.join(), 'spotreba');
     h.dotazy.length = 0;
     await h.api.klimaSpotrebaPoll(NOW);
     check('podruhé už jen běžící měsíc', h.dotazy.length, 2);
     const od = h.state.klimaSpotreba.od, dny = h.api.klimaDny();
     const srp = h.api.spotrebaKlima({ m: '2026-08', zbytek: 700 }, dny, od);
-    check('sloupec a odečet ze zbytku domu', srp.klima + ' ' + srp.zbytek, '69 631');
+    check('sloupec a odečet ze zbytku domu', srp.klima + ' ' + srp.zbytek, '45 655');
     check('  zima = 0, ne prázdno', h.api.spotrebaKlima({ m: '2026-11', zbytek: 700 }, dny, od).klima, 0);
     check('  dřív, než cloud data má, nic', 'klima' in h.api.spotrebaKlima({ m: '2024-12', zbytek: 1 }, dny, od), false);
   }
