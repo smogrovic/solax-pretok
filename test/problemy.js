@@ -51,7 +51,7 @@ nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře')
   check('různé klíče', problemy.map(p => p[0]).join(), 'shelly-stav:m1,shelly-stav:b1');
   check('čidlo jménem a co s tím', /čidlo miky.*není připojené ke cloudu/.test(problemy[0][1]), true);
   check('relé jménem', problemy[1][1], 'Bojler (b1): stav nejde přečíst (HTTP 401)');
-  const CS = between('function checkSources() {', '// ---------- Udržovací ON');
+  const CS = between('const ztlumeneVypadky', '// ---------- Udržovací ON');
   const label = 'Noční světlo koupelna s hodně dlouhým názvem (relé)';
   const h = build();
   h.addLog(label + ': neodpovídá', 'error');
@@ -61,6 +61,22 @@ nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře')
   check('dokud neodpovídá, trvá', !!h.state.problemy[0].vyreseno, false);
   spust(0);
   check('zase odpovídá (i po restartu) → vyřešeno', !!h.state.problemy[0].vyreseno, true);
+}
+nadpis('4b) Bazén v zimě: jen log, žádná notifikace');
+{
+  const CS = between('const ztlumeneVypadky', '// ---------- Udržovací ON');
+  const push = [], log = [];
+  let zima = true;
+  const T = Date.now() - 5000, z = [{ key: 'pm_a', label: 'Měřák bazén 1', on: true, rele: true, badSince: T }];
+  const kolo = new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'addLog', 'isWinter', 'sendPushToAll',
+    CS + '; return checkSources;')(0, 1000, () => z, {}, () => {}, true, (t, u) => { log.push(u + ' ' + t); return {}; }, () => zima, (n, t) => push.push(t));
+  kolo(); kolo();
+  check('zapíše se, na telefon nic', log.join() + ' | ' + push.length, 'error Měřák bazén 1: neodpovídá | 0');
+  z.push({ key: 'solax', label: 'Solax', on: true, badSince: T });
+  kolo();
+  check('  jiný výpadek přijde, bez bazénu', push.length + ' ' + /^Solax\./.test(push[0]), '1 true');
+  zima = false; kolo(); kolo();
+  check('  po zimě se trvající výpadek bazénu ohlásí jednou', push.length + ' ' + /^Měřák bazén 1\./.test(push[1]), '2 true');
 }
 nadpis('5) Hlášky z karet jdou do logu');
 {

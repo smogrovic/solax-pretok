@@ -6568,6 +6568,10 @@ function outageSources() {
 
 // Teplotní čidla se schválně nehlídají: jsou bateriová a cloud je během spánku běžně
 // hlásí jako offline. Jejich ticho se pozná jinak (SENSOR_SILENCE_LOG_MS, stav „ticho").
+// Bazén v zimě (vypuštěný) na telefon nehlásí nic, jen do logu a Logu problémů (přání uživatele
+// 26. 12. 2026). Co mlčí i po konci zimního režimu, se ohlásí hned, jak skončí (`ztlumeneVypadky`).
+const ztlumeneVypadky = new Set();
+const bazenTicho = klic => /^(pm_|(rele_)?(pool|solinator|lightBazen)$)/.test(klic) && isWinter();
 function checkSources() {
   const now = Date.now();
   // Po startu dáme integracím čas naběhnout, ať nehlásíme planý poplach
@@ -6596,6 +6600,10 @@ function checkSources() {
         outageLog[s.key].tEnd = now;
         outageLog[s.key].open = true;
         broadcast('logUpdate', { entry: outageLog[s.key] });
+        ztlumeneVypadky.add(s.key);
+      }
+      if (ztlumeneVypadky.has(s.key) && !bazenTicho(s.key)) {
+        ztlumeneVypadky.delete(s.key);
         nove.push(s.note ? `${s.label} — ${s.note}` : s.label);
       }
     } else if (outageLog[s.key]) {
@@ -6604,6 +6612,7 @@ function checkSources() {
       outageLog[s.key].tEnd = now;
       broadcast('logUpdate', { entry: outageLog[s.key] });
       outageLog[s.key] = null;
+      ztlumeneVypadky.delete(s.key);
     }
   }
   // Návrat zdroje push neposílá — v appce je vidět hned a nemá cenu z toho dělat spam
@@ -7461,7 +7470,9 @@ function logAutoSet(key, turn, reason) {
     prev.warned = true;
     // Tohle je jediná chvíle, kdy appka VÍ, že něco nefunguje — půl hodiny marných
     // povelů. Přesně tak běžel solinátor deset hodin, tak ať se to dozvíš hned.
-    sendPushToAll('⚠️ Relé nereaguje', `${label} ignoruje povel „${word}" (${prev.n}× za sebou).`);
+    const text = `ignoruje povel „${word}" (${prev.n}× za sebou).`;
+    if (typeof bazenTicho === 'function' && bazenTicho(key)) addLog(`${label}: ${text}`, 'error');
+    else sendPushToAll('⚠️ Relé nereaguje', `${label} ${text}`);
   }
 }
 
