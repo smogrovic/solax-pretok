@@ -4926,7 +4926,7 @@
 // Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
 // modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
 const BARVY = { topeni: '#3952a1', voda: '#5892d8', voda2: '#acc9ec', bazen: '#37c3cc', solinator: '#058191', auta: '#b54b77',
-  bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#94602c', pracky: '#ae78e4', zbytek: '#64748b',
+  bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#94602c', pracky: '#ae78e4', klima: '#4fb286', zbytek: '#64748b',
   pretok: '#9dc92f', baterie: '#1f9a55', sit: '#e5534b' };
 
 // Přihlášení vypršelo nebo bylo zrušené: server u /api vrátí 401 s X-Prihlaseni —
@@ -12526,6 +12526,7 @@ const SP_DILY = [
   { k: 'sauna', popis: 'Sauna', barva: BARVY.sauna },
   { k: 'bazen', popis: 'Bazén', barva: BARVY.bazen },
   { k: 'pracky', popis: 'Pračka + sušička', barva: BARVY.pracky },
+  { k: 'klima', popis: 'Klimatizace', barva: BARVY.klima },
   { k: 'auto', popis: 'Auta', barva: BARVY.auta }
 ];
 // `loni` = pod číslem srovnání se stejným měsícem loni; `fmt` = jiný než kWh formát
@@ -12540,6 +12541,7 @@ const SP_SLOUPCE = [
   { k: 'b2', popis: 'Bojler 2 (přídavný)', barva: BARVY.voda2, cls: 'c-vodas', sk: 'voda' },
   { k: 'voda', popis: 'Voda celkem', barva: BARVY.voda, sk: 'voda' },
   { k: 'pracky', popis: 'Pračka + sušička', barva: BARVY.pracky, cls: 'c-dum', sk: 'dum' },
+  { k: 'klima', popis: 'Klimatizace', barva: BARVY.klima, cls: 'c-dum', sk: 'dum' },
   { k: 'zbytek', popis: 'Dům zbytek', barva: BARVY.zbytek, cls: 'c-dum', sk: 'dum' },
   { k: 'sit', popis: 'Ze sítě', barva: BARVY.sit, sk: 'sit' },
   { k: 'pretok', popis: 'Přetok', barva: BARVY.pretok, sk: 'sit' },
@@ -12570,7 +12572,7 @@ function spBarvySloupcu() {
 }
 // Skupiny sloupců (řádek záhlaví nad nimi)
 const SP_SKUPINY = { sp: 'Spotřeba', voda: 'Teplá voda', dum: 'Dům', sit: 'Síť', fve: 'FVE', poc: 'Počasí', kc: 'Peníze' };
-const SP_SOUCTY = ['celkova', 'bazen', 'sauna', 'auto', 'tcTopeni', 'tcVoda', 'b1', 'b2', 'voda', 'pracky', 'zbytek', 'sit', 'pretok', 'vyroba', 'naklady', 'uspora'];
+const SP_SOUCTY = ['celkova', 'bazen', 'sauna', 'auto', 'tcTopeni', 'tcVoda', 'b1', 'b2', 'voda', 'pracky', 'klima', 'zbytek', 'sit', 'pretok', 'vyroba', 'naklady', 'uspora'];
 // Zkratky měsíců — červen a červenec se jinak obě zkrátí na „čer"
 const SP_MES_ZKR = ['led', 'úno', 'bře', 'dub', 'kvě', 'čvn', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
 const SP_MES_GEN = ['ledna', 'února', 'března', 'dubna', 'května', 'června', 'července', 'srpna', 'září', 'října', 'listopadu', 'prosince'];
@@ -13416,7 +13418,7 @@ function renderDum(o) {
   if (!ma) return;
   const c = v => v.toFixed(1).replace('.', ',').replace(/,0$/, ''), kwh = v => c(v) + ' kWh';
   const casti = [['Neměřený zbytek', o.zbytek, BARVY.zbytek], ['Topení', o.topeni, BARVY.topeni], ['Teplá voda', o.voda, BARVY.voda], ['Sauna', o.sauna, BARVY.sauna],
-    ['Pračka + sušička', o.pracky, BARVY.pracky], ['Oběh, televize, světla', o.obeh + o.tv + o.svetla, '#b3bcc7']].filter(x => x[1] >= 0.1);
+    ['Pračka + sušička', o.pracky, BARVY.pracky], ['Klimatizace', o.klima || 0, BARVY.klima], ['Oběh, televize, světla', o.obeh + o.tv + o.svetla, '#b3bcc7']].filter(x => x[1] >= 0.1);
   const pruh = termEl('div', 'dum-pruh');
   const radek = (text, hodnota, barva) => {
     const r = termEl('div', 'dum-radek');
@@ -13492,6 +13494,7 @@ function renderMesicni(o, vse) {
   if (o.sauna) radky.push(['Sauna', (o.saunCelkem ? o.saunCelkem + '× · ' : '') + kwh(o.sauna)]);
   if (o.bazen) radky.push(['Bazén', kwh(o.bazen)]);
   if (o.pracky) radky.push(['Pračka + sušička', kwh(o.pracky)]);
+  if (o.klima) radky.push(['Klimatizace', kwh(o.klima)]);
   if (!o.bezi) radky.push(['Proti záloze ' + c(o.zaloha) + ' Kč', zn(o.naklady - o.zaloha) + ' Kč', o.naklady > o.zaloha ? 'sp-doplatek' : 'sp-preplatek']);
   if (o.nejDen) radky.push(['Nejdražší den', `${termDatumCz(o.nejDen.d).replace(/ \d{4}$/, '')} · ${c(o.nejDen.kc)} Kč`]);
   const statky = termEl('div', 'sp-statky');

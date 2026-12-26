@@ -366,6 +366,7 @@ const state = {
   heatpump: { error: null },  // tepelné čerpadlo bazénu (teplota vody, cíl, režim, příkon)
   months: [],        // { m: '2026-08', sauna, pool, wb } — spotřeba po měsících (Wh)
   tcSpotreba: { dny: [], ts: 0, chyba: null },
+  klimaSpotreba: null,   // klimatizace po dnech z Comfort Cloudu (klimaSpotrebaStav)
   spotreba: { citace: {}, pv: {} },  // stránka Spotřeba: počítadla elektroměru a výroba po dnech  // TČ Aquarea po dnech { d, topeni, voda, chlazeni } kWh
   assistantLog: [],  // { t, text } — co asistent provedl, za 24 h
   sensors: {},       // pokoj -> { tempC, humidity, battery, online, reportedAt, fetchedAt } (Shelly H&T)
@@ -2072,6 +2073,7 @@ function dum5Obnov(z) {
 const dumBezZnamych = z => z.dumW - (z.bojleryW || 0) - (z.saunaW || 0) - (z.prackyW || 0) - (z.obehW || 0) - (z.tvW || 0) - (z.svetlaW || 0);
 function dumDny() {
   const tc = new Map(topeniTcDny().map(x => [x.d, x])), dny = new Map();
+  const klima = new Map(state.klimaSpotreba ? klimaDny().map(x => [x.d, x.kwh]) : []);
   for (const z of state.topeni.zaznamy) {
     if (typeof z.dumW !== 'number') continue;
     const d = pragueDateString(z.t);
@@ -2086,9 +2088,9 @@ function dumDny() {
     const venku = h.filter(z => typeof z.venkuC === 'number'), noc = h.filter(z => { const x = pragueTime(z.t).hour; return x >= 1 && x < 5; }).map(dumBezZnamych);
     const o = { d, venkuC: venku.length ? Math.round(venku.reduce((a, z) => a + z.venkuC, 0) / venku.length * 10) / 10 : null,
       dumKwh: kwh(z => z.dumW), bojleryKwh: kwh(z => z.bojleryW), saunaKwh: kwh(z => z.saunaW), prackyKwh: kwh(z => z.prackyW),
-      obehKwh: kwh(z => z.obehW), tvKwh: kwh(z => z.tvW), svetlaKwh: kwh(z => z.svetlaW), topeniKwh: t.topeniKwh, vodaKwh: t.vodaKwh || 0,
+      obehKwh: kwh(z => z.obehW), tvKwh: kwh(z => z.tvW), svetlaKwh: kwh(z => z.svetlaW), topeniKwh: t.topeniKwh, vodaKwh: t.vodaKwh || 0, klimaKwh: klima.get(d) || 0,
       nocMinW: noc.length ? Math.round(Math.min(...noc)) : null };
-    o.zbytekKwh = Math.round((kwh(dumBezZnamych) - o.topeniKwh - o.vodaKwh) * 100) / 100;
+    o.zbytekKwh = Math.round((kwh(dumBezZnamych) - o.topeniKwh - o.vodaKwh - o.klimaKwh) * 100) / 100;
     out.push(o);
   }
   const p = out.filter(o => o.venkuC !== null && o.venkuC < 15);
@@ -2117,7 +2119,7 @@ function dumSouhrn(now = Date.now()) {
   const vecer = Math.min(zbytek - staly, Math.max(0, Math.round((prumH(18, 21) - (prumH(15, 18) + prumH(21, 23)) / 2) * 3 / 100) / 10));
   const tyden = dny.slice(-7).filter(o => typeof o.topeniCekanoKwh === 'number'), p7 = k => Math.round(tyden.reduce((a, o) => a + o[k], 0) / tyden.length * 10) / 10;
   return { od, do: dny[dny.length - 1].d, dnu: dny.length, zbytek, topeni: pr('topeniKwh'), voda: Math.round((pr('vodaKwh') + pr('bojleryKwh')) * 10) / 10,
-    sauna: pr('saunaKwh'), pracky: pr('prackyKwh'), obeh: pr('obehKwh'), tv: pr('tvKwh'), svetla: pr('svetlaKwh'),
+    sauna: pr('saunaKwh'), pracky: pr('prackyKwh'), obeh: pr('obehKwh'), tv: pr('tvKwh'), svetla: pr('svetlaKwh'), klima: pr('klimaKwh'),
     stalyW: Math.round(stalyW / 10) * 10, staly, vecer, ostatni: Math.max(0, Math.round((zbytek - staly - vecer) * 10) / 10),
     kontrola: tyden.length >= 3 ? { dnu: tyden.length, skutecne: p7('topeniKwh'), cekano: p7('topeniCekanoKwh') } : null };
 }
@@ -4717,6 +4719,14 @@ function spotrebaPracky(r) {
     zbytek: Math.max(0, (r.zbytek || 0) - pracky) };
 }
 
+// Klimatizace z Comfort Cloudu (klimaDny) — taky ze zbytku domu. Měsíc, za který cloud nic
+// neposlal, zůstane bez nich.
+function spotrebaKlima(r, dny, od) {
+  if (!od || r.m < od.slice(0, 7)) return r;
+  const v = dny.filter(x => x.d.startsWith(r.m)), klima = Math.round(v.reduce((a, x) => a + x.kwh, 0));
+  return { ...r, klima, klimaTopeni: Math.round(v.reduce((a, x) => a + x.topeniKwh, 0)), zbytek: Math.max(0, (r.zbytek || 0) - klima) };
+}
+
 function spotrebaPayload(now = Date.now()) {
   const dnes = pragueDateString(now);
   const rucne = SPOTREBA_HISTORIE.map(x => ({ ...x, rucne: true }));
@@ -4734,7 +4744,8 @@ function spotrebaPayload(now = Date.now()) {
     teploty.set(d.d.slice(0, 7), t);
   }
   const archiv = (state.spotreba && state.spotreba.teploty) || {};
-  const mesice = rucne.concat(samo).map(spotrebaPracky).map(r => {
+  const klima = state.klimaSpotreba ? klimaDny() : [], klimaOd = state.klimaSpotreba && state.klimaSpotreba.od;
+  const mesice = rucne.concat(samo).map(spotrebaPracky).map(r => spotrebaKlima(r, klima, klimaOd)).map(r => {
     const a = archiv[r.m];
     if (a && a.n) return { ...r, venku: Math.round(a.s / a.n * 10) / 10 };
     const t = teploty.get(r.m);
@@ -4842,7 +4853,7 @@ function mesicShrnuti(m, now = Date.now()) {
   const zaloha = CENIK.zalohyZmeny.reduce((a, z) => (m >= z.od ? z.kc : a), CENIK.zaloha);
   const o = { m, bezi: !!r.bezi, naklady, zaloha, celkova: r.celkova, sit: r.sit, zeSlunce: Math.max(0, r.celkova - r.sit),
     zmena: loni && loni.celkova > 0 && !r.bezi ? Math.round((r.celkova / loni.celkova - 1) * 100) : null,
-    topeniVoda: (r.tcTopeni || 0) + (r.voda || 0), auto: r.auto || 0, sauna: r.sauna || 0, bazen: r.bazen || 0, pracky: r.pracky || 0 };
+    topeniVoda: (r.tcTopeni || 0) + (r.voda || 0), auto: r.auto || 0, sauna: r.sauna || 0, bazen: r.bazen || 0, pracky: r.pracky || 0, klima: r.klima || 0 };
   // i5 = nabíjení z wallboxu zapsaná u i5, zbytek aut je VW
   const i5 = (state.wbNabijeni || []).filter(n => nabijeniVen(n).auto === 'i5' && pragueMonthString(n.od) === m).reduce((a, n) => a + ((n.pv || 0) + (n.nt || 0) + (n.vt || 0)) / 1000, 0);
   o.i5 = Math.min(o.auto, Math.round(i5)); o.vw = o.auto - o.i5;
@@ -5786,13 +5797,13 @@ function analyzaNavod() {
     'DATA K ANALÝZE (pro AI): jeden balíček ze SMGhome — rodinný dům s FVE a baterií, tepelné čerpadlo Panasonic Aquarea (topení + teplá voda), druhý bojler (Infigy), venkovní sauna (měřák Shelly 3EM, kamna HUUM), bazén, wallbox, pračka a sušička (Shelly PM). Hlavní analýzy: (1) topení domu v závislosti na počasí a změnách nastavení — oddíl `topeni` + hodinové `zaznamy`, (2) náběh a spotřeba sauny — oddíl `sauna`. Ostatní oddíly jsou podklad pro další otázky.',
     'ČAS: `t` v hodinových záznamech = začátek hodiny v ms (UTC); dny (`d`, YYYY-MM-DD) a hodiny dne počítej v Europe/Prague. Chybějící pole = neměřeno, ne nula.',
     'HODINOVÉ ZÁZNAMY (`zaznamy`, až 2 roky): pole popisuje `topeni.navod` a k tomu: b1W / b2W = bojler 1 (dohřev nádrže TČ, Shelly) a bojler 2 (Infigy) zvlášť, bojler2C = teplota bojleru 2; tcNadrzC = teplota nádrže TČ (bojler 1). wallboxW = nabíjení auta wallboxem, vwZasuvkaW = druhá nabíječka VW ze zásuvky (Shelly Plug, od 19. 12. 2026; v denních řadách `dny.vwZasuvka` Wh/den a v `dny.auto` je od té doby součet wallbox + zásuvka, dumW ji neobsahuje), bazenW = bazén (čerpadla, TČ bazénu), bazenC = teplota bazénu, saunaC = teplota v sauně (HUUM), prackyW = pračka + sušička, importW / pretokW = odběr ze sítě / přetok do sítě, baterieSoc = baterie FVE (%), i5Soc / i5Km / i5DojezdKm = BMW i5: baterie (%), najeto a dojezd (od 12/2026, až bude auto; u nabíjení auta socOd / socDo = baterie i5 na začátku a konci). Pole přidaná 13. 12. 2026 (b1W, b2W, wallboxW, bazenW, importW, pretokW, bojler2C, bazenC, saunaC, baterieSoc, prackyW) a 10. 12. 2026 (vlhkost, vítr, srážky, mlha, vlhkost pokojů) jsou jen v novějších hodinách. dumW = spotřeba domu bez auta a bazénu (bojlery, sauna, pračky a TČ v ní jsou).',
-    'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh). Denní řady drží jen pár týdnů (auto déle).',
-    'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`).',
+    'DENNÍ ŘADY (`dny`): site = odběr ze sítě a přetok + oba bojlery (Wh), fve = výroba FVE (kWh, actual), auto / bazen / dum = spotřeba okruhu rozdělená na ze sítě (grid) a z FVE (pv) ve Wh, sauna = Wh a doba topení, pracky = pračka a sušička (Wh), klima = klimatizace v kWh podle Comfort Cloudu (odhad Panasonicu; topeniKwh = z toho topení, zbytek chlazení; jednotky = kWh po jednotkách, u společné venkovní jednotky celý systém pod jedním jménem; jen dny s nenulovou spotřebou). Denní řady drží jen pár týdnů (auto déle).',
+    'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`). klima = klimatizace (kWh, Comfort Cloud; klimaTopeni = z toho topení), taky odečtené ze zbytku.',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, podleRezimu (od 24. 12. 2026) = pro každý režim z čeho se nabíjelo: slunceWh, baterieWh = z domácí baterie, sitWh, min = minuty nabíjení, minW = nejnižší výkon, prebytekW = průměrný přebytek FVE bez auta (záporný = dům bral víc, než střecha dávala). Úkol: bere si auto v GREEN a ECO z domácí baterie nebo ze sítě a od jakého přebytku GREEN jede?kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 = samo auto (stream), i5Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
-    'ŽROUTI V DOMĚ (`dum`): `dny` = každý den spotřeba domu bez aut a bazénu rozdělená na změřené části (kWh): bojleryKwh, saunaKwh, prackyKwh, obehKwh (oběhové čerpadlo), tvKwh, svetlaKwh, topeniKwh a vodaKwh (tepelné čerpadlo z Comfort Cloudu), zbytekKwh = co zůstalo neměřené; topeniCekanoKwh = kolik topení odpovídá venkovní teplotě (kontrola), nocMinW = nejnižší hodina mezi 1. a 5. (stálý odběr + případně TČ). `po5min` (od 25. 12. 2026, 60 dní) = { d, w: 288 hodnot po 5 minutách od půlnoci, W zaokrouhlené na 10, null = nevíme }, dům bez aut, bazénu a všeho s vlastním měřákem, ale S tepelným čerpadlem. obehW, tvW a svetlaW jsou od 25. 12. 2026 i hodinově v `zaznamy`. Úkol: najít největší neměřené žrouty — stálý odběr (lednice, mrazák, síť, čerpadla), opakované cykly, večerní vaření, skoky podle velikosti a hodiny; navrhnout, co změřit zásuvkou.',
+    'ŽROUTI V DOMĚ (`dum`): `dny` = každý den spotřeba domu bez aut a bazénu rozdělená na změřené části (kWh): bojleryKwh, saunaKwh, prackyKwh, obehKwh (oběhové čerpadlo), tvKwh, svetlaKwh, topeniKwh a vodaKwh (tepelné čerpadlo z Comfort Cloudu), klimaKwh = klimatizace, zbytekKwh = co zůstalo neměřené; topeniCekanoKwh = kolik topení odpovídá venkovní teplotě (kontrola), nocMinW = nejnižší hodina mezi 1. a 5. (stálý odběr + případně TČ). `po5min` (od 25. 12. 2026, 60 dní) = { d, w: 288 hodnot po 5 minutách od půlnoci, W zaokrouhlené na 10, null = nevíme }, dům bez aut, bazénu a všeho s vlastním měřákem, ale S tepelným čerpadlem. obehW, tvW a svetlaW jsou od 25. 12. 2026 i hodinově v `zaznamy`. Úkol: najít největší neměřené žrouty — stálý odběr (lednice, mrazák, síť, čerpadla), opakované cykly, večerní vaření, skoky podle velikosti a hodiny; navrhnout, co změřit zásuvkou.',
     'PARKOVÁNÍ (od 21. 12. 2026, hodinově v `zaznamy`): vwStoji / bmwStoji = podíl hodiny, kdy na svém místě stálo VW / BMW i5 (rozpoznáno z kamery Parkování, učené vzorky, od 24. 12. 2026 každých 30 s, od 22. 12. každou minutu, dřív po 5 min). Úkol: kdy auta bývají doma (podle dne v týdnu a hodiny) — podklad pro plánování nabíjení VW ze zásuvky.'
   ];
 }
@@ -5809,7 +5820,7 @@ function analyzaPayload(now = Date.now()) {
     spotreba: { mesice: sp.mesice, cenik: sp.cenik },
     dny: { site: kopie(state.siteDny), fve: kopie(state.pvDays), auto: kopie(state.wbDays), bazen: kopie(state.poolDays),
       dum: kopie(state.usageDays), sauna: kopie(state.saunaDays), pracky: kopie(state.prackyDny),
-      vwZasuvka: kopie(state.vwZasuvkaDny) },
+      vwZasuvka: kopie(state.vwZasuvkaDny), klima: state.klimaSpotreba ? klimaDny() : [] },
     nabijeni: nabijeniPayload(NAB_MAX, true),
     bazen: { objemM3: typeof BAZEN_OBJEM_M3 !== 'undefined' ? BAZEN_OBJEM_M3 : null, dny: [...(state.bazenDny || []),
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
@@ -11034,6 +11045,139 @@ app.post('/api/aquarea/spotreba/restore', (req, res) => {
   res.json({ ok: true, pridano });
 });
 
+// ---------- Spotřeba klimatizací (Comfort Cloud) ----------
+// Stejný údaj, jaký ukazuje appka Panasonicu: kWh po dnech za každou jednotku (odhad
+// Panasonicu, ne elektroměr). dataMode 2 = jeden záznam za každý den měsíce z `date`, -255 = nic.
+// Víc vnitřních jednotek na jedné venkovní (multisplit) hlásí každá spotřebu CELÉHO systému —
+// jednotky se stejnou řadou se proto počítají jen jednou (klimaVynechat).
+// `dny` = { d, u: { jméno: [kWh celkem, kWh topení] } }, jen dny s nenulovou spotřebou;
+// `od` = první den, za který cloud něco poslal (dřív nevíme, potom chybějící den = 0).
+const KLIMA_SPOTREBA_TIK_MS = 3 * 60 * 60 * 1000;
+const KLIMA_PAUZA_MS = 2000;
+const KLIMA_SHODA_DNU = 5;
+function klimaSpotrebaStav() {
+  if (!state.klimaSpotreba || !Array.isArray(state.klimaSpotreba.dny)) {
+    state.klimaSpotreba = { dny: [], od: null, ts: 0, chyba: null, historieM: null, historie: false };
+  }
+  return state.klimaSpotreba;
+}
+function klimaSpotrebaRozeber(j) {
+  const cislo = v => {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) && n >= 0 ? n : null;
+  };
+  const r2 = v => Math.round(v * 100) / 100, out = [];
+  for (const z of (j && Array.isArray(j.historyDataList)) ? j.historyDataList : []) {
+    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String((z && z.dataTime) || ''));
+    const kwh = m ? cislo(z.consumption) : null;
+    if (kwh === null || kwh > 200) continue;
+    out.push({ d: `${m[1]}-${m[2]}-${m[3]}`, kwh: r2(kwh), topeni: r2(kwh * Math.min(1, cislo(z.heatConsumptionRate) || 0)) });
+  }
+  return out;
+}
+function klimaSpotrebaSluc(jmeno, nove, dnes = pragueDateString()) {
+  const t = klimaSpotrebaStav();
+  for (const x of nove) {
+    if (x.d > dnes) continue;
+    if (!t.od || x.d < t.od) t.od = x.d;
+    let r = t.dny.find(y => y.d === x.d);
+    if (x.kwh > 0) {
+      if (!r) t.dny.push(r = { d: x.d, u: {} });
+      r.u[jmeno] = [x.kwh, x.topeni];
+    } else if (r) delete r.u[jmeno];
+  }
+  t.dny = t.dny.filter(r => Object.keys(r.u).length).sort((a, b) => a.d.localeCompare(b.d)).slice(-TC_SPOTREBA_DNU);
+}
+// Jednotky, které opakují spotřebu jiné (společná venkovní). Poslední dva dny se neporovnávají,
+// cloud je ještě doplňuje a jednotky se čtou po sobě.
+function klimaVynechat(dnes = pragueDateString()) {
+  const dny = klimaSpotrebaStav().dny.filter(r => Date.parse(dnes) - Date.parse(r.d) >= 2 * 86400000);
+  const jmena = [...new Set(dny.flatMap(r => Object.keys(r.u)))].sort(), ven = new Set();
+  jmena.forEach((a, i) => {
+    if (ven.has(a)) return;
+    for (const b of jmena.slice(i + 1)) {
+      const spolu = dny.filter(r => r.u[a] || r.u[b]);
+      const stejne = spolu.filter(r => r.u[a] && r.u[b] && Math.abs(r.u[a][0] - r.u[b][0]) < 0.05).length;
+      if (stejne >= KLIMA_SHODA_DNU && stejne >= spolu.length * 0.9) ven.add(b);
+    }
+  });
+  return ven;
+}
+// Po dnech pro tabulku a analýzu: { d, kwh, topeniKwh, jednotky }
+function klimaDny() {
+  const ven = klimaVynechat(), r2 = v => Math.round(v * 100) / 100;
+  return klimaSpotrebaStav().dny.map(r => {
+    // Ozvala se zatím jen jednotka, která se jinak vynechává → vezme se aspoň ta
+    const plati = Object.entries(r.u).filter(([k]) => !ven.has(k)), u = plati.length ? plati : Object.entries(r.u).slice(0, 1);
+    return { d: r.d, kwh: r2(u.reduce((a, [, v]) => a + v[0], 0)), topeniKwh: r2(u.reduce((a, [, v]) => a + v[1], 0)),
+      jednotky: Object.fromEntries(u.map(([k, v]) => [k, v[0]])) };
+  });
+}
+async function klimaSpotrebaNacti(guid, datum) {
+  const j = await pccQueued(() => pccApiFetch('/deviceHistoryData', { method: 'POST',
+    body: JSON.stringify({ deviceGuid: guid, dataMode: 2, date: datum.replace(/-/g, ''), osTimezone: tcPosunPrahy(datum) }) }));
+  if (!j || !Array.isArray(j.historyDataList)) {
+    throw new Error('odpověď bez dnů (' + (j && typeof j === 'object' ? Object.keys(j).join(', ') : typeof j).slice(0, 80) + ')');
+  }
+  return klimaSpotrebaRozeber(j);
+}
+let klimaSpotrebaBezi = false;
+async function klimaSpotrebaPoll(now = Date.now()) {
+  const jednotky = ((state.aircon && state.aircon.devices) || []).filter(d => d && d.guid);
+  if (!panasonicEnabled || klimaSpotrebaBezi || !jednotky.length) return;
+  klimaSpotrebaBezi = true;
+  const t = klimaSpotrebaStav(), chyby = [];
+  const nacti = async datum => {
+    let ok = true;
+    for (const [i, x] of jednotky.entries()) {
+      const jmeno = x.name || 'Klima ' + (i + 1);
+      try {
+        klimaSpotrebaSluc(jmeno, await klimaSpotrebaNacti(x.guid, datum), pragueDateString(now));
+      } catch (e) {
+        ok = false;
+        chyby.push(`${jmeno}: ${String(e.message || e).split(x.guid).join('…').slice(0, 140)}`);
+      }
+      await new Promise(r => setTimeout(r, KLIMA_PAUZA_MS));
+    }
+    return ok;
+  };
+  try {
+    for (const datum of tcMesiceKNacteni(now)) await nacti(datum);
+    // Jednou zpětně od ledna 2025; po chybě se příště pokračuje tam, kde se skončilo
+    if (!t.historie && !chyby.length) {
+      let m = t.historieM || spotrebaPredMesic(pragueDateString(now).slice(0, 7));
+      while (m >= TC_HISTORIE_OD && await nacti(m + '-15')) t.historieM = m = spotrebaPredMesic(m);
+      if (m < TC_HISTORIE_OD) t.historie = true;
+    }
+    t.chyba = chyby.length ? chyby.slice(0, 4).join(' | ') : null;
+    if (!chyby.length) t.ts = Date.now();
+    if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  } finally {
+    klimaSpotrebaBezi = false;
+  }
+  if (typeof spotrebaPayload === 'function') broadcast('spotreba', { spotreba: spotrebaPayload() });
+}
+if (panasonicEnabled && typeof scheduleEvery === 'function') {
+  scheduleEvery(() => klimaSpotrebaPoll().catch(() => {}), KLIMA_SPOTREBA_TIK_MS, 5 * 60 * 1000);
+}
+app.post('/api/klima/spotreba/restore', (req, res) => {
+  const b = req.body || {};
+  if (!Array.isArray(b.dny)) return res.status(400).json({ error: 'Chybí dny.' });
+  const t = klimaSpotrebaStav(), datum = /^\d{4}-\d{2}-\d{2}$/, mam = new Set(t.dny.map(r => r.d));
+  const cislo = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 200;
+  for (const r of b.dny.slice(-TC_SPOTREBA_DNU)) {
+    if (!r || !datum.test(r.d) || mam.has(r.d) || !r.u || typeof r.u !== 'object') continue;
+    const u = Object.entries(r.u).filter(([k, v]) => k.length <= 60 && Array.isArray(v) && cislo(v[0]) && cislo(v[1])).slice(0, 12);
+    if (u.length) t.dny.push({ d: r.d, u: Object.fromEntries(u.map(([k, v]) => [k, [v[0], v[1]]])) });
+  }
+  t.dny.sort((a, c) => a.d.localeCompare(c.d));
+  if (datum.test(b.od) && (!t.od || b.od < t.od)) t.od = b.od;
+  if (/^\d{4}-\d{2}$/.test(b.historieM) && !t.historieM) t.historieM = b.historieM;
+  if (b.historie === true) t.historie = true;
+  if (typeof b.ts === 'number' && !t.ts) t.ts = b.ts;
+  res.json({ ok: true });
+});
+
 app.post('/api/aircon/set', async (req, res) => {
   if (!requireAuth(req, res)) return;
   const { guid, power, temperature, mode } = req.body || {};
@@ -15318,6 +15462,7 @@ function problemyZeStavu(now = Date.now()) {
     ['stav:wallbox', 'Wallbox', wallboxEnabled ? st('wallbox') : null],
     ['stav:infigy', 'Infigy', st('infigy')],
     ['stav:klima', 'Klimatizace (Panasonic)', st('aircon')],
+    ['stav:klima-spotreba', 'Klimatizace — spotřeba', state.klimaSpotreba && state.klimaSpotreba.chyba],
     ['stav:huum', 'Sauna HUUM', st('huum')],
     ['stav:sauna', 'Měřák sauny', st('sauna')],
     // Odpovědi Tuyi si s podrobnostmi zapisuje tuyaFetch; tady jen výpadek spojení
@@ -18331,6 +18476,7 @@ const STORE_POSTS = [
   '/api/site-dny/restore',
   '/api/months/restore',
   '/api/aquarea/spotreba/restore',
+  '/api/klima/spotreba/restore',
   '/api/spotreba/restore',
   '/api/solinator/restore',
   '/api/timers/restore',
@@ -18391,6 +18537,7 @@ function storeSnapshot() {
     '/api/months/restore': { months: state.months },
     '/api/aquarea/spotreba/restore': { dny: state.tcSpotreba.dny, ts: state.tcSpotreba.ts, historie: !!state.tcSpotreba.historie,
       hodiny: state.tcSpotreba.hodiny || [] },
+    '/api/klima/spotreba/restore': state.klimaSpotreba || { dny: [] },
     '/api/spotreba/restore': { citace: (state.spotreba || {}).citace || {}, pv: (state.spotreba || {}).pv || {},
       doplneno: (state.spotreba || {}).doplneno || null, teploty: (state.spotreba || {}).teploty || {} },
     '/api/solinator/restore': { ...state.solinator },
