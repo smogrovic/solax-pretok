@@ -101,8 +101,12 @@ const HISTORIE = ${JSON.stringify(HISTORIE)};
     'Výroba FVE: 10 732 kWh / Soběstačnost: 51 % / Celkem proti loňsku (9 měs.): +24 % / TČ topení proti loňsku (9 měs.): −19 %');
 
   const sloupce = document.querySelectorAll('#spGraf .sp-sloupec');
+  const naHex = c => '#' + c.match(/\\d+/g).map(x => Number(x).toString(16).padStart(2, '0')).join('');
+  const legB = [...souhrn.querySelectorAll('.sp-leg i')].map(i => naHex(i.style.background));
   const barvyG = [...sloupce[sloupce.length - 1].querySelectorAll('rect:not(.sp-sit-sloupec)')].sort((x, y) => x.getAttribute('y') - y.getAttribute('y')).map(x => x.getAttribute('fill'));
-  check('barvy v grafu shora dolů jako v legendě', barvyG.length > 2 && barvyG.join(), SP_DILY.map(d => d.barva).filter(b => barvyG.includes(b)).join());
+  check('barvy v grafu shora dolů jako v legendě', barvyG.length > 2 && barvyG.join(), legB.filter(b => barvyG.includes(b)).join());
+  const legV = [...souhrn.querySelectorAll('.sp-leg b')].map(b => Number(b.textContent.replace(/[^0-9]/g, '')));
+  check('  a legenda jde od nejmenšího', legV.length + ' ' + legV.every((v, i) => !i || v >= legV[i - 1]), SP_DILY.length + ' true');
   check('graf: sloupec na měsíc', sloupce.length, HISTORIE.length + 1);
   check('  běžící měsíc bledý', sloupce[sloupce.length - 1].getAttribute('opacity'), '0.45');
   const posun = document.getElementById('spGrafPosun');
