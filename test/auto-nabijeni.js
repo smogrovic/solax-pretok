@@ -34,6 +34,20 @@ nadpis('1) Ze sítě podle tarifu');
   check('rozběhnutý den bez měření tarifu zůstane odhadem', 'gridNt' in t.state.wbDays[0], false);
 }
 
+nadpis('1c) Tarif i pro dům a bazén');
+{
+  const h = dny({ v: true });
+  h.api.recordGridSplit({ wbW: 2000, poolW: 1000, loadW: 3000, importW: 4000, dtH: 1 });
+  check('v NT se počítá i domu a bazénu', [h.state.poolDays[0].gridNt, h.state.usageDays[0].gridNt].join(' '), '1000 1000');
+  // Starý den: 24 h po 1 kW ze sítě, NT 0–20 h; auto vzalo 6 kWh v NT → zbytek 18 kWh, z toho 14 v NT
+  const st = h.state, D = Date.UTC(2026, 11, 20);
+  st.topeni = { zaznamy: Array.from({ length: 24 }, (_, i) => ({ t: D + i * 3600000, importW: 1000 })) };
+  st.wbDays = [{ d: '2026-12-20', grid: 6000, gridNt: 6000, pv: 0 }];
+  st.usageDays = [{ d: '2026-12-20', grid: 18000, pv: 500 }, { d: '2026-12-19', grid: 5000, pv: 0 }]; st.poolDays = [];
+  const n = new Function('state', 'pragueDateString', 'hdoNizky', fn('function gridNtDopln()') + '\nreturn gridNtDopln();')(st, t => new Date(t).toISOString().slice(0, 10), t => new Date(t).getUTCHours() < 20);
+  check('starší den se dopočítá, bez hodin ne', [n, st.usageDays[0].gridNt, 'gridNt' in st.usageDays[1]].join(' '), '1 14000 false');
+}
+
 nadpis('1a) Zásuvka VW: do součtu aut, ne do nabíjení wallboxu');
 {
   const h = dny({ v: true });

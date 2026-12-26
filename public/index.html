@@ -6206,13 +6206,13 @@ function denKwh(dny, posun) {
 let hodiny24Data = [];
 const H24_MS = 24 * 3600000;
 // Součet klíče za posledních 24 h. Nejstarší koš leží napůl mimo okno — bere se poměrem.
-function h24Soucet(klic, now = Date.now()) {
+function h24Soucet(klic, now = Date.now(), vaha = () => 1) {
   const od = now - H24_MS;
   let wh = 0;
   for (const x of hodiny24Data || []) {
     if (!x || typeof x.h !== 'number' || x.h + 3600000 <= od || x.h > now) continue;
     const podil = x.h < od ? (x.h + 3600000 - od) / 3600000 : 1;
-    wh += (Number(x[klic]) || 0) * podil;
+    wh += (Number(x[klic]) || 0) * podil * vaha(x.h);
   }
   return wh;
 }
@@ -10798,10 +10798,18 @@ function wbSrcDenNadpis(dateStr) {
 // `texty.bezRozpadu` = jen den a součet, žádný pruh síť/FVE. Sauna dělení nemá:
 // sedí uvnitř „domu" a vlastní místo v řetězu dělení odběru ze sítě nedostala.
 // Nakreslit jí pruh „všechno z FVE" by bylo pohodlné a nepravdivé.
+// Nízký tarif za víc dnů; den se sítí bez změřeného tarifu = neví se (null)
+function srcNt(dny) {
+  let nt = 0;
+  for (const x of dny || []) {
+    if (typeof x.gridNt === 'number') nt += x.gridNt; else if (x.grid > 0) return null;
+  }
+  return nt;
+}
 function renderSrcKarta(el, dnyData, texty) {
   if (!el) return;
   const frag = document.createDocumentFragment();
-  const radek = (popis, grid, pv, celkovy) => frag.appendChild(srcRadek(popis, grid, pv, celkovy, texty));
+  const radek = (popis, grid, pv, celkovy, nt) => frag.appendChild(srcRadek(popis, grid, pv, celkovy, texty, nt));
   // Posledních sedm dní včetně dneška — i ty, kdy se nic nedělo
   const dny = [];
   for (let i = 0; i < WB_SRC_DNU; i++) {
@@ -10811,18 +10819,40 @@ function renderSrcKarta(el, dnyData, texty) {
     const klic = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     dny.push((dnyData || []).find(r => r.d === klic) || { d: klic, grid: 0, pv: 0 });
   }
-  for (const r of dny) radek(wbSrcDenNadpis(r.d), r.grid || 0, r.pv || 0, false);
+  for (const r of dny) radek(wbSrcDenNadpis(r.d), r.grid || 0, r.pv || 0, false, srcNt([r]));
   radek('Celkem za 7 dní',
     dny.reduce((a, r) => a + (r.grid || 0), 0),
-    dny.reduce((a, r) => a + (r.pv || 0), 0), true);
+    dny.reduce((a, r) => a + (r.pv || 0), 0), true, srcNt(dny));
 
   el.textContent = '';
   el.appendChild(frag);
 }
 
+// Pruh FVE / NT / VT a čísla pod ním (Nabíjení auta, Přehled spotřeby, Bazén)
+function tarifPruh(pv, nt, vt) {
+  const celk = pv + nt + vt, bar = document.createElement('div'), leg = document.createElement('div');
+  bar.className = 'wbsrc-bar'; leg.className = 'wbsrc-legend';
+  for (const [cls, barva, popis, wh] of [['p', 'wbsrc-pv', 'FVE', pv], ['n', 'wbsrc-nt', 'NT', nt], ['g', 'wbsrc-grid', 'VT', vt]]) {
+    if (wh > 0) {
+      const i = document.createElement('i');
+      i.className = barva; i.style.width = (wh / celk * 100) + '%';
+      bar.appendChild(i);
+    }
+    const s = document.createElement('span'), b = document.createElement('b');
+    s.className = cls; b.textContent = (wh / 1000).toFixed(1).replace('.', ',');
+    s.append(popis + ' ', b, ' kWh');
+    leg.appendChild(s);
+  }
+  return [bar, leg];
+}
+
 // Jeden řádek „odkud“: popisek, součet a pruh ze sítě / z FVE
-function srcRadek(popis, grid, pv, celkovy, texty) {
+// `nt` = kolik ze sítě bylo v nízkém tarifu (Wh); když se to ví, vypadá řádek jako v Nabíjení auta
+// (FVE / NT / VT a cena), jinak jen ze sítě × z FVE
+function srcRadek(popis, grid, pv, celkovy, texty, nt = null) {
   const kwh = wh => (wh / 1000).toFixed(1).replace('.', ',') + ' kWh';
+  const cen = nabData && nabData.cenik, tarif = typeof nt === 'number' && !!cen && !texty.bezRozpadu;
+  if (tarif) nt = Math.min(grid, Math.max(0, nt));
   {
     const row = document.createElement('div');
     row.className = 'wbsrc-row' + (celkovy ? ' wbsrc-total' : '');
@@ -10833,12 +10863,14 @@ function srcRadek(popis, grid, pv, celkovy, texty) {
     den.textContent = popis;
     const soucet = document.createElement('span');
     const total = grid + pv;
-    soucet.textContent = total > 0 ? kwh(total) : '–';
+    soucet.textContent = total > 0 ? kwh(total) + (tarif ? ` · ${Math.round((nt * (cen.nt || 0) + (grid - nt) * (cen.vt || 0)) / 1000)} Kč` : '') : '–';
     head.appendChild(den);
     head.appendChild(soucet);
     row.appendChild(head);
     if (total > 0 && texty.bezRozpadu) {
       // nic dalšího — číslo mluví samo
+    } else if (total > 0 && tarif) {
+      row.append(...tarifPruh(pv, nt, grid - nt));
     } else if (total > 0) {
       const bar = document.createElement('div');
       bar.className = 'wbsrc-bar';
@@ -10876,11 +10908,13 @@ function srcRadek(popis, grid, pv, celkovy, texty) {
 const usageSrc24El = document.getElementById('usageSrc24');
 function renderUsageSrc24() {
   if (!usageSrc24El) return;
-  const s = k => h24Soucet(k);
+  const s = k => h24Soucet(k), hdo = nabData && nabData.cenik && nabData.cenik.hdoNt;
+  // Nízký tarif: hodinový koš × jak velká část té hodiny je v NT
+  const nt = k => (Array.isArray(hdo) ? h24Soucet(k, Date.now(), h => { const x = prahaHod(h); return hdo.reduce((a, [od, doo]) => a + Math.max(0, Math.min(x + 1, doo) - Math.max(x, od)), 0); }) : null);
   renderOdkudSouhrn(usageSrc24El, 'Celý dům za 24 h', [
-    ['Dům (bez auta a bazénu)', s('dumGrid'), s('dum') - s('dumGrid')],
-    ['Bazén', s('poolGrid'), s('pool') - s('poolGrid')],
-    ['Auto', s('wbGrid'), s('wb') - s('wbGrid')]
+    ['Dům (bez auta a bazénu)', s('dumGrid'), s('dum') - s('dumGrid'), nt('dumGrid')],
+    ['Bazén', s('poolGrid'), s('pool') - s('poolGrid'), nt('poolGrid')],
+    ['Auto', s('wbGrid'), s('wb') - s('wbGrid'), nt('wbGrid')]
   ]);
 }
 
@@ -10912,8 +10946,10 @@ function renderPoolSrc() {
 // za sedm UZAVŘENÝCH dnů (stejné okno jako sloupec 7 dní v tabulce nad tím)
 function renderUsageSrc() {
   const klice = new Set(tydenKlice());
-  const soucet = rada => (rada || []).filter(x => x && klice.has(x.d))
-    .reduce((a, x) => [a[0] + (Number(x.grid) || 0), a[1] + (Number(x.pv) || 0)], [0, 0]);
+  const soucet = rada => {
+    const dny = (rada || []).filter(x => x && klice.has(x.d));
+    return [...dny.reduce((a, x) => [a[0] + (Number(x.grid) || 0), a[1] + (Number(x.pv) || 0)], [0, 0]), srcNt(dny)];
+  };
   renderOdkudSouhrn(usageSrcListEl, 'Celý dům za 7 dní', [
     ['Dům (bez auta a bazénu)', ...soucet(usageDaysData)],
     ['Bazén', ...soucet(poolDaysData)],
@@ -10925,10 +10961,12 @@ function renderUsageSrc() {
 function renderOdkudSouhrn(el, nadpis, casti) {
   if (!el) return;
   const t = { prazdno: 'nic', prazdnoCelkem: 'zatím bez dat' };
-  const c = casti.map(([p, g, v]) => [p, Math.max(0, g), Math.max(0, v)]);
+  // Od nejmenšího nahoře jako jinde ve Spotřebě; čtvrtá hodnota = nízký tarif, null = neví se
+  const c = casti.map(([p, g, v, nt]) => [p, Math.max(0, g), Math.max(0, v), nt]).sort((a, b) => a[1] + a[2] - b[1] - b[2]);
+  const ntVse = c.some(x => typeof x[3] !== 'number') ? null : c.reduce((a, x) => a + x[3], 0);
   const frag = document.createDocumentFragment();
-  frag.appendChild(srcRadek(nadpis, c.reduce((a, x) => a + x[1], 0), c.reduce((a, x) => a + x[2], 0), true, t));
-  for (const [p, g, v] of c) frag.appendChild(srcRadek(p, g, v, false, t));
+  frag.appendChild(srcRadek(nadpis, c.reduce((a, x) => a + x[1], 0), c.reduce((a, x) => a + x[2], 0), true, t, ntVse));
+  for (const [p, g, v, nt] of c) frag.appendChild(srcRadek(p, g, v, false, t, nt));
   el.textContent = '';
   el.appendChild(frag);
 }
@@ -12434,25 +12472,7 @@ function renderNabijeni() {
     row.appendChild(head);
     const celk = n.pv + n.nt + n.vt;
     if (celk > 0) {
-      const bar = document.createElement('div');
-      bar.className = 'wbsrc-bar';
-      for (const [cls, wh] of [['wbsrc-pv', n.pv], ['wbsrc-nt', n.nt], ['wbsrc-grid', n.vt]]) {
-        if (!(wh > 0)) continue;
-        const i = document.createElement('i');
-        i.className = cls; i.style.width = (wh / celk * 100) + '%';
-        bar.appendChild(i);
-      }
-      row.appendChild(bar);
-      const leg = document.createElement('div');
-      leg.className = 'wbsrc-legend';
-      for (const [cls, popis, wh] of [['p', 'FVE', n.pv], ['n', 'NT', n.nt], ['g', 'VT', n.vt]]) {
-        const s = document.createElement('span');
-        s.className = cls;
-        const b = document.createElement('b'); b.textContent = kwh(wh);
-        s.append(popis + ' ', b, ' kWh');
-        leg.appendChild(s);
-      }
-      row.appendChild(leg);
+      row.append(...tarifPruh(n.pv, n.nt, n.vt));
       const auta = document.createElement('div');
       auta.className = 'nab-auta';
       auta.textContent = [['BMW', n.bmw], ['VW', n.vw]].filter(x => x[1] >= 50).map(x => `${x[0]} ${kwh(x[1])} kWh`).join(' · ');
@@ -14895,7 +14915,7 @@ function applySnapshot(snap) {
   const serverWbDays = snap.wbDays || [];
   const localWbDays = loadWbDaysLocal();
   wbDaysData = mergeWbDays(serverWbDays, localWbDays);
-  if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); }
+  if (snap.wbNabijeni) { nabData = snap.wbNabijeni; bezpecne(renderNabijeni); bezpecne(renderUsageSrc24); bezpecne(renderUsageSrc); bezpecne(renderPoolSrc); }
   if (snap.bazen) { bazenData = snap.bazen; bezpecne(renderBazenZapisy); }
   if (snap.vwZasuvka) { vwZasData = snap.vwZasuvka; bezpecne(renderVwZas); }
   if (snap.parkovani) { parkData = snap.parkovani; bezpecne(renderPark); }

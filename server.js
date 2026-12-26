@@ -2025,8 +2025,32 @@ function nabijeniPayload(pocet = 30, podrobne = false) {
   return { cenik: { vt: CENIK.vt, nt: CENIK.nt, nazev: CENIK.nazev, hdoNt: HDO_NT },
     nabijeni: (state.wbNabijeni || []).slice(-pocet).map(n => nabijeniVen(n, podrobne)) };
 }
-function recordPoolDay(poolW, zbylyImportW, dtH) { recordDen('poolDays', poolW, zbylyImportW, dtH); }
-function recordUsageDay(loadW, zbylyImportW, dtH) { recordDen('usageDays', loadW, zbylyImportW, dtH); }
+const tarifTed = () => (typeof hdoNizky === 'function' ? hdoNizky(Date.now()) : null);
+function recordPoolDay(poolW, zbylyImportW, dtH) { recordDen('poolDays', poolW, zbylyImportW, dtH, tarifTed()); }
+function recordUsageDay(loadW, zbylyImportW, dtH) { recordDen('usageDays', loadW, zbylyImportW, dtH, tarifTed()); }
+// Dům a bazén měří tarif až od 26. 12. 2026. Starším dnům se nízký tarif dopočítá z hodinového
+// odběru ze sítě: co v NT nevzala auta, dělí se mezi dům a bazén stejným poměrem.
+function gridNtDopln() {
+  const dny = new Map();
+  for (const z of (state.topeni && state.topeni.zaznamy) || []) {
+    if (typeof z.importW !== 'number') continue;
+    const d = pragueDateString(z.t), r = dny.get(d) || { nt: 0, vse: 0 };
+    r.vse += z.importW;
+    for (const min of [15, 45]) if (hdoNizky(z.t + min * 60000)) r.nt += z.importW / 2;
+    dny.set(d, r);
+  }
+  let zmena = 0;
+  for (const pole of ['poolDays', 'usageDays']) for (const rec of state[pole] || []) {
+    const h = dny.get(rec.d);
+    if (typeof rec.gridNt === 'number' || !h || !(h.vse > 0)) continue;
+    const auto = (state.wbDays || []).find(x => x.d === rec.d);
+    const aGrid = auto && typeof auto.gridNt === 'number' ? auto.grid : 0, aNt = aGrid ? auto.gridNt : 0;
+    const zb = h.vse - aGrid, podil = zb > h.vse * 0.05 ? (h.nt - aNt) / zb : h.nt / h.vse;
+    rec.gridNt = rec.grid * Math.min(1, Math.max(0, podil));
+    zmena++;
+  }
+  return zmena;
+}
 
 // Pořadí, ve kterém si spotřebiče „berou" ze sítě, je pravidlo, ne náhoda:
 // AUTO → BAZÉN → ZBYTEK DOMU. Auto i bazén jsou velké spotřebiče, které se pouštějí
@@ -19222,6 +19246,7 @@ const server = app.listen(PORT, async () => {
   // spuštění bez úložiště by nebylo poznat, že se rozvrh vzal z předvyplnění
   rozvrhVychoziPoStartu();
   vyrobaOprava();
+  gridNtDopln();
   vwPruhDopln();
   bmw420Uklid();
   spotrebaPoStartu();

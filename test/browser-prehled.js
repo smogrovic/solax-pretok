@@ -110,8 +110,20 @@ setTimeout(() => {
   check('list 24 h je vidět, 7 dní ne', !l24.hidden && l7.hidden, true);
   const r24 = [...l24.querySelectorAll('.wbsrc-row')].map(r => r.querySelector('.wbsrc-head').textContent);
   check('24 h: celý dům a pod ním dům, bazén, auto', r24.join(' | '),
-    'Celý dům za 24 h60,0 kWh | Dům (bez auta a bazénu)24,0 kWh | Bazén12,0 kWh | Auto24,0 kWh');
+    'Celý dům za 24 h60,0 kWh | Bazén12,0 kWh | Dům (bez auta a bazénu)24,0 kWh | Auto24,0 kWh');
   check('  celý dům: ze sítě součet tří dílů', /ze sítě 19,2 kWh/.test(l24.querySelector('.wbsrc-row').textContent), true);
+  // Se známým tarifem stejná podoba jako Nabíjení auta: FVE / NT / VT a cena. VT jen půl hodiny denně od 8 h.
+  nabData = { cenik: { vt: 5, nt: 3, hdoNt: [[0, 8], [8.5, 24]] }, nabijeni: [] };
+  renderUsageSrc24();
+  const prvni = l24.querySelector('.wbsrc-row');
+  check('  s tarifem: FVE, NT, VT a cena', prvni.querySelector('.wbsrc-head').textContent + ' | ' + prvni.querySelector('.wbsrc-legend').textContent, 'Celý dům za 24 h60,0 kWh · 58 Kč | FVE 40,8 kWhNT 18,8 kWhVT 0,4 kWh');
+  check('  barvy v pořadí jako u aut', [...prvni.querySelectorAll('.wbsrc-bar i')].map(i => i.className).join(), 'wbsrc-pv,wbsrc-nt,wbsrc-grid');
+  usageDaysData = [{ d: den(1), grid: 4000, gridNt: 3000, pv: 1000 }]; poolDaysData = []; wbDaysData = [{ d: den(1), grid: 2000, gridNt: 2000, pv: 5000 }];
+  renderUsageSrc();
+  check('  7 dní taky', l7.querySelector('.wbsrc-row').textContent, 'Celý dům za 7 dní12,0 kWh · 20 KčFVE 6,0 kWhNT 5,0 kWhVT 1,0 kWh');
+  delete usageDaysData[0].gridNt; renderUsageSrc();
+  check('  den bez tarifu: jen ze sítě × z FVE', /ze sítě 6,0 kWh/.test(l7.querySelector('.wbsrc-row').textContent), true);
+  usageDaysData = []; nabData = null;
   document.querySelector('.prehled-list[data-list="7"]').click();
   check('klepnutí přepne na 7 dní', !l7.hidden && l24.hidden, true);
   check('  tlačítko svítí', document.querySelector('.prehled-list[data-list="7"]').classList.contains('aktivni'), true);
