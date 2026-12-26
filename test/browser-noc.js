@@ -85,6 +85,7 @@ setTimeout(async () => {
   renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: { dnu: 7, skutecne: 15.7, cekano: 14 } });
   const dr = [...document.querySelectorAll('#dumObsah .dum-radek')].map(r => r.textContent);
   check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Neměřený zbytek22,5 kWh | Topení18,3 kWh | Teplá voda6,6 kWh | Sauna6 kWh | Pračka + sušička0,3 kWh | Stálý odběr (asi 500 W)12 kWh | Večer 18–21 h navíc2,2 kWh | Ostatní přes den8,3 kWh | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');
+  check('  části zbytku světle šedě', document.querySelectorAll('#dumObsah .dum-radek.vtom').length, 3);
   renderDum(null); check('  bez dat karta není', document.getElementById('dumKarta').hidden, true);
 
   R.push('\\n6) Měsíční shrnutí');

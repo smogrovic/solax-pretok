@@ -2182,10 +2182,11 @@ function dumDny() {
   }
   return out;
 }
-// Karta „Kam mizí proud v domě" (Spotřeba): průměrný den z posledních 30 celých dnů
-const DUM_KARTA_DNU = 30;
+// Karta „Kam mizí proud v domě" (Spotřeba): průměrný den z posledních 14 dní (bez dneška)
+const DUM_KARTA_DNU = 14;
 function dumSouhrn(now = Date.now()) {
-  const dnes = pragueDateString(now), dny = dumDny().filter(o => o.d < dnes).slice(-DUM_KARTA_DNU);
+  const dnes = pragueDateString(now), prvni = pragueDateString(Date.parse(dnes + 'T12:00:00Z') - DUM_KARTA_DNU * 86400000);
+  const dny = dumDny().filter(o => o.d < dnes && o.d >= prvni);
   if (dny.length < 5) return null;
   const pr = k => Math.round(dny.reduce((a, o) => a + (o[k] || 0), 0) / dny.length * 10) / 10;
   const od = dny[0].d, okno = new Set(dny.map(o => o.d));
@@ -4835,89 +4836,6 @@ function spotrebaPayload(now = Date.now()) {
     return t && t.n ? { ...r, venku: Math.round(t.s / t.n * 10) / 10 } : r;
   });
   return { mesice, rucneDo: posledni || null, cenik: { ...CENIK, vtPodilCas: Math.round(HDO_VT_PODIL * 1000) / 1000 } };
-}
-
-// ---------- Týdenní report (neděle večer) ----------
-// V neděli ve 20:00 jedna notifikace za týden pondělí–neděle: celková spotřeba
-// (dům + bazén + auto) a srovnání s minulým týdnem, ze sítě, výroba FVE, kolik
-// ušetřila (vlastní spotřeba z FVE × průměrná cena podle ceníku), auto, TČ a sauna.
-// Neděle je do 20:00 — proti celému minulému týdnu to dělá ~2 %, na přehled stačí.
-// Denní řady drží 14 dní, takže minulý týden je vždycky celý; sauna jen 7 (bez srovnání).
-const TYDEN_REPORT_DEN = 0;           // neděle
-const TYDEN_REPORT_HODINA = 20;
-const TYDEN_REPORT_TIK_MS = 5 * 60000;
-
-function tydenDny(nedele) {
-  const [r, m, d] = nedele.split('-').map(Number);
-  return Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(r, m - 1, d - 6 + i)).toISOString().slice(0, 10));
-}
-
-function tydenSouhrn(dny) {
-  const v = new Set(dny);
-  const sum = (pole, f) => (state[pole] || []).filter(x => v.has(x.d)).reduce((a, x) => a + (f(x) || 0), 0);
-  const okruh = pole => ({ grid: sum(pole, x => x.grid), pv: sum(pole, x => x.pv) });
-  const dum = okruh('usageDays'), bazen = okruh('poolDays'), auto = okruh('wbDays');
-  const tc = ((state.tcSpotreba && state.tcSpotreba.dny) || []).filter(x => v.has(x.d));
-  const pokryto = ['usageDays', 'poolDays', 'wbDays'].some(p => (state[p] || []).some(x => v.has(x.d)));
-  return {
-    pokryto,
-    celkem: (dum.grid + dum.pv + bazen.grid + bazen.pv + auto.grid + auto.pv) / 1000,
-    sit: (dum.grid + bazen.grid + auto.grid) / 1000,
-    zFve: (dum.pv + bazen.pv + auto.pv) / 1000,
-    auto: (auto.grid + auto.pv) / 1000,
-    vyroba: sum('pvDays', x => x.actual),
-    sauna: sum('saunaDays', x => x.wh) / 1000,
-    tcTopeni: tc.reduce((a, x) => a + (x.topeni || 0), 0),
-    tcVoda: tc.reduce((a, x) => a + (x.voda || 0), 0),
-    tcDnu: tc.length
-  };
-}
-
-function tydenText(nedele) {
-  const dny = tydenDny(nedele);
-  const minule = tydenDny(new Date(Date.UTC(+nedele.slice(0, 4), +nedele.slice(5, 7) - 1, +nedele.slice(8, 10) - 7)).toISOString().slice(0, 10));
-  const t = tydenSouhrn(dny), m = tydenSouhrn(minule);
-  if (!t.pokryto) return null;
-  const kwh = v => Math.round(v).toLocaleString('cs-CZ').replace(/\s/g, ' ') + ' kWh';
-  const datum = d => Number(d.slice(8, 10)) + '. ' + Number(d.slice(5, 7)) + '.';
-  const podil = CENIK.vt * HDO_VT_PODIL + CENIK.nt * (1 - HDO_VT_PODIL);
-  const zmena = m.pokryto && m.celkem > 0 ? Math.round((t.celkem - m.celkem) / m.celkem * 100) : null;
-  const casti = [
-    `Spotřeba ${kwh(t.celkem)}` + (zmena === null ? '' : ` (${zmena > 0 ? '+' : zmena < 0 ? '−' : '±'}${Math.abs(zmena)} % proti minulému týdnu)`),
-    `ze sítě ${kwh(t.sit)}, z FVE ${kwh(t.zFve)}`,
-    `výroba FVE ${kwh(t.vyroba)}, ušetřeno ~${Math.round(t.zFve * podil / 10) * 10} Kč`
-  ];
-  const dalsi = [];
-  if (t.auto >= 1) dalsi.push(`auto ${kwh(t.auto)}`);
-  if (t.tcDnu) dalsi.push(`TČ ${kwh(t.tcTopeni + t.tcVoda)} (topení ${kwh(t.tcTopeni)}, voda ${kwh(t.tcVoda)})`);
-  if (t.sauna >= 1) dalsi.push(`sauna ${kwh(t.sauna)}`);
-  if (dalsi.length) casti.push(dalsi.join(', '));
-  return { titul: `📊 Týden ${datum(dny[0])} – ${datum(dny[6])}`, text: casti.join(' · ') + '.', casti };
-}
-
-// Pro appku: poslední hotový týden (od neděle 20:00) a ten před ním. Počítá se znovu
-// z denních řad, takže se nic navíc neukládá; starší týdny řady nedrží.
-function tydenPrehled(now = Date.now()) {
-  const dnes = pragueDateString(now);
-  const den = new Date(dnes + 'T12:00:00Z').getUTCDay();
-  const zpet = (den - TYDEN_REPORT_DEN + 7) % 7 || (pragueTime(now).hour < TYDEN_REPORT_HODINA ? 7 : 0);
-  const nedele = d => new Date(Date.parse(dnes + 'T12:00:00Z') - d * 86400000).toISOString().slice(0, 10);
-  return [nedele(zpet), nedele(zpet + 7)].map(n => ({ nedele: n, ...(tydenText(n) || {}) })).filter(t => t.titul);
-}
-app.get('/api/tyden', (req, res) => { res.json({ tydny: tydenPrehled() }); });
-
-async function tydenReportTik(now = Date.now()) {
-  const dnes = pragueDateString(now);
-  const den = new Date(dnes + 'T12:00:00Z').getUTCDay();
-  if (den !== TYDEN_REPORT_DEN || pragueTime(now).hour < TYDEN_REPORT_HODINA) return false;
-  if (state.tydenReport === dnes) return false;
-  const r = tydenText(dnes);
-  state.tydenReport = dnes;          // i bez dat — ať se to každých 5 min nezkouší znovu
-  if (!r) return false;
-  addLog(`${r.titul}: ${r.text}`);     // ať se dá přečíst i v appce (Log)
-  await sendPushToAll(r.titul, r.text);
-  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
-  return true;
 }
 
 // ---------- Měsíční shrnutí ----------
@@ -18714,8 +18632,6 @@ function storeSnapshot() {
     sensorBaterieVarovano: state.sensorBaterieVarovano || {},
     // Cookies webu Rohlíku (schválené zařízení) — jen sem, nikdy do appky ani do logu
     rohlikWebCookies: state.rohlikWebCookies || null,
-    // Kdy odešel týdenní report — nasazení v neděli večer ho nesmí poslat podruhé
-    tydenReport: state.tydenReport || null,
     // Časovač vypnutí sauny musí přežít nasazení
     saunaVypnoutV: state.saunaVypnoutV || null,
     // Hodinové koše posledních 24 h — nasazení by jinak přehled vynulovalo
@@ -18821,8 +18737,6 @@ function storeApplyPrimo(p) {
   }
   if (Number.isFinite(p.rozvrhVerze) && p.rozvrhVerze > (state.rozvrhVerze || 0)) state.rozvrhVerze = p.rozvrhVerze;
   if (Number.isFinite(p.saunaVypnoutV) && p.saunaVypnoutV > 0 && !state.saunaVypnoutV) state.saunaVypnoutV = p.saunaVypnoutV;
-  if (typeof p.tydenReport === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.tydenReport)
-      && !(state.tydenReport >= p.tydenReport)) state.tydenReport = p.tydenReport;
   if (Number.isInteger(p.saunaPoMin) && p.saunaPoMin >= 5 && p.saunaPoMin <= 15) state.saunaPoMin = p.saunaPoMin;
   if (p.oznameni && typeof oznameniObnov === 'function') oznameniObnov(p.oznameni, now);
   if (p.rohlikOauth && typeof rohlikOauthObnov === 'function') rohlikOauthObnov(p.rohlikOauth);
@@ -19290,8 +19204,6 @@ const server = app.listen(PORT, async () => {
   spotrebaPoStartu();
   // BMW: token, stream a občasný dotaz (po obnově zálohy, ať jsou tokeny)
   scheduleEvery(() => bmwTik().catch(() => {}), BMW_TIK_MS, 15000);
-  // Týdenní report v neděli večer
-  scheduleEvery(() => tydenReportTik().catch(() => {}), TYDEN_REPORT_TIK_MS, TYDEN_REPORT_TIK_MS);
   scheduleEvery(() => { mesicReportTik().catch(() => {}); nocniTik(); }, 15 * 60000, 4 * 60000);
   // Venkovní teplota pro stránku Spotřeba (archiv Open-Meteo), každých 6 h
   scheduleEvery(() => spotrebaTeplotyNacti().catch(() => {}), 6 * 3600000, 3 * 60000 + 40000);

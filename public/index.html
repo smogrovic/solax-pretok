@@ -1070,8 +1070,8 @@
      v Shelly (ten shazuje relé do vteřiny) a dokud drží blokace bazénu */
   .sauna-meta{font-size:11px;color:var(--grey-text);text-align:center;line-height:1.5;margin-top:6px;}
   /* Tepelné čerpadlo bazénu: velká teplota vody, pod ní drobně cíl, režim a příkon */
-  .hp-radek{display:flex;align-items:center;justify-content:center;gap:22px;}
-  .hp-kryt{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:6px;}
+  .hp-radek{display:grid;grid-template-columns:1fr 1fr;align-items:center;width:100%;}
+  .hp-kryt{display:flex;flex-direction:column;align-items:center;gap:4px;margin-top:6px;}
   .hp-kryt-nadpis{font-size:12px;color:var(--grey-text);}
   .hp-kryt-stav{display:flex;align-items:center;gap:8px;font-size:15px;}
   .hp-temp{font-size:34px;font-weight:800;color:var(--navy);text-align:center;margin:10px 0 2px;}
@@ -1264,7 +1264,6 @@
   /* Data auta (VW): dlaždice s čísly, pod nimi tabulka popisek → hodnota */
   .bmw-blok:has(> .auto-panel){background:none;padding:0;}
   .auto-panel{margin:8px 0 4px;}
-  /* Týdenní shrnutí na Spotřebě */
   .ted-doma{padding:12px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
   .ted-doma[hidden]{display:none;}
   .ted-dl{display:flex;align-items:center;gap:9px;border:0;border-radius:14px;padding:9px 11px;background:var(--bg);text-align:left;color:var(--navy);min-width:0;font-family:inherit;cursor:pointer;}
@@ -1281,6 +1280,8 @@
   .dum-radek{display:flex;align-items:center;gap:9px;font-size:14px;padding:5px 0;color:var(--navy);}
   .dum-radek i{width:12px;height:12px;border-radius:4px;flex:none;}
   .dum-radek b{margin-left:auto;white-space:nowrap;}
+  /* Část řádku nebo součtu nad ní */
+  .dum-radek.vtom,.dum-radek.vtom b,.sp-vyuct .stat-row.vtom,.sp-vyuct .stat-row.vtom .stat-val{color:#9aa4b0;}
   .dum-nad{font-size:13px;font-weight:700;color:var(--grey-text);margin-top:12px;padding-top:10px;border-top:1px solid rgba(44,62,80,0.08);}
   /* Měsíční shrnutí */
   .mes-hlava{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:16px;font-weight:700;color:var(--navy);}
@@ -1307,11 +1308,6 @@
   .noc .kal-kamera{background:none;box-shadow:none;}
   .noc .kal-kamera-obraz{border-radius:10px;overflow:hidden;}
   .noc .kal-kamera-nazev{color:#8f826e;font-weight:500;}
-  .tyden-karta{align-items:stretch;}
-  .tyden-tyden + .tyden-tyden{margin-top:12px;padding-top:12px;border-top:1px solid rgba(44,62,80,0.1);}
-  .tyden-titul{font-size:15px;font-weight:700;color:var(--navy);margin-bottom:4px;}
-  .tyden-radek{font-size:13px;line-height:1.45;color:var(--navy);padding:2px 0;}
-  .tyden-prazdne{font-size:13px;color:var(--grey-text);}
   .auto-dlazdice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
   .auto-dlazdice.n1{grid-template-columns:minmax(0,1fr);}
   .auto-dlazdice.n2, .auto-dlazdice.n4{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -3328,7 +3324,7 @@
       </div>
 
 
-      <!-- Kam mizí proud v domě: průměrný den za 30 dní, změřené části a neměřený zbytek -->
+      <!-- Kam mizí proud v domě: průměrný den za 14 dní, změřené části a neměřený zbytek -->
       <div class="card stats-card" id="dumKarta" data-emoji="🏠" hidden>
         <div class="graph-title">Kam mizí proud v domě</div>
         <div id="dumObsah"></div>
@@ -3347,9 +3343,6 @@
         <div class="sp-tabulka-obal" id="spTabulkaObal"></div>
         <div class="wbsrc-note" id="spPozn"></div>
       </div>
-      <!-- Týdenní shrnutí: totéž co nedělní notifikace (poslední dva týdny) -->
-      <button class="sbal-btn" data-sbal="tyden" type="button" aria-expanded="false">Týdenní shrnutí<i>▾</i></button>
-      <div class="card tyden-karta" data-sbal-obsah="tyden"><div id="tydenObsah" class="tyden-prazdne">Načítám…</div></div>
       <button class="sbal-btn" data-sbal="mesicni" type="button" aria-expanded="false">Měsíční shrnutí<i>▾</i></button>
       <div class="card stats-card" data-sbal-obsah="mesicni"><div id="mesicniObsah"></div></div>
     </div>
@@ -4499,7 +4492,6 @@
           <ul class="logic-list">
             <li>Hlavní přepínač (nahoře na FVE): <b>vypnuto · zapnuto · zima</b>.</li>
             <li>Přebytek = <b>přetok do sítě + nabíjení baterie</b>.</li>
-            <li>Každou <b>neděli ve 20:00</b> přijde notifikace s <b>týdenním přehledem</b> spotřeby, FVE, auta, TČ a sauny.</li>
           </ul>
         </div>
 
@@ -12879,7 +12871,7 @@ function renderSpotreba() {
     for (const [k, v, cls] of r) {
       if (k.startsWith('z toho') && v === '~' + kc(0)) continue;
       const row = document.createElement('div');
-      row.className = 'stat-row';
+      row.className = 'stat-row' + (k.startsWith('z toho') ? ' vtom' : '');
       row.innerHTML = '<span></span><span class="stat-val"></span>';
       row.firstChild.textContent = k;
       row.lastChild.textContent = v;
@@ -13377,8 +13369,8 @@ function renderDum(o) {
   const casti = [['Neměřený zbytek', o.zbytek, BARVY.zbytek], ['Topení', o.topeni, BARVY.topeni], ['Teplá voda', o.voda, BARVY.voda], ['Sauna', o.sauna, BARVY.sauna],
     ['Pračka + sušička', o.pracky, BARVY.pracky], ['Klimatizace', o.klima || 0, BARVY.klima], ['Oběh, televize, světla', o.obeh + o.tv + o.svetla, '#b3bcc7']].filter(x => x[1] >= 0.1);
   const pruh = termEl('div', 'dum-pruh');
-  const radek = (text, hodnota, barva) => {
-    const r = termEl('div', 'dum-radek');
+  const radek = (text, hodnota, barva, vtom) => {
+    const r = termEl('div', 'dum-radek' + (vtom ? ' vtom' : ''));
     if (barva) { const i = termEl('i'); i.style.background = barva; r.appendChild(i); }
     r.appendChild(termEl('span', '', text));
     r.appendChild(termEl('b', '', hodnota));
@@ -13387,7 +13379,7 @@ function renderDum(o) {
   for (const [, v, barva] of casti) { const i = termEl('i'); i.style.background = barva; i.style.flex = String(v); pruh.appendChild(i); }
   const den = d => termDatumCz(d).replace(/ \d{4}$/, '');
   const deti = [termEl('div', 'dum-pod', `průměrný den ${den(o.od)} – ${den(o.do)}, bez aut a bazénu`), pruh, ...casti.map(x => radek(x[0], kwh(x[1]), x[2])),
-    termEl('div', 'dum-nad', 'Neměřený zbytek'), radek(`Stálý odběr (asi ${o.stalyW} W)`, kwh(o.staly)), radek('Večer 18–21 h navíc', kwh(o.vecer)), radek('Ostatní přes den', kwh(o.ostatni))];
+    termEl('div', 'dum-nad', 'Neměřený zbytek'), radek(`Stálý odběr (asi ${o.stalyW} W)`, kwh(o.staly), null, true), radek('Večer 18–21 h navíc', kwh(o.vecer), null, true), radek('Ostatní přes den', kwh(o.ostatni), null, true)];
   if (o.kontrola) deti.push(termEl('div', 'dum-nad', `Topení, posledních ${o.kontrola.dnu} dní`), radek('Skutečně', kwh(o.kontrola.skutecne) + '/den'), radek('Podle venkovní teploty', kwh(o.kontrola.cekano) + '/den'));
   obal.replaceChildren(...deti);
 }
@@ -13467,43 +13459,6 @@ function renderMesicni(o, vse) {
   const t = document.querySelector('.sbal-btn[data-sbal="mesicni"]');
   const zkus = () => { if (t.classList.contains('otevreno')) nactiMesicni(); };
   if (t) { t.addEventListener('click', () => setTimeout(zkus, 0)); setTimeout(zkus, 2500); }
-}
-
-// ---------- Týdenní shrnutí (Spotřeba) ----------
-// Totéž, co v neděli ve 20:00 přijde notifikací: poslední hotový týden a ten před ním.
-// Server ho počítá z denních řad, takže se načte při otevření sekce.
-function renderTyden(tydny) {
-  const obal = document.getElementById('tydenObsah');
-  if (!obal) return;
-  if (!Array.isArray(tydny) || !tydny.length) {
-    obal.className = 'tyden-prazdne';
-    obal.textContent = 'Zatím žádný celý týden — první shrnutí bude v neděli ve 20:00.';
-    return;
-  }
-  obal.className = '';
-  obal.replaceChildren(...tydny.map(t => {
-    const b = termEl('div', 'tyden-tyden');
-    b.appendChild(termEl('div', 'tyden-titul', t.titul));
-    for (const c of t.casti || []) b.appendChild(termEl('div', 'tyden-radek', c.charAt(0).toUpperCase() + c.slice(1)));
-    return b;
-  }));
-}
-async function nactiTyden() {
-  try {
-    const r = await fetch('/api/tyden');
-    const j = await r.json();
-    renderTyden(j.tydny);
-  } catch {
-    const obal = document.getElementById('tydenObsah');
-    if (obal && !obal.querySelector('.tyden-tyden')) { obal.className = 'tyden-prazdne'; obal.textContent = 'Shrnutí se nepovedlo načíst.'; }
-  }
-}
-{
-  const tl = document.querySelector('.sbal-btn[data-sbal="tyden"]');
-  // Až po přepnutí sbalení (to má vlastní posluchač) — jen při otevření
-  if (tl) tl.addEventListener('click', () => setTimeout(() => { if (tl.classList.contains('otevreno')) nactiTyden(); }, 0));
-  // Po startu jen když je sekce otevřená (zapamatované rozbalení)
-  setTimeout(() => { if (tl && tl.classList.contains('otevreno')) nactiTyden(); }, 1500);
 }
 
 // ---------- Nejsme doma ----------
