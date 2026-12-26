@@ -2644,8 +2644,8 @@ const TOPENI_ZMENY = [
   { d: '2026-11-30', co: 'Polední ohřev vody „jen ze slunce“ (11:00 → 50 °C, nejpozději 14:00) se nově spouští podle PŘEBYTKU (do sítě + do baterie) aspoň 1,5 kW nepřetržitě 10 minut, ne podle výroby FVE. 29. 11. se podle výroby (3 kW) spustil, ale dům ji celou spotřeboval a čerpadlo hřálo hlavně ze sítě. Program vody i topení jinak beze změny.' },
   { d: '2026-12-01', co: 'Večer: ekvitermní křivka na ovladači Aquarea zvednuta z 31 °C (při −15 °C venku) / 22 °C (při +15 °C) na 32 / 23 °C (celá o 1 °C výš; při 0 °C teď zhruba 27,5 °C vody místo 26,5 °C). Důvod: manželce byla zima. Rozdělovač ani program SMGhome beze změny. Pozn.: topná voda při 0 až −2 °C venku byla už před tím 28–29 °C, víc než křivka 31/22 dává (přetápění při cyklování?).' },
   { d: '2026-12-06', udalost: true, co: 'Jednorázová událost, ne změna nastavení: večer se topilo v krbu (obývák). Čerpadlo ten večer a v noci topilo méně a obývák mohl být teplejší — 6. a 7. 12. ber jako odlehlé dny (v regresi i v týdnu po změně z 1. 12.). Nastavení topení ani vody beze změny.' },
-  { d: '2026-12-26', co: 'V 18:24 posun křivky v programu SMGhome zvednut z 0 na +2 celý den (topení podle předpovědi zůstává zapnuté). Ekvitermní křivka na ovladači beze změny (32 / 23 °C). Do té doby byl posun 0.' },
-  { d: '2026-12-26', co: 'Kolem 18:30 upraven polední ohřev vody v programu SMGhome: 11:00 → 45 °C vždy (i ze sítě) a 11:15 → 55 °C jen ze slunce (přebytek aspoň 1,5 kW po 10 minut, nejpozději 14:15, jinak se ten den vynechá a zůstane 45 °C; jednou začaté platí do 16:00). Dřív: 11:00 → 50 °C jen ze slunce do 14:00, bez slunce žádný polední ohřev. Beze změny: 4:30 → 50 °C, 7:00 vyp., 16:00 → 45 °C (původně 40, kdy se to zvedlo, není zapsáno), 21:00 vyp. Čekej víc kWh na vodu ve dnech bez slunce a nižší COP při 55 °C. Platný stav je v `program`. Poprvé se projeví 27. 12.' }
+  { d: '2026-12-26', co: 'V 17:24 posun křivky v programu SMGhome zvednut z 0 na +2 celý den (topení podle předpovědi zůstává zapnuté). Ekvitermní křivka na ovladači beze změny (32 / 23 °C). Do té doby byl posun 0.' },
+  { d: '2026-12-26', co: 'Kolem 17:30 upraven polední ohřev vody v programu SMGhome: 11:00 → 45 °C vždy (i ze sítě) a 11:15 → 55 °C jen ze slunce (přebytek aspoň 1,5 kW po 10 minut, nejpozději 14:15, jinak se ten den vynechá a zůstane 45 °C; jednou začaté platí do 16:00). Dřív: 11:00 → 50 °C jen ze slunce do 14:00, bez slunce žádný polední ohřev. Beze změny: 4:30 → 50 °C, 7:00 vyp., 16:00 → 45 °C (původně 40, kdy se to zvedlo, není zapsáno), 21:00 vyp. Čekej víc kWh na vodu ve dnech bez slunce a nižší COP při 55 °C. Platný stav je v `program`. Poprvé se projeví 27. 12.' }
 ];
 
 // Porovnání týdne před změnou nastavení a týdne po ní (den změny se nepočítá, dnešek
@@ -2774,6 +2774,26 @@ function saunaPayload() {
   };
 }
 
+// Nasazení uprostřed topení: bez zálohy by se zapomnělo, odkdy sauna topí (hlášení po 3 h),
+// dokdy držet bazén dole a že se skript v Shelly ozval.
+function saunaTopeniZaloha() {
+  const s = state.sauna;
+  return { since: s.since || 0, lastHeatAt: s.lastHeatAt || 0, scriptAt: s.scriptAt || 0, alertAt: s.alertAt || 0,
+    oznameniId: s.oznameniId || null, blockUntil: state.saunaBlockUntil || 0 };
+}
+function saunaTopeniObnov(z, now = Date.now()) {
+  if (!z || typeof z !== 'object') return;
+  const cas = k => (Number.isFinite(z[k]) && z[k] > 0 && z[k] <= now ? z[k] : 0), s = state.sauna;
+  s.scriptAt = Math.max(s.scriptAt || 0, cas('scriptAt'));
+  // Jen když blokace podle zálohy ještě běží — jinak je to topení dávno pryč
+  if (!cas('since') || !(z.blockUntil > now && z.blockUntil <= now + 2 * 3600000)) return;
+  s.since = s.since ? Math.min(s.since, z.since) : z.since;
+  s.lastHeatAt = Math.max(s.lastHeatAt || 0, cas('lastHeatAt'));
+  s.alertAt = Math.max(s.alertAt || 0, cas('alertAt'));
+  if (!s.oznameniId && z.oznameniId) s.oznameniId = z.oznameniId;
+  state.saunaBlockUntil = Math.max(state.saunaBlockUntil || 0, z.blockUntil);
+}
+
 // Omyl = skutečné čtení pod prahem (výpadek měřáku nic nepouští), kamna nejsou
 // zapnutá, topení vidělo nanejvýš jedno čtení a vypnutí přišlo hned tím dalším
 function saunaOmyl(now) {
@@ -2801,6 +2821,7 @@ function updateSauna(powerW) {
       state.sauna.since = now;
       addLog(`Sauna: topí (${Math.round(state.sauna.powerW)} W) — bazén a solinátor jdou dolů`);
       nahrevStart('odber', now);
+      if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
     }
     state.saunaBlockUntil = now + saunaHoldMs();
   } else if (state.sauna.since && saunaOmyl(now)) {
@@ -5715,6 +5736,7 @@ app.post('/api/sauna/active', (req, res) => {
   }
   state.sauna.scriptAt = now;   // appka tím ukáže, že rychlá vrstva doopravdy jede
   state.saunaBlockUntil = now + saunaHoldMs();
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   broadcast('sauna', { sauna: saunaPayload() });
   enforceSaunaOff().catch(() => {});   // ať se nečeká na další kolo automatiky
   res.json({ ok: true, blockUntil: state.saunaBlockUntil });
@@ -18630,6 +18652,8 @@ function storeSnapshot() {
     sensorBaterieVarovano: state.sensorBaterieVarovano || {},
     // Cookies webu Rohlíku (schválené zařízení) — jen sem, nikdy do appky ani do logu
     rohlikWebCookies: state.rohlikWebCookies || null,
+    // Rozběhnuté topení a hlášení skriptu ze Shelly (posílá ho jen jednou na začátku topení)
+    saunaTopeni: saunaTopeniZaloha(),
     // Časovač vypnutí sauny musí přežít nasazení
     saunaVypnoutV: state.saunaVypnoutV || null,
     // Hodinové koše posledních 24 h — nasazení by jinak přehled vynulovalo
@@ -18734,6 +18758,7 @@ function storeApplyPrimo(p) {
     }
   }
   if (Number.isFinite(p.rozvrhVerze) && p.rozvrhVerze > (state.rozvrhVerze || 0)) state.rozvrhVerze = p.rozvrhVerze;
+  if (typeof saunaTopeniObnov === 'function') saunaTopeniObnov(p.saunaTopeni);
   if (Number.isFinite(p.saunaVypnoutV) && p.saunaVypnoutV > 0 && !state.saunaVypnoutV) state.saunaVypnoutV = p.saunaVypnoutV;
   if (Number.isInteger(p.saunaPoMin) && p.saunaPoMin >= 5 && p.saunaPoMin <= 15) state.saunaPoMin = p.saunaPoMin;
   if (p.oznameni && typeof oznameniObnov === 'function') oznameniObnov(p.oznameni, now);

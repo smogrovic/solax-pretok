@@ -14,6 +14,7 @@ const CODE = KONST + '\n'
   + fn('function saunaBlokuje() {') + '\n'
   + fn('function saunaPayload() {') + '\n'
   + fn('function saunaOmyl(now) {') + '\n'
+  + fn('function saunaTopeniZaloha() {') + '\n' + fn('function saunaTopeniObnov(') + '\n'
   + fn('function updateSauna(powerW) {') + '\n'
   + 'const SAUNA_ALERT_NATOP_MS = 20 * 60000;\n'
   + fn('function saunaKamnaZapnuta(now = Date.now()) {') + '\n'
@@ -56,7 +57,7 @@ function build({ prah = 500, drzeni = 30, pool = false, solinator = false,
     'process', 'state', 'SHELLY_AUTH_KEY', 'SHELLY_SERVER_URI', 'cerstve', 'addLog',
     'sendPushToAll', 'broadcast', 'pragueDateString', 'fmtDur', 'autoSet', 'DEVICES',
     'setShellyState', 'Date', 'storeNahrevUloz',
-    CODE2 + '\n; return { saunaTopi, saunaBlokuje, saunaPayload, updateSauna, recordSaunaDay,'
+    CODE2 + '\n; return { saunaTopeniZaloha, saunaTopeniObnov, saunaTopi, saunaBlokuje, saunaPayload, updateSauna, recordSaunaDay,'
           + ' enforceSaunaOff, sendKeepalive, noteCmd, lastCmd, saunaLimitW, saunaHoldMs,'
           + ' SAUNA_ON_W, SAUNA_HOLD_MIN, SAUNA_ALERT_MS, SAUNA_ALERT_AGAIN_MS, SAUNA_DAYS_MAX, saunaEnabled,'
           + ' nahrevStart, nahrevVzorek, nahrevKonec, nahrevObnov, NAHREV_PRAHY, pocasiSrazky, nahrevCil, nahrevCilZdrojNastav,'
@@ -794,6 +795,18 @@ nadpis('Cílová teplota během saunování');
   check('neznámý cíl na startu: první známý = start', JSON.stringify([b.cilStartC, b.zmenyCile]), JSON.stringify([70, [{ min: 0, cilC: 70, zdroj: 'manual' }]]));
 }
 
+nadpis('Nasazení uprostřed topení');
+{
+  const T = 1.8e12, z = { since: T - 95 * MIN, lastHeatAt: T - 3 * MIN, scriptAt: T - 95 * MIN, alertAt: 0, oznameniId: null, blockUntil: T + 27 * MIN };
+  const po = (zal, uprav) => { const h = build(); if (uprav) uprav(h.state); h.api.saunaTopeniObnov(zal, T); return h; };
+  const a = po(z);
+  check('topení, skript i blokace pokračují', [T - a.state.sauna.since, T - a.state.sauna.scriptAt, a.state.saunaBlockUntil - T].map(x => x / MIN).join(' '), '95 95 27');
+  check('  po prvním čtení před obnovou platí starší začátek', (T - po(z, s => { s.sauna.since = T - MIN; s.saunaBlockUntil = T + 29 * MIN; }).state.sauna.since) / MIN, 95);
+  const b = po({ ...z, blockUntil: T - MIN });
+  check('dotopená sauna se neoživí, čas skriptu zůstane', [b.state.sauna.since, b.state.saunaBlockUntil, (T - b.state.sauna.scriptAt) / MIN].join(' '), '0 0 95');
+  check('záloha tam a zpět', JSON.stringify(a.api.saunaTopeniZaloha()), JSON.stringify(z));
+  check('nesmysl nic nerozbije', po({ since: 'x', blockUntil: 9e15 }).state.sauna.since, 0);
+}
 konec();
 })().catch(err => {
   // Bez tohohle by výjimka sadu tiše ukončila: summary by se nevypsal, návratový
