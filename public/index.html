@@ -11016,8 +11016,8 @@ function wbLaneRows(g) {
     { label: 'BMW', segs: useky('wbPlugged', WB_MODE_COLORS.bmwOn, true), h: 9, mezera: 2 },
     { label: '', segs: rezim, h: 5, mezera: 9 },      // barvy vysvětluje legenda pod grafem
     { label: '', segs: useky('vwZas', WB_MODE_COLORS.vw), h: 5, mezera: 0 },
-    // …a sytě modře, když VW visí na wallboxu
-    { label: 'VW', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true).concat(useky('wbPluggedVw', WB_MODE_COLORS.bmw)), h: 9 }
+    // …a světle modře jako kabel i5, když VW visí na wallboxu
+    { label: 'VW', segs: useky('vwZasOn', WB_MODE_COLORS.vwOn, true).concat(useky('wbPluggedVw', WB_MODE_COLORS.bmwOn, true)), h: 9 }
   ];
 }
 

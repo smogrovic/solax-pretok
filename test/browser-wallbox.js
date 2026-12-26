@@ -201,7 +201,7 @@ function stav(d) {
     check('VW na wallboxu: výkon jde do čáry VW', w(r.bmw) + ' | ' + w(r.vw), '11000,0 | 2300,3500');
     const puv = timelineData;
     timelineData = { wbPluggedVw: [{ from: t - 3 * H, to: t }] };
-    check('  modrý pruh ve VW, v BMW nic', wbLaneRows({ now: t }).map(x => x.segs.filter(y => !y.vyhled && y.color === WB_MODE_COLORS.bmw).length).join(), '0,0,0,0,1');
+    check('  modrý pruh ve VW, v BMW nic', wbLaneRows({ now: t }).map(x => x.segs.filter(y => !y.vyhled && y.color === WB_MODE_COLORS.bmwOn).length).join(), '0,0,0,0,1');
     timelineData = puv;
     const ev = wbEvData; wbEvData = { ...(ev || {}), kdo: 'vw' }; infigyData = { wbPower: 3.5 }; wallboxData = { status: 2, power: 3500 };
     renderWallbox();
