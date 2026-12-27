@@ -4880,7 +4880,8 @@ function spotrebaPayload(now = Date.now()) {
     const t = teploty.get(r.m);
     return t && t.n ? { ...r, venku: Math.round(t.s / t.n * 10) / 10 } : r;
   });
-  return { mesice, rucneDo: posledni || null, cenik: { ...CENIK, vtPodilCas: Math.round(HDO_VT_PODIL * 1000) / 1000 } };
+  // Klimatizace po dnech pro Přehled spotřeby: jen dny s nenulovou spotřebou, null = cloud zatím nic neposlal
+  return { mesice, rucneDo: posledni || null, klimaDny: klimaOd ? klima.slice(-9).map(x => ({ d: x.d, kwh: x.kwh })) : null, cenik: { ...CENIK, vtPodilCas: Math.round(HDO_VT_PODIL * 1000) / 1000 } };
 }
 
 // ---------- Měsíční shrnutí ----------
@@ -10959,8 +10960,16 @@ function tcSpotrebaPayload(now = Date.now()) {
   return {
     dnes: den(dnes), vcera: den(vcera),
     mesic: soucet(mesic), minulyMesic: soucet(predMesic),
-    dny: t.dny.slice(-14), ts: t.ts || 0, chyba: t.chyba || null
+    dny: t.dny.slice(-14), ts: t.ts || 0, chyba: t.chyba || null,
+    voda24: tcVoda24(now)
   };
+}
+// Teplá voda z čerpadla za posledních 24 h (kWh) z hodinových údajů; null = hodiny nejsou
+function tcVoda24(now = Date.now()) {
+  const klic = at => pragueDateString(at) + ' ' + String(pragueTime(at).hour).padStart(2, '0');
+  const od = klic(now - 23 * 3600000), doK = klic(now);
+  const h = (state.tcSpotreba.hodiny || []).filter(x => x.k >= od && x.k <= doK && typeof x.voda === 'number');
+  return h.length ? Math.round(h.reduce((a, x) => a + x.voda, 0) * 100) / 100 : null;
 }
 
 async function aquareaSpotrebaNacti(guid, datum) {

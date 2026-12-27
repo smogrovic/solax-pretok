@@ -122,6 +122,8 @@ function build(o = {}) {
     check('tento měsíc', JSON.stringify(p.mesic), '{"topeni":10.25,"voda":2,"celkem":12.25}');
     check('minulý měsíc', p.minulyMesic.celkem, 12);
     check('dny, razítko, chyba', [p.dny.length, p.ts, p.chyba].join(' '), '3 5 ');
+    st.tcSpotreba.hodiny = [{ k: '2026-11-01 12', voda: 5 }, { k: '2026-11-01 14', voda: 1 }, { k: '2026-11-02 13', voda: 0.5 }, { k: '2026-11-02 12', voda: null }];
+    check('voda za 24 h z hodin', p.voda24 + ' ' + h.api.tcSpotrebaPayload(Date.UTC(2026, 10, 2, 12)).voda24, 'null 1.5');
     const prazdny = build({ state: { aircon: {}, months: [], tcSpotreba: { dny: [], ts: 0, chyba: null } } }).api.tcSpotrebaPayload();
     check('bez dat všude null', [prazdny.dnes, prazdny.vcera, prazdny.mesic].join(','), ',,');
   }

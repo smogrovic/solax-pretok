@@ -3306,11 +3306,11 @@
           <span></span><b>24 h</b><b>7 dní</b>
           <span>Přetok do sítě</span><span class="stat-val" id="statFeedinToday">–</span><span class="stat-val" id="statFeedinYest">–</span>
           <span>Odběr ze sítě</span><span class="stat-val" id="statImportToday">–</span><span class="stat-val" id="statImportYest">–</span>
-          <span>Wallbox<i class="wb-rucne-stitek" id="wbRucneStitek" hidden></i></span><span class="stat-val" id="wbOverview">–</span><span class="stat-val" id="wbYest">–</span>
+          <span>Auta<i class="wb-rucne-stitek" id="wbRucneStitek" hidden></i></span><span class="stat-val" id="wbOverview">–</span><span class="stat-val" id="wbYest">–</span>
           <span>Bazén</span><span class="stat-val" id="statPoolToday">–</span><span class="stat-val" id="statPoolYest">–</span>
-          <span>Bojler 1</span><span class="stat-val" id="statB1Today">–</span><span class="stat-val" id="statB1Tyden">–</span>
-          <span>Bojler 2</span><span class="stat-val" id="statB2Today">–</span><span class="stat-val" id="statB2Tyden">–</span>
+          <span>Teplá voda</span><span class="stat-val" id="statVodaToday">–</span><span class="stat-val" id="statVodaTyden">–</span>
           <span>Sauna</span><span class="stat-val" id="statSaunaToday">–</span><span class="stat-val" id="statSaunaYest">–</span>
+          <span>Klimatizace</span><span class="stat-val" id="statKlimaToday">–</span><span class="stat-val" id="statKlimaTyden">–</span>
         </div>
         <div class="wbsrc-note" id="tydenNote"></div>
         <div class="graph-title prehled-odkud">Odkud šla spotřeba</div>
@@ -3320,7 +3320,7 @@
         </div>
         <div class="wbsrc-list" id="usageSrc24"></div>
         <div class="wbsrc-list" id="usageSrcList" hidden></div>
-        <div class="wbsrc-note">Celý dům včetně auta, bazénu, obou bojlerů a sauny. Rozpad na auto a bazén je i na jejich stránkách.</div>
+        <div class="wbsrc-note">Celý dům včetně aut, bazénu, teplé vody, sauny a klimatizace. Teplá voda = tepelné čerpadlo a oba bojlery.</div>
       </div>
 
 
@@ -6147,11 +6147,11 @@ const statFeedinTodayEl = document.getElementById('statFeedinToday');
 const statImportTodayEl = document.getElementById('statImportToday');
 const statPoolTodayEl = document.getElementById('statPoolToday');
 const statSaunaTodayEl = document.getElementById('statSaunaToday');
-const statB1TydenEl = document.getElementById('statB1Tyden');
-const statB2TydenEl = document.getElementById('statB2Tyden');
+const statVodaTydenEl = document.getElementById('statVodaTyden');
+const statKlimaTydenEl = document.getElementById('statKlimaTyden');
 const tydenNoteEl = document.getElementById('tydenNote');
-const statB1TodayEl = document.getElementById('statB1Today');
-const statB2TodayEl = document.getElementById('statB2Today');
+const statVodaTodayEl = document.getElementById('statVodaToday');
+const statKlimaTodayEl = document.getElementById('statKlimaToday');
 const statFeedinYestEl = document.getElementById('statFeedinYest');
 const statImportYestEl = document.getElementById('statImportYest');
 const statPoolYestEl = document.getElementById('statPoolYest');
@@ -6230,8 +6230,14 @@ function renderStats() {
   set24(statImportTodayEl, 'imp');
   set24(wbOverviewEl, 'wb');
   set24(statPoolTodayEl, 'pool');
-  set24(statB1TodayEl, 'b1');
-  set24(statB2TodayEl, 'b2');
+  // Teplá voda = tepelné čerpadlo (Comfort Cloud) + oba bojlery
+  // (hodiny z cloudu; když chybí nebo u klimatizace, která je má jen po dnech: dnešek + zbytek včerejška, s vlnkou)
+  const t = tcSpotrebaData, d0 = new Date(), zbytekVcera = 1 - (d0.getHours() + d0.getMinutes() / 60) / 24;
+  const odhad24 = (dny, k) => { const v = o => Number(((dny || []).find(x => x.d === denKlic(o)) || {})[k]) || 0; return (v(0) + v(1) * zbytekVcera) * 1000; };
+  const zHodin = !!t && typeof t.voda24 === 'number', tcVoda = zHodin ? t.voda24 * 1000 : odhad24(t && t.dny, 'voda');
+  statVodaTodayEl.textContent = ma ? (!zHodin && tcVoda ? '~' : '') + fmtWhKwh(h24Soucet('b1') + h24Soucet('b2') + tcVoda) : '–';
+  const kl = spotrebaData && spotrebaData.klimaDny;
+  statKlimaTodayEl.textContent = kl ? '~' + fmtWhKwh(odhad24(kl, 'kwh')) : '–';
   set24(statSaunaTodayEl, 'sauna');
   bezpecne(renderUsageSrc24);
   renderYesterday();
@@ -6265,8 +6271,11 @@ function tydenSoucet(dny, hodnota) {
 function renderYesterday() {
   const zeSite = tydenSoucet(siteDnyData, r => (Number(r.feed) || 0));
   const doSite = tydenSoucet(siteDnyData, r => (Number(r.imp) || 0));
-  const b1 = tydenSoucet(siteDnyData, r => (Number(r.b1) || 0));
-  const b2 = tydenSoucet(siteDnyData, r => (Number(r.b2) || 0));
+  const voda = tydenSoucet(siteDnyData, r => (Number(r.b1) || 0) + (Number(r.b2) || 0));
+  voda.wh += tydenSoucet(tcSpotrebaData && tcSpotrebaData.dny, r => (Number(r.voda) || 0) * 1000).wh;
+  const klDny = spotrebaData && spotrebaData.klimaDny;
+  const klima = tydenSoucet(klDny, r => (Number(r.kwh) || 0) * 1000);
+  if (klDny) klima.kolik = TYDEN_DNU;       // den bez spotřeby v datech chybí = nula
   const auto = tydenSoucet(wbDaysData, r => (Number(r.grid) || 0) + (Number(r.pv) || 0));
   const bazen = tydenSoucet(poolDaysData, r => (Number(r.grid) || 0) + (Number(r.pv) || 0));
   const sauna = tydenSoucet(saunaDaysData, r => (Number(r.wh) || 0));
@@ -6275,13 +6284,18 @@ function renderYesterday() {
   set(statImportYestEl, doSite);
   set(wbYestEl, auto);
   set(statPoolYestEl, bazen);
-  set(statB1TydenEl, b1);
-  set(statB2TydenEl, b2);
+  set(statVodaTydenEl, voda);
   set(statSaunaYestEl, sauna);
+  set(statKlimaTydenEl, klima);
+  // Spotřebiče od nejmenšího nahoře podle 7 dní (přetok a odběr zůstávají první)
+  for (const [el] of [[wbYestEl, auto], [statPoolYestEl, bazen], [statVodaTydenEl, voda], [statSaunaYestEl, sauna], [statKlimaTydenEl, klima]].sort((a, b) => a[1].wh - b[1].wh)) {
+    const dnes = el.previousElementSibling;
+    el.parentElement.append(dnes.previousElementSibling, dnes, el);
+  }
   // Řada sítě a bojlerů se plní až od nasazení, takže první týden je neúplná.
   // Ať to nevypadá jako celý týden, když je to jeden den.
   if (tydenNoteEl) {
-    const dnu = Math.max(zeSite.kolik, b1.kolik, auto.kolik, bazen.kolik, sauna.kolik);
+    const dnu = Math.max(zeSite.kolik, auto.kolik, bazen.kolik, sauna.kolik);
     const hod = Math.floor(h24Hodin());
     tydenNoteEl.textContent = (hod < 23 ? `24 h: zatím ${hod} h dat, okno se plní. ` : '24 h = do teď. ') + (dnu >= TYDEN_DNU
       ? '7 dní = sedm uzavřených dnů, dnešek se nepočítá.'
@@ -10912,9 +10926,9 @@ function renderUsageSrc24() {
   // Nízký tarif: hodinový koš × jak velká část té hodiny je v NT
   const nt = k => (Array.isArray(hdo) ? h24Soucet(k, Date.now(), h => { const x = prahaHod(h); return hdo.reduce((a, [od, doo]) => a + Math.max(0, Math.min(x + 1, doo) - Math.max(x, od)), 0); }) : null);
   renderOdkudSouhrn(usageSrc24El, 'Celý dům za 24 h', [
-    ['Dům (bez auta a bazénu)', s('dumGrid'), s('dum') - s('dumGrid'), nt('dumGrid')],
+    ['Dům (bez aut a bazénu)', s('dumGrid'), s('dum') - s('dumGrid'), nt('dumGrid')],
     ['Bazén', s('poolGrid'), s('pool') - s('poolGrid'), nt('poolGrid')],
-    ['Auto', s('wbGrid'), s('wb') - s('wbGrid'), nt('wbGrid')]
+    ['Auta', s('wbGrid'), s('wb') - s('wbGrid'), nt('wbGrid')]
   ]);
 }
 
@@ -10951,9 +10965,9 @@ function renderUsageSrc() {
     return [...dny.reduce((a, x) => [a[0] + (Number(x.grid) || 0), a[1] + (Number(x.pv) || 0)], [0, 0]), srcNt(dny)];
   };
   renderOdkudSouhrn(usageSrcListEl, 'Celý dům za 7 dní', [
-    ['Dům (bez auta a bazénu)', ...soucet(usageDaysData)],
+    ['Dům (bez aut a bazénu)', ...soucet(usageDaysData)],
     ['Bazén', ...soucet(poolDaysData)],
-    ['Auto', ...soucet(wbDaysData)]
+    ['Auta', ...soucet(wbDaysData)]
   ]);
 }
 
@@ -15206,10 +15220,12 @@ function connectStream() {
   es.addEventListener('spotreba', e => {
     spotrebaData = JSON.parse(e.data).spotreba || null;
     bezpecne(renderSpotreba);
+    bezpecne(renderStats);
   });
   es.addEventListener('tcSpotreba', e => {
     tcSpotrebaData = JSON.parse(e.data).tcSpotreba || null;
     bezpecne(renderAquarea);
+    bezpecne(renderStats);
   });
   es.addEventListener('aircon', e => {
     airconData = JSON.parse(e.data).aircon || { devices: [], error: null };

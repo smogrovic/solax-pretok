@@ -98,7 +98,7 @@ setTimeout(() => {
   renderUsageSrc();
   const radky = [...document.querySelectorAll('#usageSrcList .wbsrc-row')];
   check('žádné jednotlivé dny: celý dům + dům, bazén, auto', radky.map(r => r.querySelector('.wbsrc-day').textContent).join(' | '),
-    'Celý dům za 7 dní | Bazén | Auto | Dům (bez auta a bazénu)');
+    'Celý dům za 7 dní | Bazén | Auta | Dům (bez aut a bazénu)');
   const hl = r => r.querySelector('.wbsrc-head').textContent;
   check('dům: uzavřené dny, dnešek ani starší ne', /16,0 kWh/.test(hl(radky[3])), true);
   check('bazén: jen do 7 dní zpět', /3,0 kWh/.test(hl(radky[1])), true);
@@ -106,7 +106,7 @@ setTimeout(() => {
   check('celý dům = součet', /30,0 kWh/.test(hl(radky[0])), true);
   check('  ze sítě sečteno', /ze sítě 16,0 kWh/.test(radky[0].textContent), true);
   check('  z FVE sečteno', radky[0].textContent.includes('14,0 kWh z FVE (47 %)'), true);
-  check('text pod kartou mluví o celém domě', /Celý dům včetně auta, bazénu/.test(document.querySelector('.prehled-karta > .wbsrc-note:last-child').textContent), true);
+  check('text pod kartou mluví o celém domě', /Celý dům včetně aut, bazénu/.test(document.querySelector('.prehled-karta > .wbsrc-note:last-child').textContent), true);
   poolDaysData = [];
   wbDaysData = [];
   usageDaysData = [];

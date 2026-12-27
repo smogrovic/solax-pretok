@@ -55,8 +55,9 @@ setTimeout(() => {
   const prehledKarta = tab.closest('.stats-card');
   check('24 h a 7 dní jsou v jedné kartě', prehledKarta.contains(document.getElementById('statFeedinYest')) && prehledKarta.contains(document.getElementById('usageSrcList')), true);
   check('  hlavička sloupců', [...tab.querySelectorAll(':scope > b')].map(e => e.textContent).join(' | '), '24 h | 7 dní');
+  const PORADI = ['Přetok do sítě', 'Odběr ze sítě', 'Auta', 'Bazén', 'Teplá voda', 'Sauna', 'Klimatizace'];
   const popisky = [...tab.children].filter((e, i) => i >= 3 && i % 3 === 0).map(e => e.textContent);
-  check('  řádky ve správném pořadí', popisky.join(' | '), 'Přetok do sítě | Odběr ze sítě | Wallbox | Bazén | Bojler 1 | Bojler 2 | Sauna');
+  check('  řádky, co mají být', popisky.sort((a, b) => PORADI.indexOf(a) - PORADI.indexOf(b)).join(' | '), 'Přetok do sítě | Odběr ze sítě | Auta | Bazén | Teplá voda | Sauna | Klimatizace');
   check('  nemluví o době běhu', popisky.some(p => /běžel/.test(p)), false);
   check('sloupce stojí vedle sebe', document.getElementById('statPoolYest').getBoundingClientRect().left > document.getElementById('statPoolToday').getBoundingClientRect().right, true);
   check('karta se vejde na šířku', prehledKarta.scrollWidth <= prehledKarta.clientWidth + 1, true);
@@ -86,19 +87,23 @@ setTimeout(() => {
     poolGrid: 50, dum: 500, dumGrid: 150, b1: 25, b2: 12.5, sauna: 4000 });
   check('24 h: nejstarší koš poměrem (24 celých hodin)', (h24Soucet('feed', ted) / 100).toFixed(2), '24.00');
   const puvodniNow = Date.now;
+  tcSpotrebaData = { voda24: 3.2, dny: [{ d: den(0), voda: 9 }, { d: den(1), voda: 4 }, { d: den(2), voda: 1 }] };
+  spotrebaData = { mesice: [], klimaDny: [{ d: den(1), kwh: 0.5 }, { d: den(3), kwh: 0.3 }] };
   Date.now = () => ted;
   renderStats();
   check('24 h: přetok', document.getElementById('statFeedinToday').textContent, '2,4 kWh');
   check('  odběr', document.getElementById('statImportToday').textContent, '4,8 kWh');
   check('  wallbox', document.getElementById('wbOverview').textContent, '24,0 kWh');
   check('  bazén', document.getElementById('statPoolToday').textContent, '12,0 kWh');
-  check('  bojler 1 a 2 zvlášť', document.getElementById('statB1Today').textContent + ' | ' + document.getElementById('statB2Today').textContent, '1,2 kWh | 0,6 kWh');
+check('  teplá voda = čerpadlo + oba bojlery', document.getElementById('statVodaToday').textContent, '5,0 kWh');
+  check('  klimatizace odhadem', /^~0,[0-5] kWh$/.test(document.getElementById('statKlimaToday').textContent), true);
   check('  sauna', document.getElementById('statSaunaToday').textContent, '4,0 kWh');
 
   // 7 dní: dnešek se nepočítá (řada sítě a bojlerů ho dostane až o půlnoci)
   check('7 dní sečte uzavřené dny', document.getElementById('statPoolYest').textContent, '3,0 kWh');
   check('  a dnešek vynechá', document.getElementById('statSaunaYest').textContent, '3,0 kWh');
-  check('bojlery za 7 dní zvlášť', document.getElementById('statB1Tyden').textContent + ' | ' + document.getElementById('statB2Tyden').textContent, '2,5 kWh | 1,5 kWh');
+  check('teplá voda a klimatizace za 7 dní', document.getElementById('statVodaTyden').textContent + ' | ' + document.getElementById('statKlimaTyden').textContent, '9,0 kWh | 0,8 kWh');
+  check('  spotřebiče od nejmenšího', [...tab.children].filter((e, i) => i >= 9 && i % 3 === 0).map(e => e.textContent).join(' | '), 'Klimatizace | Bazén | Sauna | Auta | Teplá voda');
   check('přetok jde z řady sítě', document.getElementById('statFeedinYest').textContent, '1,5 kWh');
   check('odběr taky', document.getElementById('statImportYest').textContent, '3,0 kWh');
   check('wallbox se sečte ze sítě i z FVE', document.getElementById('wbYest').textContent, '7,0 kWh');
@@ -110,7 +115,7 @@ setTimeout(() => {
   check('list 24 h je vidět, 7 dní ne', !l24.hidden && l7.hidden, true);
   const r24 = [...l24.querySelectorAll('.wbsrc-row')].map(r => r.querySelector('.wbsrc-head').textContent);
   check('24 h: celý dům a pod ním dům, bazén, auto', r24.join(' | '),
-    'Celý dům za 24 h60,0 kWh | Bazén12,0 kWh | Dům (bez auta a bazénu)24,0 kWh | Auto24,0 kWh');
+    'Celý dům za 24 h60,0 kWh | Bazén12,0 kWh | Dům (bez aut a bazénu)24,0 kWh | Auta24,0 kWh');
   check('  celý dům: ze sítě součet tří dílů', /ze sítě 19,2 kWh/.test(l24.querySelector('.wbsrc-row').textContent), true);
   // Se známým tarifem stejná podoba jako Nabíjení auta: FVE / NT / VT a cena. VT jen půl hodiny denně od 8 h.
   nabData = { cenik: { vt: 5, nt: 3, hdoNt: [[0, 8], [8.5, 24]] }, nabijeni: [] };
@@ -137,7 +142,7 @@ setTimeout(() => {
   saunaDaysData = [];
   hodiny24Data = [];
   renderStats();
-  check('bez dat pomlčky', document.getElementById('statPoolToday').textContent + ' | ' + document.getElementById('statB1Tyden').textContent, '– | – kWh');
+  check('bez dat pomlčky', document.getElementById('statPoolToday').textContent + ' | ' + document.getElementById('statVodaTyden').textContent, '– | – kWh');
   check('  a poznámka přizná, že se plní', /24 h: zatím 0 h/.test(document.getElementById('tydenNote').textContent) && /první den se uzavře o půlnoci/.test(document.getElementById('tydenNote').textContent), true);
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
