@@ -448,6 +448,7 @@
   .poc-hod-zitra{position:absolute;top:-1px;left:0;font-size:9px;font-weight:700;text-transform:uppercase;opacity:0.75;}
   .poc-hod-cas{font-size:13px;padding-top:9px;}
   .poc-hod svg{width:24px;height:24px;}
+  .poc-slunce-pod{display:none;}
   .poc-hod-pop{font-size:12px;font-weight:700;color:#bfe3ff;min-height:14px;}
   .poc-rozpeti{display:flex;align-items:center;gap:10px;font-size:18px;font-weight:500;}
   .poc-rozpeti .poc-min{opacity:0.7;}
@@ -3208,8 +3209,8 @@
   [data-vzhled="obloha"] .manual-hold{color:var(--orange);}
   /* Sbalovací tlačítko a jeho obsah = jedna karta */
   [data-vzhled="obloha"] .sbal-btn{border-radius:22px;background:var(--card);color:#fff;font-size:14px;font-weight:600;min-height:46px;}
-  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno{border-radius:22px 22px 0 0;border-bottom:0;}
-  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno + .card{border-radius:0 0 22px 22px;border-top:0;margin-top:-10px !important;}
+  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno:not(.ob-bez){border-radius:22px 22px 0 0;border-bottom:0;}
+  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno:not(.ob-bez) + .card{border-radius:0 0 22px 22px;border-top:0;margin-top:-10px !important;}
   /* FVE: velká lehká čísla místo ikon */
   [data-vzhled="obloha"] .nodes{gap:12px 9px;}
   [data-vzhled="obloha"] .node{background:none;align-items:flex-start;text-align:left;padding:0;}
@@ -3314,7 +3315,17 @@
   [data-vzhled="obloha"] .sp-vyuct{margin:0;padding:0;border:0;} [data-vzhled="obloha"] .sp-vyuct-h{font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;}
   [data-vzhled="obloha"] .zavlaha-zony select{background:rgba(255,255,255,.17);border:0;border-radius:11px;color:#fff;font:600 14px inherit;font-family:inherit;padding:7px 8px;}
   [data-vzhled="obloha"] .hp-kryt{align-items:flex-start;}
-  .ob-skryt{display:none;}
+  .ob-skryt, .sbal-btn.ob-bez{display:none;}
+  /* Historie ve velkém okně */
+  .card.ma-hist > :not(.ob-hist){display:none !important;}
+  .ob-hist{display:grid;gap:26px;width:100%;}
+  .ob-hist-hlava{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;font-size:17px;}
+  .ob-hist-hlava b{font-weight:600;} .ob-hist .plan-dny button{font-size:14px;padding:8px 14px;}
+  .ob-hist-graf{display:flex;align-items:flex-end;gap:3px;height:190px;margin:8px 0 6px;padding-bottom:18px;position:relative;box-sizing:border-box;}
+  .ob-hist-graf > div{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative;}
+  .ob-hist-graf i{display:block;width:80%;flex:0 1 auto;} .ob-hist-graf b{font-size:11px;font-weight:600;flex:none;} .ob-hist-graf span{position:absolute;bottom:-17px;font-size:10.5px;white-space:nowrap;opacity:.9;}
+  .ob-hist-soucet{font-size:15px;font-weight:600;margin:10px 0 4px;}
+  .ob-hist-cast{min-width:0;}
   [data-vzhled="obloha"] .boilers-card{flex-wrap:wrap;}
   [data-vzhled="obloha"] .boilers-card .ob-nadpis{flex:0 0 100%;}
   [data-vzhled="obloha"] .boiler-cell{align-items:flex-start;text-align:left;}
@@ -3362,7 +3373,7 @@
     [data-vzhled="obloha"] .lock-panel{max-width:420px;margin:0 auto !important;}
     .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-deti))){display:none !important;}
     .ob-sl{max-width:500px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:11px;}
-    [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno + .card{margin-top:-11px !important;}
+    [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno:not(.ob-bez) + .card{margin-top:-11px !important;}
     /* Celá stránka se vejde na obrazovku, posouvá se nejvýš sloupec, který se nevejde ani natěsno */
     [data-vzhled="obloha"] .slide{overflow:hidden;padding-top:8px;}
     [data-vzhled="obloha"] .slide > .page{flex:1;min-height:0;margin:0 auto;}
@@ -3408,6 +3419,12 @@
     [data-vzhled="obloha"] #kameryMrizka .kamera-dlazdice{aspect-ratio:auto;min-height:0;height:100%;border-radius:20px;}
     [data-vzhled="obloha"] #kameryMrizka img{width:100%;height:100%;object-fit:cover;}
     [data-vzhled="obloha"] #obOkno #aqProgramObsah{columns:2;column-gap:34px;} [data-vzhled="obloha"] #obOkno #aqProgramObsah > * > *{break-inside:avoid;}
+    .ob-hist{grid-template-columns:1fr 1fr;gap:34px;} .ob-okno-box.cele .ob-okno-telo > .card.ma-hist{justify-content:flex-start;}
+    .ob-hist-graf{height:210px;}
+    /* Karta auta v okně: vlevo fotka a data, vpravo termíny a údaje */
+    [data-vzhled="obloha"] #obOkno .ob-auto{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:30px;align-items:start;align-content:start;grid-auto-rows:auto;}
+    [data-vzhled="obloha"] #obOkno .ob-auto > *{grid-column:1;} [data-vzhled="obloha"] #obOkno .ob-auto > .bmw-foto{width:calc(100% + 15px);margin:0 0 0 -15px;}
+    [data-vzhled="obloha"] #obOkno .ob-auto > .ob-terminy{grid-column:2;grid-row:1;margin:14px 0 0;align-self:start;} [data-vzhled="obloha"] #obOkno .ob-auto > .auto-terminy{grid-column:2;grid-row:1 / 30;margin:40px 0 0;}
     /* Auta: tři fotky pod sebou na výšku sloupce */
     [data-vzhled="obloha"] .ob-sl > .ob-auto{flex:1 1 0;min-height:0;max-height:215px;}
     [data-vzhled="obloha"] .ob-sl > .ob-auto .bmw-foto{height:100%;aspect-ratio:auto !important;object-position:50% 0 !important;}
@@ -3415,10 +3432,12 @@
     /* Pruh dole přes celou šířku (Žaluzie: terasa, garáž, časovač, rozvrh) */
     [data-vzhled="obloha"] .page.ob-s-dolem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto;}
     [data-vzhled="obloha"] .page.ob-s-dolem > .lock-panel{grid-column:1 / -1;} [data-vzhled="obloha"] .page.ob-s-dolem > .ob-sl{grid-row:2;}
-    .ob-dole{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:2fr 1fr 1fr;gap:11px;align-items:stretch;}
+    .ob-dole{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:minmax(0,2.9fr) minmax(0,1fr) minmax(0,.8fr);gap:11px;align-items:stretch;}
     [data-vzhled="obloha"] .ob-dole > .sbal-btn{height:100%;margin:0 !important;}
-    [data-vzhled="obloha"] #blindsListDole{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 26px;align-items:center;}
-    [data-vzhled="obloha"] #blindsListDole .blind-room{margin:0;} [data-vzhled="obloha"] #blindsListDole .blind-room-title{display:none;}
+    [data-vzhled="obloha"] #blindsListDole{display:flex;flex-direction:row;flex-wrap:wrap;gap:0 22px;align-items:center;justify-content:space-between;}
+    [data-vzhled="obloha"] #blindsListDole .blind-room{display:contents;} [data-vzhled="obloha"] #blindsListDole .blind-room-title{display:none;}
+    [data-vzhled="obloha"] #blindsListDole .blind-item{border:0;padding:0;flex:0 1 auto;} [data-vzhled="obloha"] .ob-dole > .card{padding:8px 15px;justify-content:center;}
+    [data-vzhled="obloha"] #blindsListDole .blind-row{padding:0;gap:9px;} [data-vzhled="obloha"] #blindsListDole .garage-state{display:none;} [data-vzhled="obloha"] #blindsListDole .garage-ind{width:auto;}
     /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma a kamery */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
@@ -3437,12 +3456,20 @@
     [data-vzhled="obloha"] .kal-wx .poc-obsah > :is(.poc-karta,.poc-male){display:none;}
     [data-vzhled="obloha"] .kal-wx .poc-hlava{display:grid;grid-template-columns:auto auto;column-gap:18px;align-items:center;text-align:left;}
     [data-vzhled="obloha"] .kal-wx .poc-teploty{grid-row:1 / 3;gap:14px;margin:0;}
-    [data-vzhled="obloha"] .kal-wx .poc-teplota{font-size:60px;margin:0;letter-spacing:-.04em;}
-    [data-vzhled="obloha"] .kal-wx .poc-pocitova .poc-teplota{font-size:32px;padding-top:24px;}
+    [data-vzhled="obloha"] .kal-wx .poc-teplota{font-size:48px;margin:0;letter-spacing:-.04em;}
+    [data-vzhled="obloha"] .kal-wx .poc-pocitova .poc-teplota{font-size:28px;padding-top:18px;}
     [data-vzhled="obloha"] .kal-wx .poc-popis{align-self:end;} [data-vzhled="obloha"] .kal-wx .poc-minmax{align-self:start;}
     [data-vzhled="obloha"] .kal-wx .poc-tc{display:block;margin:0;}
-    [data-vzhled="obloha"] .kal-wx .poc-slunce{display:flex;font-size:13px;}
-    [data-vzhled="obloha"] .kal-wx .poc-hod{flex-basis:calc((100% - 44px) / 12);}
+    /* Nízký pruh: slunce pod čidlem TČ, u hodin teplota a srážky vedle sebe */
+    [data-vzhled="obloha"] .kal-wx .poc-slunce{display:none;} [data-vzhled="obloha"] .kal-wx .poc-slunce-pod{display:block;font-size:13px;font-weight:500;white-space:pre;}
+    [data-vzhled="obloha"] .kal-wx .kal-pocasi{padding-top:7px;padding-bottom:7px;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod{display:grid;grid-template-columns:auto auto;justify-content:center;column-gap:4px;row-gap:1px;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod > :not(.poc-hod-t, .poc-hod-pop){grid-column:1 / -1;justify-self:center;} [data-vzhled="obloha"] .kal-wx .poc-hod-cas{padding:0;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod-t{order:1;} [data-vzhled="obloha"] .kal-wx .poc-hod-pop{order:2;min-height:0;align-self:center;font-size:12px;white-space:nowrap;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod-zitra{position:static;grid-row:1;grid-column:1 !important;font-size:10px;align-self:center;} [data-vzhled="obloha"] .kal-wx .poc-hod:has(.poc-hod-zitra) .poc-hod-cas{grid-row:1;grid-column:2 !important;} [data-vzhled="obloha"] .kal-wx .poc-hod-pop:empty{display:none;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod:has(.poc-hod-pop:empty){grid-template-columns:auto;} [data-vzhled="obloha"] .kal-wx .poc-hod svg{display:block;}
+    [data-vzhled="obloha"] .kal-wx .poc-minmax{line-height:1.25;margin:0;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod{flex-basis:calc((100% - 36px) / 10);font-size:14px;}
     [data-vzhled="obloha"] .kal-wx .poc-blok .poc-karta{background:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
     [data-vzhled="obloha"] .kal-wx .poc-karta-h{display:none;}
   }
@@ -5465,7 +5492,10 @@ if (diagBtnEl) diagBtnEl.addEventListener('click', diagZkopiruj);
 // Vzhled Obloha si sbalení pamatuje zvlášť: na iPadu má místo a přehledy jsou napoprvé otevřené
 const SBAL_KLIC = OBLOHA ? 'sbalenoOb:' : 'sbaleno:';
 const SBAL_OTEVRENE = ['odhad', 'klima', 'aqprogram', 'bazen', 'zavlaha'];
+// V Obloze jsou tyhle části vidět pořád, ať je uložené cokoli (tlačítko se schová)
+const SBAL_PORAD = ['sauna', 'bazen', 'klima', 'aqprogram', 'auto-i5', 'auto-vw', 'auto-gs'];
 function sbalStav(klic) {
+  if (OBLOHA && SBAL_PORAD.includes(klic)) return false;
   let v = null;
   try { v = localStorage.getItem(SBAL_KLIC + klic); } catch {}
   if (v === null && OBLOHA && window.innerWidth >= 1000) return !SBAL_OTEVRENE.includes(klic);
@@ -5473,7 +5503,7 @@ function sbalStav(klic) {
 }
 
 function sbalNastav(klic, sbaleno) {
-  try { localStorage.setItem(SBAL_KLIC + klic, sbaleno ? 'ano' : 'ne'); } catch {}
+  if (!OBLOHA || !SBAL_PORAD.includes(klic)) try { localStorage.setItem(SBAL_KLIC + klic, sbaleno ? 'ano' : 'ne'); } catch {}
   for (const el of document.querySelectorAll(`[data-sbal-obsah="${klic}"]`)) el.hidden = sbaleno;
   // Karta časovače se nesbaluje celá — nastavené časovače zůstanou vidět
   for (const el of document.querySelectorAll(`[data-sbal-casovac="${klic}"]`)) el.classList.toggle('sbaleno', sbaleno);
@@ -8124,7 +8154,7 @@ function renderBlindRow(b) {
   label.textContent = b.label;
   info.appendChild(label);
   // U garáže stav nepíšeme — vpravo ho už ukazuje ikona vrat s popiskem
-  const pos = b.type === 'switch' && !isGarage ? blindSpinacText(b) : OBLOHA && !isGarage && blindBox(blindSkupina(b)) !== 3 ? blindStavText(b.closure, b.hasOrientation ? b.orientation : null) : '';
+  const pos = b.type === 'switch' && !isGarage ? blindSpinacText(b) : OBLOHA && isGarage ? (typeof b.closure === 'number' ? (b.closure >= 50 ? 'zavřená' : 'otevřená') : '') : OBLOHA && blindBox(blindSkupina(b)) !== 3 ? blindStavText(b.closure, b.hasOrientation ? b.orientation : null) : '';
   // V boxech Oblohy nejsou nadpisy pokojů → pokoj patří do názvu, když v něm není
   if (OBLOHA && blindBox(blindSkupina(b)) !== 3 && !normalizeName(b.label).includes(normalizeName(blindSkupina(b)))) label.textContent = blindSkupina(b) + ' ' + b.label;
   if (pos) {
@@ -17212,6 +17242,8 @@ function autaOtevri(kartaId) {
   setTimeout(() => {
     const posun = karta.getBoundingClientRect().top - slide.getBoundingClientRect().top - 8;
     slide.scrollTo({ top: slide.scrollTop + posun, behavior: 'smooth' });
+    // Vzhled Obloha: auto má na stránce jen fotku, celá karta je v okně
+    if (OBLOHA && karta.classList.contains('ob-auto') && !karta.closest('#obOkno')) setTimeout(() => karta.click(), 350);
   }, 350);
 }
 
@@ -19647,6 +19679,7 @@ function renderKalPocasi(p, now = Date.now()) {
   // Pro srovnání: co měří venkovní čidlo tepelného čerpadla (menším písmem na stejném řádku)
   const tcVenku = ((airconData && airconData.aquarea) || [])[0];
   if (tcVenku && typeof tcVenku.venku === 'number') el('span', 'poc-tc', minmax, 'čidlo TČ ' + st(tcVenku.venku));
+  if (OBLOHA && (p.vychodMs || p.zapadMs)) el('span', 'poc-slunce-pod', minmax, '🌅 ' + (p.vychodMs ? hm(p.vychodMs) : '–') + '  🌇 ' + (p.zapadMs ? hm(p.zapadMs) : '–'));
   // Během dne: z Open-Meteo po hodinách, z OpenWeather po 3 h
   const delka = (p.zdroj === 'open-meteo' ? 1 : 3) * 3600000;
   const hodiny = (p.hodiny || []).filter(h => h.t + delka > now);
@@ -19669,8 +19702,8 @@ function renderKalPocasi(p, now = Date.now()) {
       if (i > 0 && kalJinyDen(h.t, now) && !kalJinyDen(hodiny[i - 1].t, now)) el('div', 'poc-hod-zitra', s, 'zítra');
       const ik = el('div', '', s);
       ik.innerHTML = pocasiIkona(h.kod, h.noc);
-      el('div', 'poc-hod-pop', s, typeof h.pop === 'number' && h.pop >= 20 ? h.pop + ' %' : '');
-      el('div', '', s, st(i === 0 && h.t <= now ? ted.tempC : h.tempC));
+      el('div', 'poc-hod-pop', s, typeof h.pop === 'number' && h.pop >= 20 ? h.pop + (OBLOHA ? '%' : ' %') : '');
+      el('div', 'poc-hod-t', s, st(i === 0 && h.t <= now ? ted.tempC : h.tempC));
     });
   }
   // Rozpětí dne s tečkou „teď"
@@ -21326,7 +21359,7 @@ const OB_ROZLOZENI = {
   'Závlaha': [[0, 'zavlahaStav'], [1, 'zavlahaZony'], [0, 'srazkyKarta'], [2, 'sbal:zavlaha']],
   'Připomínky': [[0, 'pripSeznam'], [2, 'termBlizkeKarta'], [2, 'sbal:terminy']],
   'Recepty/Nákup': [[0, 'jidKarta'], [2, 'nakupForm']],
-  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [0, 'sbal:logika'], [2, 'sbal:tvrozvrh'], [1, 'oznameniVstup'], [2, 'sbal:zaloha'], [2, 'sbal:analyza'], [2, 'sbal:bmwpole'], [2, 'sbal:oblibene']]
+  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [0, 'sbal:logika'], [0, 'sbal:prihlaseni'], [0, 'sbal:kameryinfo'], [2, 'sbal:tvrozvrh'], [1, 'oznameniVstup'], [2, 'sbal:zaloha'], [2, 'sbal:analyza'], [2, 'sbal:bmwpole'], [2, 'sbal:oblibene']]
 };
 const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
 const obSiroko = window.matchMedia('(min-width: 1000px)');
@@ -21379,7 +21412,7 @@ function obOkno(klic, otevrit) {
 document.addEventListener('keydown', e => { if (e.key === 'Escape') obOknoZavri(); });
 
 // Klepnutí na kartu ji otevře velkou: grafy, seznam nabíjení a auta. Tažení prstem po grafu se nepočítá.
-function obZvetsitelna(karta, nadpis, trida) {
+function obZvetsitelna(karta, nadpis, trida, priOtevreni) {
   if (!karta) return;
   karta.classList.add('ob-zvetsit');
   let kde = null;
@@ -21388,7 +21421,85 @@ function obZvetsitelna(karta, nadpis, trida) {
     if (karta.closest('#obOkno') || rezimApky !== 'full' || (e.target.closest('button, a, input, select, summary') && e.detail)) return;
     if (kde && e.detail && Math.hypot(e.clientX - kde[0], e.clientY - kde[1]) > 8) return;
     obOknoOtevri({ nadpis, prvky: [karta], trida });
+    if (priOtevreni) bezpecne(() => priOtevreni(karta));
   });
+}
+
+// Historie auta, bazénu a sauny ve velkém okně: vlevo dny (7 dní / poslední měsíc), vpravo měsíce.
+// Data dá server až po otevření (`/api/spotreba/historie`), na stránce zůstává krátký přehled.
+const obHistorieData = {};
+async function obHistorie(co, karta) {
+  const obal = termEl('div', 'ob-hist');
+  karta.appendChild(obal);
+  karta.classList.add('ma-hist');
+  const puvodni = obOknoZavreni;
+  obOknoZavreni = () => { karta.classList.remove('ma-hist'); obal.remove(); puvodni(); };
+  let dnu = 7;
+  const kc = v => Math.round(v).toLocaleString('cs-CZ') + ' Kč', kwh = v => (v >= 100 ? Math.round(v).toLocaleString('cs-CZ') : v.toFixed(1).replace('.', ',')) + ' kWh';
+  // Řada: { popis, kratce, pv, nt, vt, kc, pozn } v kWh
+  const graf = rady => {
+    const g = termEl('div', 'ob-hist-graf'), max = Math.max(0.1, ...rady.map(x => x.pv + x.nt + x.vt));
+    rady.forEach((x, i) => {
+      const s = termEl('div'), celk = x.pv + x.nt + x.vt;
+      s.appendChild(termEl('b', '', celk >= 0.05 && rady.length <= 16 ? (celk >= 10 ? String(Math.round(celk)) : celk.toFixed(1).replace('.', ',')) : ''));
+      for (const [v, t] of [[x.vt, 'wbsrc-grid'], [x.nt, 'wbsrc-nt'], [x.pv, 'wbsrc-pv']]) if (v > 0) { const e = termEl('i', t); e.style.height = v / max * 100 + '%'; s.appendChild(e); }
+      s.appendChild(termEl('span', '', rady.length <= 16 || i % 5 === 0 ? x.kratce : ''));
+      s.title = x.popis + ': ' + kwh(celk);
+      g.appendChild(s);
+    });
+    return g;
+  };
+  const cast = (nadpis, rady, tlacitka) => {
+    const c = termEl('div', 'ob-hist-cast'), h = termEl('div', 'ob-hist-hlava');
+    h.appendChild(termEl('b', '', nadpis));
+    if (tlacitka) h.appendChild(tlacitka);
+    c.appendChild(h);
+    const s = f => rady.reduce((a, x) => a + f(x), 0), celk = s(x => x.pv + x.nt + x.vt);
+    if (!(celk > 0)) { c.appendChild(termEl('div', 'wbsrc-empty', 'Nic.')); return c; }
+    c.appendChild(graf(rady));
+    c.appendChild(termEl('div', 'ob-hist-soucet', `${kwh(celk)} · ${kc(s(x => x.kc))} · ze slunce ${Math.round(s(x => x.pv) / celk * 100)} %`));
+    const l = termEl('div', 'ob-hist-seznam');
+    for (const x of [...rady].reverse()) {
+      if (x.pv + x.nt + x.vt < 0.05) continue;
+      const w = termEl('div', 'wbsrc-row'), hl = termEl('div', 'wbsrc-head');
+      hl.append(termEl('span', 'wbsrc-day', x.popis), termEl('span', '', kwh(x.pv + x.nt + x.vt) + ' · ' + kc(x.kc)));
+      w.append(hl, ...tarifPruh(x.pv * 1000, x.nt * 1000, x.vt * 1000));
+      if (x.pozn) w.appendChild(termEl('div', 'nab-auta', x.pozn));
+      l.appendChild(w);
+    }
+    c.appendChild(l);
+    return c;
+  };
+  const kresli = () => {
+    const d = obHistorieData[co];
+    if (!obal.isConnected) return;
+    if (!d || !d.mesice) { obal.replaceChildren(termEl('div', 'wbsrc-empty', d && d.chyba ? 'Historie se teď nenačetla.' : 'Načítá se…')); return; }
+    const cen = (nabData && nabData.cenik) || {}, cena = x => x.nt * (cen.nt || 0) + x.vt * (cen.vt || 0);
+    const podle = new Map((co === 'auto' ? nabPoDnech(d.nabijeni, cen, d.dny).map(x => ({ d: x.d, pv: x.pv, nt: x.nt, vt: x.vt, pozn: [['BMW', x.bmw], ['VW', x.vw]].filter(y => y[1] >= 50).map(y => y[0] + ' ' + kwh(y[1] / 1000)).join(' · ') }))
+      : d.dny.map(x => ({ d: x.d, pv: x.pv, nt: x.gridNt, vt: x.grid - x.gridNt }))).map(x => [x.d, x]));
+    const dny = [];
+    for (let i = dnu - 1; i >= 0; i--) {
+      const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - i);
+      const x = podle.get(denKlic(i)) || { pv: 0, nt: 0, vt: 0 }, o = { popis: denNadpis(t.getTime()), kratce: String(t.getDate()) + '.', pv: x.pv / 1000, nt: x.nt / 1000, vt: x.vt / 1000, pozn: x.pozn };
+      dny.push({ ...o, kc: cena(o) });
+    }
+    const tl = termEl('div', 'plan-dny');
+    for (const [n, t] of [[7, '7 dní'], [31, 'Poslední měsíc']]) {
+      const b = termEl('button', n === dnu ? 'on' : '', t);
+      b.type = 'button';
+      b.addEventListener('click', () => { dnu = n; kresli(); });
+      tl.appendChild(b);
+    }
+    const mes = d.mesice.slice(-24).map(x => ({ popis: mesicNadpis(x.m) + (x.neuplny ? ' (běží)' : ''), kratce: Number(x.m.slice(5)) + '/' + x.m.slice(2, 4), pv: x.fveKwh, nt: x.sitNtKwh, vt: x.sitVtKwh, kc: x.cenaKc, pozn: x.odhad ? 'dělení je odhad' : '' }));
+    obal.replaceChildren(cast('Po dnech', dny, tl), cast('Po měsících', mes));
+  };
+  kresli();
+  try {
+    const r = await fetch('/api/spotreba/historie?co=' + co);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    obHistorieData[co] = await r.json();
+  } catch { if (!obHistorieData[co]) obHistorieData[co] = { chyba: true }; }
+  bezpecne(kresli);
 }
 
 // Co se do výšky sloupce nevejde, se napřed stáhne těsněji; teprve pak by se sloupec posouval sám
@@ -21439,7 +21550,7 @@ function oblohaRozloz() {
     const cile = siroko ? [0, 1, 2, ...(dole ? [3] : [])].map(i => page.appendChild(termEl('div', i === 3 ? 'ob-dole' : 'ob-sl ob-sl' + i))) : [page, page, page, page];
     for (const { sl, g } of poradi) cile[sl].append(...g.prvky);
     // Nadpis karty, který už říká sbalovací tlačítko nad ní, se neopakuje
-    for (const g of skupiny.filter(x => x.klic)) for (const el of g.prvky.slice(1)) {
+    for (const g of skupiny.filter(x => x.klic && !x.prvky[0].classList.contains('ob-bez'))) for (const el of g.prvky.slice(1)) {
       const n = el.querySelector(':scope > .graph-title'), b = g.prvky[0].textContent.replace('▾', '').trim();
       if (n && (n.textContent.trim().startsWith(b) || el.dataset.sbalCasovac)) n.classList.add('ob-skryt');
     }
@@ -21512,11 +21623,13 @@ function oblohaVeta(nazev) {
   }
   return [nazev, ''];
 }
-function oblohaVety() {
-  if (!OBLOHA) return;
-  // Kalendář nechá v pruhu počasí místo na připomínky (jen když stojí na výchozím místě)
+// Kalendář nechá v pruhu počasí místo na připomínky (jen když stojí na výchozím místě)
+function obPripSirka() {
   const pr = pripPlovouciEl, vychozi = pr && !pr.hidden && !pr.style.left && obSiroko.matches;
   document.documentElement.style.setProperty('--prip-sirka', vychozi ? Math.round(pr.getBoundingClientRect().width) + 14 + 'px' : '0px');
+}
+function oblohaVety() {
+  if (!OBLOHA) return;
   for (const { id, udaje } of kalAutaKarty) {
     const karta = document.getElementById(id), titul = karta && karta.querySelector('.bmw-titulek');
     if (!titul) continue;
@@ -21571,8 +21684,14 @@ if (OBLOHA) {
   };
   sbalKarta(vyuct, 'vyuct', 'Vyúčtování');
   // Přehled spotřeby sauny je rozbalený pořád
-  const saunaBtn = document.querySelector('.sbal-btn[data-sbal="sauna"]');
-  if (saunaBtn) { sbalNastav('sauna', false); saunaBtn.remove(); }
+  // stejně tak bazén, teploty v pokojích, program čerpadla a termíny aut (tlačítka se jen schovají)
+  for (const klic of SBAL_PORAD) {
+    const b = document.querySelector(`.sbal-btn[data-sbal="${klic}"]`);
+    if (!b) continue;
+    sbalNastav(klic, false);
+    b.classList.add('ob-bez');
+    if (klic.startsWith('auto-')) b.after(termEl('div', 'ob-nadpis ob-terminy', 'Termíny a údaje'));
+  }
   // Žaluzie: tři boxy podle pokojů a zvlášť terasa s garáží
   for (const idB of ['blindsList3', 'blindsListDole']) {
     const k = document.getElementById('blindsList2').closest('.card').cloneNode(true);
@@ -21584,8 +21703,10 @@ if (OBLOHA) {
   obZvetsitelna(karta('spGraf'), 'Spotřeba po měsících', 'cele');
   obZvetsitelna(karta('airconChart'), 'Teplota v pokojích', 'cele');
   obZvetsitelna(karta('wbChart'), 'Výkon a režimy', 'cele');
-  obZvetsitelna(karta('nabKarta'), 'Nabíjení auta', '');
-  for (const [k, n] of [['i5Karta', 'BMW i5'], ['vwKarta', 'VW Multivan'], ['gsKarta', 'BMW R 1300 GS']]) { karta(k).classList.add('ob-auto'); obZvetsitelna(karta(k), n, ''); }
+  obZvetsitelna(karta('nabKarta'), 'Nabíjení auta', 'cele', k => obHistorie('auto', k));
+  obZvetsitelna(karta('poolSrcList'), 'Spotřeba bazénu', 'cele', k => obHistorie('bazen', k));
+  obZvetsitelna(karta('saunaDnyList'), 'Spotřeba sauny', 'cele', k => obHistorie('sauna', k));
+  for (const [k, n] of [['i5Karta', 'BMW i5'], ['vwKarta', 'VW Multivan'], ['gsKarta', 'BMW R 1300 GS']]) { karta(k).classList.add('ob-auto'); obZvetsitelna(karta(k), n, 'siroke'); }
   bezpecne(renderSpotreba);
   // Všechny žaluzie na jedné stránce
   {
@@ -21599,8 +21720,9 @@ if (OBLOHA) {
   const logika = document.querySelector('.logic-card');
   if (logika) sbalKarta(logika, 'logika', 'Jak dům funguje', 'ne-zuzka');
   obPripraveno = true;
+  if ('ResizeObserver' in window && pripPlovouciEl) new ResizeObserver(obPripSirka).observe(pripPlovouciEl);
   // Okna z minula zavřít
-  if (rezimApky === 'full') for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
+  if (rezimApky === 'full') for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (!b.classList.contains('ob-bez') && obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
   bezpecne(oblohaRozloz);
   window.addEventListener('resize', () => bezpecne(oblohaTesne));
   document.addEventListener('click', () => setTimeout(() => bezpecne(oblohaTesne), 60));

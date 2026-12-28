@@ -39,7 +39,7 @@ setTimeout(async () => {
     const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].some(c => c.scrollHeight > c.clientHeight + 1));
     check('nic se neposouvá', pret.map(s => s.dataset.title).join(', ') || 'nic', 'nic');
     check('záložky se vejdou vedle sebe', pageTabsEl.scrollWidth <= pageTabsEl.clientWidth + 1, true);
-    for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') )) {
+    for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') && !b.classList.contains('ob-bez'))) {
       const k = b.dataset.sbal, obsah = [...document.querySelectorAll('[data-sbal-obsah="' + k + '"], [data-sbal-casovac="' + k + '"]')], pred = obsah.map(x => x.previousElementSibling), slide = b.closest('.slide');
       if (!obsah.length) continue;
       b.click();
@@ -128,6 +128,28 @@ setTimeout(async () => {
   check('  a zavřít úpravy zavře okno', !id('obOkno') && !aqProgramEditor, true);
   srazkyData = { ts: Date.now(), dny: Array.from({ length: 15 }, (_, i) => ({ t: new Date().setHours(12, 0, 0, 0) + (i - 7) * 86400000, mm: i, pop: 50 })) }; renderSrazky();
   check('srážky: 7 dní zpátky, dnes, 7 dopředu', document.querySelectorAll('.srazky-den').length + ' ' + [...document.querySelectorAll('#srazkyObsah .stat-val')].map(x => x.textContent).join(' | '), '15 21 mm | 84 mm');
+
+  R.push('\\nHistorie ve velkém okně');
+  window.fetch = async u => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => (/historie/.test(u) ? { co: 'x', nabijeni: [], dny: [{ d: denKlic(0), grid: 4000, gridNt: 3000, pv: 1000 }, { d: denKlic(20), grid: 2000, gridNt: 2000, pv: 0 }],
+    mesice: [{ m: '2026-11', kwh: 100, fveKwh: 40, sitNtKwh: 50, sitVtKwh: 10, cenaKc: 215, odhad: true }] } : {}) });
+  nabData = { cenik: { vt: 4, nt: 3 }, nabijeni: [] };
+  for (const x of ['nabKarta', 'poolSrcList', 'saunaDnyList']) {
+    const k = id(x).closest('.card');
+    k.click(); await pauza(60);
+    const soucty = () => [...document.querySelectorAll('.ob-hist-soucet')].map(e => e.textContent).join(' | ');
+    const tyden = soucty();
+    document.querySelectorAll('.ob-hist .plan-dny button')[1].click();
+    check('  ' + x + ': 7 dní, měsíc a po měsících', tyden + ' / ' + soucty().split(' | ')[0], '5,0 kWh · 13 Kč · ze slunce 20 % | 100 kWh · 215 Kč · ze slunce 40 % / 7,0 kWh · 19 Kč · ze slunce 14 %');
+    obOknoZavri();
+    check('    a po zavření je karta zase původní', !k.querySelector('.ob-hist') && !k.classList.contains('ma-hist') && k.offsetHeight >= 0, true);
+  }
+  id('i5Karta').click();
+  check('termíny auta jsou v okně rovnou vidět', !id('i5Terminy').hidden && [...document.querySelectorAll('#obOkno .sbal-btn')].every(b => !b.offsetHeight), true);
+  obOknoZavri();
+  check('Teplota v pokojích a program čerpadla se nesbalují', ['klima', 'aqprogram'].map(k => document.querySelector('.sbal-btn[data-sbal="' + k + '"]').offsetHeight + '' + sbalStav(k)).join(' '), '0false 0false');
+
+  try { localStorage.setItem(SBAL_KLIC + 'aqprogram', 'ano'); } catch {}
+  check('  ani když je uložené sbalené', sbalStav('aqprogram'), false);
 
   R.push('\\nDětský režim');
   pouzijRezim('miky');

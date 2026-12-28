@@ -203,5 +203,6 @@
   Přepínač „mléčné sklo“ (výběr uživatele) je **všude stejný** (56×32; `.power-buttons`, `.toggle-switch`, `.vw-spinac`), nový přepínač jiného vzhledu nedělat. Oběhové čerpadlo jde tady i vypnout; po ručním
   vypnutí se běžící okno rozvrhu nedojede (`obehOknoPreskocit`).
   **Velká okna po klepnutí** (`obOknoOtevri`, `obZvetsitelna`; přání uživatele 28. 12. 2026, i na iPhonu): Po měsících (s legendou, klepnutí na sloupec = měsíc), Teplota v pokojích, Výkon a režimy, Nabíjení auta
-  (na stránce poslední 4 dny), Vyúčtování, Tabulka spotřeby, úprava programu čerpadla a auta (na stránce jen fotka, % a dojezd). Přehled spotřeby sauny je rozbalený pořád. Žaluzie: tři boxy (`blindBox`), dole pruh terasa + garáž, časovač, rozvrh.
+  (na stránce poslední 4 dny), Vyúčtování, Tabulka spotřeby, úprava programu čerpadla a auta (na stránce jen fotka, % a dojezd). Pořád rozbalené (`SBAL_PORAD`): přehled spotřeby sauny a bazénu, teplota v pokojích, program čerpadla, termíny aut.
+  Okna Nabíjení auta, sauny a bazénu mají historii po dnech (7 dní / poslední měsíc) a po měsících (`obHistorie`, `/api/spotreba/historie`). Klepnutí na auto (i v kalendáři) otevře celou kartu. Žaluzie: tři boxy (`blindBox`), dole pruh terasa + garáž, časovač, rozvrh.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.

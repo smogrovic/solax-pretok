@@ -19452,6 +19452,73 @@ function autoNabijeniOdpoved(req, res) {
   });
 }
 
+// ---------- Historie spotřeby auta, bazénu a sauny (velká okna v appce) ----------
+// GET /api/spotreba/historie?co=auto|bazen|sauna → posledních 31 dní a všechny měsíce s dělením FVE / NT / VT.
+// Bazén a sauna mají dny z hodinových záznamů domu; síť se dělí stejně jako u denních řad: napřed auta, pak
+// bazén, sauna je v domě. Měsíce z ruční tabulky mají dělení odhadnuté (odhad: true).
+const HISTORIE_DNU = 31;
+function historieHodiny(co, od, doT) {
+  const pole = co === 'bazen' ? 'bazenW' : 'saunaW', dny = new Map();
+  for (const z of (state.topeni && state.topeni.zaznamy) || []) {
+    if (z.t < od || z.t >= doT || !(z[pole] > 0)) continue;
+    const auta = Math.max(0, z.wallboxW || 0) + Math.max(0, z.vwZasuvkaW || 0) + (co === 'sauna' ? Math.max(0, z.bazenW || 0) : 0);
+    const w = z[pole], sit = Math.min(w, Math.max(0, (z.importW || 0) - auta)), d = pragueDateString(z.t);
+    const r = dny.get(d) || { d, grid: 0, gridNt: 0, pv: 0 };
+    r.grid += sit; r.pv += w - sit;
+    if (hdoNizky(z.t)) r.gridNt += sit;
+    dny.set(d, r);
+  }
+  return dny;
+}
+function historieDny(co, now = Date.now()) {
+  const od = pragueDateString(now - (HISTORIE_DNU - 1) * 86400000), dny = historieHodiny(co, now - (HISTORIE_DNU + 1) * 86400000, now + 3600000);
+  if (co === 'bazen') for (const r of state.poolDays || []) {
+    if (typeof r.gridNt === 'number' || !dny.has(r.d)) dny.set(r.d, { d: r.d, grid: r.grid, gridNt: typeof r.gridNt === 'number' ? r.gridNt : r.grid * (1 - HDO_VT_PODIL), pv: r.pv });
+  } else for (const r of state.saunaDays || []) {
+    // Celkem je z měřáku přesně, z hodin se bere jen poměr
+    const x = dny.get(r.d), sum = x ? x.grid + x.pv : 0;
+    if (!(r.wh > 0)) continue;
+    dny.set(r.d, sum > 0 ? { d: r.d, grid: x.grid * r.wh / sum, gridNt: x.gridNt * r.wh / sum, pv: x.pv * r.wh / sum } : { d: r.d, grid: r.wh, gridNt: r.wh * (1 - HDO_VT_PODIL), pv: 0 });
+  }
+  return [...dny.values()].filter(r => r.d >= od && r.grid + r.pv >= 50).sort((a, b) => a.d.localeCompare(b.d))
+    .map(r => ({ d: r.d, grid: Math.round(r.grid), gridNt: Math.round(Math.min(r.grid, r.gridNt)), pv: Math.round(r.pv) }));
+}
+function historieMesice(co, now = Date.now()) {
+  const klic = co === 'bazen' ? 'pool' : 'sauna', out = new Map(), hod = new Map();
+  for (const r of historieHodiny(co, 0, now + 3600000).values()) {
+    const m = r.d.slice(0, 7), x = hod.get(m) || { grid: 0, gridNt: 0, pv: 0 };
+    x.grid += r.grid; x.gridNt += r.gridNt; x.pv += r.pv;
+    hod.set(m, x);
+  }
+  for (const r of SPOTREBA_HISTORIE) if (r && r[co] > 0) out.set(r.m, { kwh: r[co], podil: r.celkova > 0 && r.sit >= 0 ? Math.min(1, r.sit / r.celkova) : 1 });
+  for (const r of state.months || []) {
+    if (!r || !(r[klic] > 0)) continue;
+    const kwh = r[klic] / 1000, stare = out.get(r.m), g = r[klic + 'Grid'];
+    out.set(r.m, { kwh: Math.max(kwh, stare ? stare.kwh : 0), podil: typeof g === 'number' ? Math.min(1, g / r[klic]) : stare ? stare.podil : null });
+  }
+  const mesic = pragueDateString(now).slice(0, 7), z2 = v => Math.round(v * 100) / 100;
+  return [...out.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([m, x]) => {
+    // Hodiny musí pokrýt většinu měsíce, jinak by poměr z pár dní platil za celý
+    const h = hod.get(m), zHodin = !!h && (h.grid + h.pv) / 1000 >= 0.7 * x.kwh;
+    const podil = zHodin ? h.grid / (h.grid + h.pv) : x.podil === null ? 1 : x.podil;
+    const sit = x.kwh * podil, nt = sit * (zHodin && h.grid > 0 ? h.gridNt / h.grid : 1 - HDO_VT_PODIL), vt = sit - nt;
+    const o = { m, kwh: z2(x.kwh), fveKwh: z2(x.kwh - sit), sitNtKwh: z2(nt), sitVtKwh: z2(vt), cenaKc: z2(vt * CENIK.vt + nt * CENIK.nt) };
+    if (!zHodin) o.odhad = true;
+    if (m === mesic) o.neuplny = true;
+    return o;
+  });
+}
+app.get('/api/spotreba/historie', (req, res) => {
+  const co = String((req.query && req.query.co) || '');
+  if (!['auto', 'bazen', 'sauna'].includes(co)) return res.status(400).json({ error: 'co = auto, bazen nebo sauna' });
+  res.setHeader('Cache-Control', 'no-store');
+  if (co !== 'auto') return res.json({ co, dny: historieDny(co), mesice: historieMesice(co) });
+  const od = Date.now() - (HISTORIE_DNU + 1) * 86400000;
+  res.json({ co, dny: (state.wbDays || []).slice(-HISTORIE_DNU), nabijeni: nabijeniPayload(200).nabijeni.filter(n => n.do >= od),
+    mesice: autoNabijeniMesice().map(m => ({ m: m.m, kwh: m.kwh, fveKwh: m.fveKwh, sitNtKwh: m.sitNtKwh, sitVtKwh: m.sitVtKwh, cenaKc: m.cenaKc,
+      ...(m.odhadDeleni || m.odhadTarifu ? { odhad: true } : {}), ...(m.neuplny ? { neuplny: true } : {}) })) });
+});
+
 // ---------- Nabíjení auta pro Moje finance (přihlášení Firebase) ----------
 // GET /api/auto/nabijeni/fin – stejná data jako /api/auto/nabijeni, ale pro webovou appku
 // Moje finance přímo z prohlížeče: místo klíče (ten by v prohlížeči nebyl tajný) posílá
