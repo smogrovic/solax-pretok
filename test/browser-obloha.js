@@ -90,14 +90,40 @@ setTimeout(async () => {
   const ptaSe = [...document.querySelectorAll('.potvrz:not([hidden])')].length;
   check('režim jde zvolit tlačítkem (rovnou, nebo s otázkou)', poslano.length + ptaSe > 0, true);
   const z = (label, room) => ({ deviceURL: 'io://' + label, label, room, type: 'cover', closure: 0, hasClosure: true, hasOrientation: true, orientation: 50 });
-  blinds = [z('Obývák Okno', 'Obývák'), z('Obývák Dveře', 'Obývák'), z('Ložnice', 'Ložnice'), z('Miky', 'Miky')];
+  blinds = [z('Obývák Okno', 'Obývák'), z('Obývák Dveře', 'Obývák'), z('Ložnice', 'Ložnice'), z('Miky', 'Miky'), z('Elenka', 'Elenka'), { ...z('Garáž', 'Garáž'), uiClass: 'GarageDoor', hasOrientation: false }];
   renderBlinds(); renderBlindTimerDevices();
   const strZ = [...document.querySelectorAll('.slide')].find(s => s.dataset.title === 'Žaluzie');
-  check('všechny pokoje na jedné stránce', strZ.querySelectorAll('.blind-room:not(.blind-room-vse)').length, 3);
-  check('  hromadně dole i nahoře', [...strZ.querySelectorAll('.blind-room-vse .blind-room-title')].map(x => x.textContent).join(' | '), 'Všechny žaluzie dole | Všechny žaluzie nahoře');
+  check('všechny pokoje na jedné stránce', strZ.querySelectorAll('.blind-room:not(.blind-room-vse)').length, 5);
+  const vBoxu = x => [...id(x).querySelectorAll('.blind-room:not(.blind-room-vse) .blind-room-title')].map(e => e.textContent).join(',');
+  check('  tři boxy: obývák, děti, ložnice', [vBoxu('blindsList1'), vBoxu('blindsList2'), vBoxu('blindsList3')].join(' | '), 'Obývák | Miky,Elenka | Ložnice');
+  check('  garáž dole zvlášť', vBoxu('blindsListDole'), 'Garáž');
+  poslano.length = 0; id('blindsList2').querySelector('.blind-room-vse .blind-btn').click(); await pauza(80);
+  check('  „Všechny“ v boxu hýbe jen tím boxem', poslano.filter(x => /command/.test(x)).map(x => /io:\\/\\/(\\w+)/.exec(x)[1]).join(), 'Miky,Elenka');
   const volby = [...strZ.querySelector('.bt-device').options];
-  check('  časovač nabídne všechny', ['Ložnice', 'Miky', 'Všechny dole', 'Všechny nahoře', 'Všechny žaluzie'].every(x => volby.some(o => o.textContent === x)), true);
-  check('  „Všechny žaluzie“ jsou opravdu všechny', volby.find(o => o.textContent === 'Všechny žaluzie').value.split('|').length, 4);
+  check('  časovač nabídne všechny', ['Ložnice', 'Miky', 'Dětské pokoje — všechny', 'Všechny žaluzie'].every(x => volby.some(o => o.textContent === x)), true);
+  check('  „Všechny žaluzie“ jsou opravdu všechny', volby.find(o => o.textContent === 'Všechny žaluzie').value.split('|').length, 5);
+
+  R.push('\\nVelká okna po klepnutí');
+  renderBmw({ pripojeno: true, stream: true, ev: { stav: { socPct: 78, dojezdKm: 402, km: 1840 } } }); oblohaVety();
+  for (const [co, uvnitr] of [['spGraf', '#spGraf'], ['airconChart', '#airconChart'], ['wbChart', '#wbChart'], ['nabKarta', '#nabList'], ['i5Karta', '#i5Obsah'], ['vwKarta', '#vwTerminy'], ['gsKarta', '#gsTerminy']]) {
+    const k = id(co).closest('.card'), pred = k.parentElement;
+    k.click();
+    const o = id('obOkno'), ok = !!o && !!o.querySelector(uvnitr);
+    if (o) o.querySelector('.ob-okno-hlava button').click();
+    check('  ' + co, ok + ' ' + (!id('obOkno') && k.parentElement === pred), 'true true');
+  }
+  check('  na stránce je u auta jen fotka, procenta a dojezd', id('i5Karta').querySelector('.ob-foto').textContent + ' ' + (id('i5Obsah').offsetHeight === 0), '78 %402 km true');
+  id('spSouhrn').closest('.slide').querySelector('.sbal-btn[data-sbal="vyuct"]').click();
+  check('  vyúčtování', !!id('obOkno') && !!id('obOkno').querySelector('#spVyuctKarta'), true);
+  obOknoZavri();
+  airconData = { devices: [], error: null, aquarea: [{ guid: 'G', name: 'A', zapnuto: true, ohrevVody: true, tankTemp: 44, tankTarget: 45, tankOn: true, tankMin: 40, tankMax: 60, zones: [{ zoneId: 1, name: 'House', temp: 34, target: 1, on: true, min: -5, max: 5, relativni: true, pouzita: true }] }] };
+  aqProgramData = { zapnuto: true, topeni: [{ od: '00:00', posun: 0 }], voda: [{ od: '00:00', teplota: 43 }] }; aqProgramBoxEl.hidden = false; renderAqProgram();
+  document.querySelector('.aqp-upravit').click();
+  check('  program čerpadla: úpravy v okně', !!id('obOkno') && !!id('obOkno').querySelector('.aqp-ulozit'), true);
+  document.querySelector('.aqp-upravit').click(); await pauza(30);
+  check('  a zavřít úpravy zavře okno', !id('obOkno') && !aqProgramEditor, true);
+  srazkyData = { ts: Date.now(), dny: Array.from({ length: 15 }, (_, i) => ({ t: new Date().setHours(12, 0, 0, 0) + (i - 7) * 86400000, mm: i, pop: 50 })) }; renderSrazky();
+  check('srážky: 7 dní zpátky, dnes, 7 dopředu', document.querySelectorAll('.srazky-den').length + ' ' + [...document.querySelectorAll('#srazkyObsah .stat-val')].map(x => x.textContent).join(' | '), '15 21 mm | 84 mm');
 
   R.push('\\nDětský režim');
   pouzijRezim('miky');
