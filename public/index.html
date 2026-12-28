@@ -17,6 +17,7 @@
     --orange:#f5933d;
     --orange-dark:#e8801f;
     --navy:#2c3e50;
+    --ink:44,62,80;
     --grey-text:#5b6b78;
     --green:#3fb950;
     --red:#e5534b;
@@ -118,7 +119,7 @@
     border:none;
     border-radius:12px;
     padding:5px 12px;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
     font-size:11px;
     font-weight:600;
@@ -159,7 +160,7 @@
     border:none;
     border-radius:14px;
     padding:8px 14px;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
     font-size:12px;
     margin-bottom:10px;
@@ -222,7 +223,7 @@
 
   /* Detail události: karta uprostřed, pozadí jen lehce ztlumené */
   .kal-detail{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;
-    padding:16px;background:rgba(44,62,80,0.18);}
+    padding:16px;background:rgba(var(--ink),0.18);}
   .kal-detail[hidden]{display:none;}
   .kal-detail-karta{background:var(--card);border-radius:20px;border-left:8px solid var(--orange);
     box-shadow:0 12px 40px rgba(44,62,80,0.22);width:100%;max-width:520px;padding:18px 20px 18px 22px;
@@ -233,12 +234,12 @@
   .kal-detail-kal{font-size:13px;font-weight:700;margin-top:12px;}
   .kal-blok,.kal-cely-chip,.kal-udalost,.kal-p-u{cursor:pointer;}
   .kal-detail-akce{display:flex;flex-direction:column;gap:8px;margin-top:16px;}
-  .kal-detail-akce button{min-height:44px;border:0;border-radius:12px;background:rgba(44,62,80,0.06);color:var(--navy);font:inherit;font-size:16px;}
+  .kal-detail-akce button{min-height:44px;border:0;border-radius:12px;background:rgba(var(--ink),0.06);color:var(--navy);font:inherit;font-size:16px;}
   .kal-detail-akce button.maze{color:#c0392b;font-weight:600;}
   .kal-detail-akce button:disabled{opacity:.55;}
   /* Dlouhý stisk přidává událost — nesmí se při něm označovat text ani otevřít nabídka iOS */
   #kalMrizka,#kalDny,#kalPrehled{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
-  .kal-nova{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:rgba(44,62,80,0.35);}
+  .kal-nova{position:fixed;inset:0;z-index:70;display:flex;align-items:flex-end;justify-content:center;background:rgba(var(--ink),0.35);}
   .kal-nova[hidden],.kal-nova [hidden]{display:none;}
   .kal-nova-list{width:100%;max-width:560px;max-height:92%;display:flex;flex-direction:column;margin:0;background:#f2f2f7;
     border-radius:14px 14px 0 0;box-shadow:0 -8px 40px rgba(44,62,80,0.25);animation:kal-nova-in .25s ease-out;}
@@ -312,7 +313,7 @@
     border-radius:50%;
     width:32px;
     height:32px;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
     font-size:18px;
     line-height:1;
@@ -493,18 +494,18 @@
     font-weight:700;
     text-align:center;
     color:var(--grey-text);
-    border-bottom:1px solid rgba(44,62,80,0.08);
+    border-bottom:1px solid rgba(var(--ink),0.08);
     white-space:nowrap;
     overflow:hidden;
     text-overflow:ellipsis;
   }
-  .kal-hlava-prazdna{border-bottom:1px solid rgba(44,62,80,0.08);}
+  .kal-hlava-prazdna{border-bottom:1px solid rgba(var(--ink),0.08);}
   /* Předěl mezi dny — silnější než čára mezi kalendáři */
-  .kal-den-predel{border-left:2px solid rgba(44,62,80,0.22) !important;}
+  .kal-den-predel{border-left:2px solid rgba(var(--ink),0.22) !important;}
   /* Celodenní události nemají v ose kde být — mají vlastní pruh nad ní */
   .kal-cely{
     padding:4px 5px;
-    border-bottom:1px solid rgba(44,62,80,0.08);
+    border-bottom:1px solid rgba(var(--ink),0.08);
     min-height:10px;
     display:flex;
     flex-direction:column;
@@ -514,7 +515,7 @@
     font-size:10px;
     padding:2px 6px;
     border-radius:8px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--grey-text);
     white-space:nowrap;
     overflow:hidden;
@@ -534,18 +535,18 @@
     font-size:10px;
     color:var(--muted);
     text-align:right;
-    border-bottom:1px solid rgba(44,62,80,0.08);
+    border-bottom:1px solid rgba(var(--ink),0.08);
   }
   .kal-sloupec{
     position:relative;
     min-height:0;
-    border-left:1px solid rgba(44,62,80,0.06);
+    border-left:1px solid rgba(var(--ink),0.06);
   }
   .kal-linka{
     position:absolute;
     left:0;
     right:0;
-    border-top:1px solid rgba(44,62,80,0.05);
+    border-top:1px solid rgba(var(--ink),0.05);
   }
   .kal-ted{
     position:absolute;
@@ -664,7 +665,7 @@
     align-items:center;
     justify-content:center;
     text-align:center;
-    background:rgba(44,62,80,0.04);
+    background:rgba(var(--ink),0.04);
     border-radius:16px;
     padding:9px 6px;
   }
@@ -702,7 +703,7 @@
     align-items:center;
     padding-bottom:18px;
     margin-bottom:18px;
-    border-bottom:1px solid rgba(44,62,80,0.08);
+    border-bottom:1px solid rgba(var(--ink),0.08);
   }
   .device-block.last{
     padding-bottom:0;
@@ -898,7 +899,7 @@
     flex-shrink:0;
     padding-top:calc(max(8px, env(safe-area-inset-top)) + var(--tabs-drop));
     background:var(--bg);
-    border-bottom:1px solid rgba(44,62,80,0.10);
+    border-bottom:1px solid rgba(var(--ink),0.10);
   }
   .page-tabs{
     display:flex;
@@ -961,7 +962,7 @@
     padding:9px;
     border:none;
     border-radius:14px;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
     font-size:12px;
     font-weight:600;
@@ -994,7 +995,7 @@
     box-sizing:border-box;
     width:100%;
     padding:12px;
-    border:1px solid rgba(44,62,80,0.15);
+    border:1px solid rgba(var(--ink),0.15);
     border-radius:14px;
     font-size:18px;
     text-align:center;
@@ -1047,11 +1048,11 @@
   /* Odeslaná notifikace — tučně, ať je v logu poznat, co přišlo na telefon */
   .log-entry.log-notif, .log-entry.log-notif .log-time{color:var(--navy);font-weight:700;}
   /* Odkud auto bralo — den po dni */
-  .wbsrc-row{padding:7px 2px;border-bottom:1px solid rgba(44,62,80,0.06);}
+  .wbsrc-row{padding:7px 2px;border-bottom:1px solid rgba(var(--ink),0.06);}
   .wbsrc-row:last-child{border-bottom:none;}
   .wbsrc-head{display:flex;justify-content:space-between;font-size:13px;color:var(--grey-text);}
   .wbsrc-day{font-weight:700;color:var(--navy);}
-  .wbsrc-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(44,62,80,0.07);margin:5px 0 3px;}
+  .wbsrc-bar{display:flex;height:6px;border-radius:3px;overflow:hidden;background:rgba(var(--ink),0.07);margin:5px 0 3px;}
   .wbsrc-bar i{display:block;height:100%;}
   .wbsrc-grid{background:#c0392b;}
   .wbsrc-pv{background:var(--slunce);}
@@ -1060,14 +1061,14 @@
   .wbsrc-legend .g{color:#c0392b;}
   .wbsrc-legend .p{color:var(--slunce-text);}
   .wbsrc-empty{font-size:11px;color:var(--grey-text);}
-  .wbsrc-total{margin-top:8px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.12);}
+  .wbsrc-total{margin-top:8px;padding-top:8px;border-top:1px solid rgba(var(--ink),0.12);}
   .wbsrc-total .wbsrc-head{font-size:14px;color:var(--navy);font-weight:700;}
   .wbsrc-note{font-size:11px;color:var(--grey-text);margin-top:10px;line-height:1.35;}
   .wbsrc-nt{background:var(--nt);}
   .wbsrc-legend .n{color:var(--nt-text);}
   .nab-auta{margin-top:3px;font-size:12px;font-weight:600;color:var(--navy);}
   .nab-cenik{display:flex;gap:8px;margin:2px 0 10px;}
-  .nab-cenik div{flex:1;text-align:center;border-radius:10px;padding:8px 4px;background:rgba(44,62,80,0.05);}
+  .nab-cenik div{flex:1;text-align:center;border-radius:10px;padding:8px 4px;background:rgba(var(--ink),0.05);}
   .nab-cenik b{display:block;font-size:17px;color:var(--navy);}
   .nab-cenik span{font-size:11px;color:var(--grey-text);}
   .sauna-power{font-size:34px;font-weight:800;color:var(--navy);text-align:center;margin:10px 0 2px;}
@@ -1091,7 +1092,7 @@
     font-weight:700;
     color:var(--grey-text);
     padding-bottom:4px;
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
   }
   .log-day + .log-entry{margin-top:1px;}
   .log-list > .log-day:not(:first-child){margin-top:8px;}
@@ -1118,7 +1119,7 @@
     font-size:13px;
     color:var(--grey-text);
     padding:7px 2px;
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
   }
   .stat-row:last-child{border-bottom:none;}
   .stat-val{
@@ -1135,7 +1136,7 @@
     color:var(--grey-text);
     margin-top:10px;
     padding-top:8px;
-    border-top:1px solid rgba(44,62,80,0.08);
+    border-top:1px solid rgba(var(--ink),0.08);
   }
   .sol-calc-foot{
     font-size:11px;
@@ -1176,7 +1177,7 @@
     font-size:11px;
     font-weight:700;
     font-family:inherit;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
   }
   .rozvrh-dny button.on{background:var(--orange);color:#fff;}
@@ -1184,13 +1185,13 @@
   .tvr-dite{width:100%;margin-top:10px;}
   .tvr-dite-h{font-weight:700;color:var(--navy);font-size:14px;margin-bottom:6px;}
   .tvr-pozn{font-size:12px;color:var(--grey-text);margin:-2px 0 6px;}
-  .tvr-pravidlo{background:rgba(44,62,80,0.04);border-radius:12px;padding:8px;margin-bottom:6px;}
+  .tvr-pravidlo{background:rgba(var(--ink),0.04);border-radius:12px;padding:8px;margin-bottom:6px;}
   .tvr-pravidlo.vyp{opacity:0.5;}
   .tvr-radek{display:flex;gap:6px;align-items:center;}
   .tvr-radek input[type=time]{flex:1;min-width:0;}
   .tvr-akce{border:none;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;font-weight:700;color:#fff;background:var(--red);min-width:74px;}
   .tvr-akce.on{background:var(--green);}
-  .tvr-mini{border:none;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:rgba(44,62,80,0.08);color:var(--navy);}
+  .tvr-mini{border:none;border-radius:10px;padding:8px 10px;font:inherit;font-size:13px;background:rgba(var(--ink),0.08);color:var(--navy);}
   .tvr-pridat{width:100%;}
   .rozvrh-rychle{display:grid;grid-template-columns:repeat(3, 1fr);gap:6px;width:100%;margin-bottom:8px;}
   .rozvrh-rychle button{
@@ -1199,7 +1200,7 @@
     padding:6px 0;
     font-size:11px;
     font-family:inherit;
-    background:rgba(44,62,80,0.04);
+    background:rgba(var(--ink),0.04);
     color:var(--grey-text);
   }
   .rozvrh-pozn{font-size:10px;color:var(--muted);text-align:center;margin-top:4px;}
@@ -1209,7 +1210,7 @@
   .prehled-tab > .stat-val{text-align:right;white-space:nowrap;}
   .prehled-odkud{margin-top:14px;}
   .prehled-listy{display:flex;gap:6px;width:100%;margin:2px 0 8px;}
-  .prehled-list{flex:1;padding:7px;border-radius:10px;border:1px solid rgba(44,62,80,.15);background:var(--bg);color:var(--navy);font-size:13px;font-weight:600;}
+  .prehled-list{flex:1;padding:7px;border-radius:10px;border:1px solid rgba(var(--ink),.15);background:var(--bg);color:var(--navy);font-size:13px;font-weight:600;}
   .prehled-list.aktivni{background:var(--orange);border-color:var(--orange);color:#fff;}
   .prehled-karta .wbsrc-list[hidden]{display:none;}
   /* Termíny */
@@ -1221,7 +1222,7 @@
   .term-udaj-tucne{display:block;}
   #terminyOblast,#termKarty{width:100%;}
   .term-udaj-radek{display:flex;align-items:center;gap:8px;}
-  .term-kopir{border:1px solid rgba(44,62,80,.2);background:var(--bg);color:var(--navy);border-radius:8px;font-size:11px;padding:2px 7px;flex:0 0 auto;}
+  .term-kopir{border:1px solid rgba(var(--ink),.2);background:var(--bg);color:var(--navy);border-radius:8px;font-size:11px;padding:2px 7px;flex:0 0 auto;}
   .term-oblast.card,.term-oblast .card{align-items:stretch;}
   #terminyOblast[hidden]{display:none;}
   .term-blizke{width:100%;}
@@ -1229,7 +1230,7 @@
   .term-hlava .graph-title{flex:1;margin:0;text-align:left;font-size:15px;}
   .term-upravit{border:none;background:none;color:var(--grey-text);font-size:15px;padding:4px 6px;}
   .term-udaje{white-space:pre-wrap;font-size:13px;color:var(--navy);line-height:1.45;margin:6px 0 4px;overflow-wrap:anywhere;}
-  .term-radek{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(44,62,80,.08);}
+  .term-radek{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(var(--ink),.08);}
   .term-radek:first-child{border-top:none;}
   .term-text{flex:1;min-width:0;}
   .term-nazev{font-size:14px;color:var(--navy);font-weight:600;overflow-wrap:anywhere;}
@@ -1237,9 +1238,9 @@
   .term-zbyva{font-size:12px;font-weight:600;white-space:nowrap;color:var(--grey-text);}
   .term-zbyva.brzy{color:var(--orange-dark);}
   .term-zbyva.hori{color:var(--red);}
-  .term-hotovo{border:1px solid rgba(44,62,80,.2);background:var(--bg);color:var(--navy);border-radius:10px;font-size:12px;padding:5px 8px;white-space:nowrap;}
+  .term-hotovo{border:1px solid rgba(var(--ink),.2);background:var(--bg);color:var(--navy);border-radius:10px;font-size:12px;padding:5px 8px;white-space:nowrap;}
   .term-prazdno{font-size:13px;color:var(--grey-text);padding:6px 0;}
-  .term-skupina{font-size:13px;font-weight:700;color:var(--orange-dark);margin-top:10px;padding-bottom:2px;border-bottom:1px solid rgba(44,62,80,.12);}
+  .term-skupina{font-size:13px;font-weight:700;color:var(--orange-dark);margin-top:10px;padding-bottom:2px;border-bottom:1px solid rgba(var(--ink),.12);}
   .term-skupina + .term-radek{border-top:none;}
   /* Živá data auta (BMW CarData) v kartě termínů */
   .bmw-karta{align-items:stretch;}
@@ -1292,18 +1293,18 @@
   .plan-osa span{position:absolute;bottom:0;transform:translateX(-50%);font-size:10px;color:var(--grey-text);}
   .plan-osa span:first-of-type{transform:none;}
   .plan-osa span:last-of-type{transform:translateX(-100%);}
-  .plan-radek{display:grid;grid-template-columns:50px 10px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid rgba(44,62,80,0.08);align-items:start;}
+  .plan-radek{display:grid;grid-template-columns:50px 10px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid rgba(var(--ink),0.08);align-items:start;}
   .plan-radek time{font-size:14px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;text-align:right;}
   .plan-radek i{width:10px;height:10px;border-radius:50%;margin-top:5px;}
   .plan-radek b{font-size:14px;color:var(--navy);}
   .plan-radek span{font-size:13px;color:var(--grey-text);line-height:1.35;}
   .plan-radek.bylo{opacity:0.5;}
-  .plan-vic{display:block;width:100%;border:0;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--grey-text);padding:11px 0 2px;border-top:1px solid rgba(44,62,80,0.08);cursor:pointer;}
+  .plan-vic{display:block;width:100%;border:0;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--grey-text);padding:11px 0 2px;border-top:1px solid rgba(var(--ink),0.08);cursor:pointer;}
   .plan-prazdno{font-size:13px;color:var(--grey-text);padding:6px 0 2px;}
   /* Podržení zařízení → proč běží */
   .shelly-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
   .proc-duvod{font-size:15px;font-weight:600;color:var(--navy);text-align:center;margin-top:10px;line-height:1.4;}
-  .proc-log{margin-top:12px;border-top:1px solid rgba(44,62,80,0.1);padding-top:8px;}
+  .proc-log{margin-top:12px;border-top:1px solid rgba(var(--ink),0.1);padding-top:8px;}
   .proc-log div{font-size:12px;color:var(--grey-text);line-height:1.4;padding:3px 0;}
   .proc-log b{color:var(--navy);font-variant-numeric:tabular-nums;}
   .ted-dl.pozor{background:#fdeaea;}
@@ -1317,7 +1318,7 @@
   .dum-radek b{margin-left:auto;white-space:nowrap;}
   /* Část řádku nebo součtu nad ní */
   .dum-radek.vtom,.dum-radek.vtom b,.sp-vyuct .stat-row.vtom,.sp-vyuct .stat-row.vtom .stat-val{color:#9aa4b0;}
-  .dum-nad{font-size:13px;font-weight:700;color:var(--grey-text);margin-top:12px;padding-top:10px;border-top:1px solid rgba(44,62,80,0.08);}
+  .dum-nad{font-size:13px;font-weight:700;color:var(--grey-text);margin-top:12px;padding-top:10px;border-top:1px solid rgba(var(--ink),0.08);}
   /* Měsíční shrnutí */
   .mes-hlava{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:16px;font-weight:700;color:var(--navy);}
   .mes-hlava button{border:0;background:var(--bg);color:var(--navy);width:38px;height:34px;border-radius:10px;font-size:20px;}
@@ -1352,7 +1353,7 @@
   .auto-dl-pozn{font-size:11px;color:var(--grey-text);margin-top:1px;}
   .auto-radky{margin-top:8px;border-radius:12px;background:var(--bg);padding:2px 12px;}
   .auto-radek{display:grid;grid-template-columns:80px minmax(0,1fr);gap:10px;padding:7px 0;font-size:13px;line-height:1.35;color:var(--navy);}
-  .auto-radek + .auto-radek{border-top:1px solid rgba(44,62,80,0.08);}
+  .auto-radek + .auto-radek{border-top:1px solid rgba(var(--ink),0.08);}
   .auto-radek-popis{color:var(--grey-text);}
   .auto-radek-hodnota{white-space:pre-line;overflow-wrap:anywhere;}
   .auto-radek.pozor .auto-radek-hodnota{color:var(--red);font-weight:600;}
@@ -1361,22 +1362,22 @@
   .auto-pata .bmw-tl{flex:none;padding:4px 12px;font-size:12px;}
   .bmw-kod{font-size:24px;font-weight:700;letter-spacing:2px;color:var(--navy);margin:6px 0;}
   .bmw-form{display:flex;gap:8px;margin-top:8px;}
-  .bmw-form input{flex:1;min-width:0;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid rgba(44,62,80,.2);}
-  .bmw-tl{border:1px solid rgba(44,62,80,.2);background:#fff;color:var(--navy);border-radius:10px;font-size:13px;padding:7px 10px;white-space:nowrap;}
+  .bmw-form input{flex:1;min-width:0;font-size:14px;padding:8px 10px;border-radius:10px;border:1px solid rgba(var(--ink),.2);}
+  .bmw-tl{border:1px solid rgba(var(--ink),.2);background:#fff;color:var(--navy);border-radius:10px;font-size:13px;padding:7px 10px;white-space:nowrap;}
   .bmw-tl.hlavni{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:600;}
   .bmw-pole-seznam{width:100%;font-size:12px;color:var(--navy);margin-top:6px;}
-  .bmw-pole-seznam div{padding:3px 0;border-top:1px solid rgba(44,62,80,.08);overflow-wrap:anywhere;}
+  .bmw-pole-seznam div{padding:3px 0;border-top:1px solid rgba(var(--ink),.08);overflow-wrap:anywhere;}
   .bmw-pole-seznam span{color:var(--grey-text);}
   .bmw-odkaz{display:inline-block;margin-top:4px;color:var(--orange-dark);font-weight:600;font-size:14px;}
   .term-form{display:flex;flex-direction:column;gap:8px;margin-top:8px;}
-  .term-form input,.term-form textarea,.term-form select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(44,62,80,.15);border-radius:12px;font-size:15px;background:var(--bg);color:var(--navy);font-family:inherit;min-width:0;}
+  .term-form input,.term-form textarea,.term-form select{width:100%;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(var(--ink),.15);border-radius:12px;font-size:15px;background:var(--bg);color:var(--navy);font-family:inherit;min-width:0;}
   .term-form textarea{min-height:90px;resize:vertical;}
   .term-form label{font-size:12px;color:var(--grey-text);}
   .term-f-hlava{display:grid;grid-template-columns:64px 1fr;gap:8px;}
-  .term-f-termin{border:1px solid rgba(44,62,80,.1);border-radius:12px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+  .term-f-termin{border:1px solid rgba(var(--ink),.1);border-radius:12px;padding:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;}
   .term-f-termin .cely{grid-column:1 / -1;}
   .term-f-tlacitka{display:flex;gap:8px;flex-wrap:wrap;}
-  .term-f-tlacitka button{flex:1;min-width:100px;padding:10px;border-radius:12px;border:1px solid rgba(44,62,80,.15);background:var(--bg);color:var(--navy);font-size:14px;}
+  .term-f-tlacitka button{flex:1;min-width:100px;padding:10px;border-radius:12px;border:1px solid rgba(var(--ink),.15);background:var(--bg);color:var(--navy);font-size:14px;}
   .term-f-tlacitka .ulozit{background:var(--orange);border-color:var(--orange);color:#fff;font-weight:700;}
   .term-f-tlacitka .smazat{color:var(--red);}
   .term-nova{margin-top:12px;}
@@ -1403,7 +1404,7 @@
     display:flex;
     align-items:center;
     gap:8px;
-    background:rgba(44,62,80,0.05);
+    background:rgba(var(--ink),0.05);
     border-radius:10px;
     padding:6px 10px;
     font-size:12px;
@@ -1420,7 +1421,7 @@
     font-size:12px;
     font-weight:700;
     font-family:inherit;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--grey-text);
   }
   /* Kroky pod hlavičkou skupiny v seznamu pravidel */
@@ -1446,7 +1447,7 @@
     font-family:inherit;
   }
   .blind-room{
-    background:rgba(44,62,80,0.04);
+    background:rgba(var(--ink),0.04);
     border-radius:16px;
     padding:10px 12px;
     margin-bottom:10px;
@@ -1463,7 +1464,7 @@
     margin-bottom:2px;
   }
   .blind-item{
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
     padding-bottom:6px;
   }
   .blind-item:last-child{border-bottom:none;padding-bottom:0;}
@@ -1491,7 +1492,7 @@
     width:8px;
     height:34px;
     border-radius:4px;
-    background:rgba(44,62,80,0.10);
+    background:rgba(var(--ink),0.10);
     overflow:hidden;
     flex-shrink:0;
   }
@@ -1553,7 +1554,7 @@
     height:30px;
     border-radius:50%;
     border:none;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--navy);
     font-size:17px;
     font-weight:700;
@@ -1576,7 +1577,7 @@
     border:none;
     border-radius:10px;
     padding:6px 4px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     font-family:inherit;
     -webkit-appearance:none;
     appearance:none;
@@ -1629,7 +1630,7 @@
     top:calc(50% - 22px);
     height:44px;
     border-radius:12px;
-    background:rgba(44,62,80,0.07);
+    background:rgba(var(--ink),0.07);
     pointer-events:none;
   }
   .wheel{
@@ -1650,7 +1651,7 @@
     scroll-snap-align:center;
     font-size:24px;
     font-weight:600;
-    color:rgba(44,62,80,0.35);
+    color:rgba(var(--ink),0.35);
     transition:color 0.12s, font-weight 0.12s;
   }
   .wheel-item.sel{color:var(--navy);font-weight:800;}
@@ -1674,7 +1675,7 @@
     border:none;
     border-radius:12px;
     padding:8px 12px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--navy);
     font-size:12px;
     font-weight:600;
@@ -1685,7 +1686,7 @@
   .aq-card #aquareaObsah, .aq-card .aq-chyba{align-self:stretch;width:100%;box-sizing:border-box;}
   .aq-rezimy{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 10px;}
   .aq-rezimy .mode-btn{padding:9px 4px;font-size:13px;}
-  .aq-radek{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid rgba(44,62,80,0.06);}
+  .aq-radek{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid rgba(var(--ink),0.06);}
   .aq-info{display:flex;flex-direction:column;gap:2px;min-width:0;}
   .aq-nazev{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;}
   .aq-pozn{font-size:12px;color:var(--grey-text);white-space:nowrap;}
@@ -1693,7 +1694,7 @@
   .aq-prave{display:flex;align-items:center;gap:8px;}
   .aq-prave .temp-val{min-width:58px;text-align:center;}
   .aq-chyba{font-size:12px;color:#c0392b;margin-top:6px;}
-  .aq-spotreba{padding:8px 0 2px;border-top:1px solid rgba(44,62,80,0.06);}
+  .aq-spotreba{padding:8px 0 2px;border-top:1px solid rgba(var(--ink),0.06);}
   .aq-spotreba-cisla{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;}
   .aq-spotreba-cisla span{white-space:nowrap;}
   .aq-spotreba-cisla b{font-weight:700;}
@@ -1703,7 +1704,7 @@
   .sp-celkem{display:flex;align-items:baseline;justify-content:center;gap:6px;margin:2px 0 8px;}
   .sp-celkem b{font-size:30px;font-weight:800;color:var(--navy);}
   .sp-celkem span{font-size:13px;color:var(--grey-text);}
-  .sp-pruh{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:rgba(44,62,80,0.06);}
+  .sp-pruh{display:flex;gap:2px;height:14px;border-radius:7px;overflow:hidden;background:rgba(var(--ink),0.06);}
   .sp-pruh i{display:block;height:100%;}
   .sp-legenda{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin-top:10px;font-size:13px;}
   .sp-leg{display:flex;align-items:center;gap:6px;min-width:0;}
@@ -1711,10 +1712,10 @@
   .sp-leg span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--grey-text);}
   .sp-leg b{font-weight:700;white-space:nowrap;}
   .sp-leg em{font-style:normal;color:var(--grey-text);font-size:12px;min-width:34px;text-align:right;}
-  .sp-sit{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);font-size:13px;color:var(--grey-text);flex-wrap:wrap;}
+  .sp-sit{display:flex;justify-content:space-between;gap:8px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(var(--ink),0.06);font-size:13px;color:var(--grey-text);flex-wrap:wrap;}
   .sp-sit b{font-weight:700;}
   .sp-sit .s{color:var(--b-sit);} .sp-sit .p{color:var(--slunce-text);} .sp-sit .o{color:var(--pretok-text);}
-  .sp-vyuct{margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.06);}
+  .sp-vyuct{margin-top:10px;padding-top:8px;border-top:1px solid rgba(var(--ink),0.06);}
   .sp-vyuct-h{font-size:12px;font-weight:800;color:var(--navy);text-transform:uppercase;letter-spacing:.03em;margin-bottom:2px;}
   .sp-vyuct .sp-doplatek{color:var(--red);} .sp-vyuct .sp-preplatek{color:var(--green);}
   .sp-graf svg{display:block;flex:0 0 auto;}
@@ -1725,7 +1726,7 @@
   .sp-graf text{font-size:9px;fill:var(--grey-text);}
   .sp-tabulka-obal{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;margin:0 -4px;touch-action:pan-x pan-y;}
   .sp-tabulka{border-collapse:separate;border-spacing:0;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;}
-  .sp-tabulka th,.sp-tabulka td{padding:6px 7px;text-align:right;border-bottom:1px solid rgba(44,62,80,0.07);}
+  .sp-tabulka th,.sp-tabulka td{padding:6px 7px;text-align:right;border-bottom:1px solid rgba(var(--ink),0.07);}
   .sp-tabulka th{font-size:10px;font-weight:700;color:var(--grey-text);text-transform:uppercase;letter-spacing:.02em;line-height:1.2;white-space:normal;min-width:72px;vertical-align:bottom;}
   .sp-tabulka th:first-child,.sp-tabulka td:first-child{position:sticky;left:0;background:var(--card);text-align:left;font-weight:700;color:var(--navy);z-index:1;box-shadow:1px 0 0 rgba(44,62,80,0.08);}
   .sp-tabulka tr.sp-12 td{font-weight:800;background:#f5f7fa;}
@@ -1734,11 +1735,11 @@
   .sp-tabulka tr.sp-rok[hidden]{display:none;}
   .sp-tabulka tr.sp-12{cursor:pointer;}
   .sp-tabulka .sp-sipka{font-size:11px;color:var(--grey-text);}
-  .sp-tabulka tr.sp-souhrn-konec td{border-bottom:3px solid rgba(44,62,80,0.25);}
+  .sp-tabulka tr.sp-souhrn-konec td{border-bottom:3px solid rgba(var(--ink),0.25);}
   .sp-tabulka tr.sp-rok td:first-child{background:#fafbfc;}
   .sp-tabulka tr.sp-rok:last-of-type td,.sp-tabulka tr.sp-rok + tr:not(.sp-rok) td{border-top:0;}
-  .sp-tabulka tr.sp-skupiny th{font-size:9px;letter-spacing:.06em;color:var(--navy);text-align:center;border-bottom:2px solid rgba(44,62,80,0.12);padding:4px 6px;}
-  .sp-tabulka tr.sp-skupiny th + th{border-left:1px solid rgba(44,62,80,0.08);}
+  .sp-tabulka tr.sp-skupiny th{font-size:9px;letter-spacing:.06em;color:var(--navy);text-align:center;border-bottom:2px solid rgba(var(--ink),0.12);padding:4px 6px;}
+  .sp-tabulka tr.sp-skupiny th + th{border-left:1px solid rgba(var(--ink),0.08);}
   .sp-tabulka tr.sp-bezi td{font-style:italic;opacity:.75;}
   /* Barvy sloupců dělá spBarvySloupcu z BARVY, ať sedí s grafy */
   .sp-tabulka .c-vodas{font-size:11px;}
@@ -1777,27 +1778,27 @@
   /* Karta, která na tomhle zařízení nedává smysl (přihlášení vypnuté, velikost jen
      pro správce) — i se svým rozbalovacím tlačítkem. hidden patří sbalení. */
   .nedostupna{display:none!important;}
-  .zk-sek{border-top:1px solid rgba(44,62,80,0.08);padding:8px 0 4px;}
+  .zk-sek{border-top:1px solid rgba(var(--ink),0.08);padding:8px 0 4px;}
   .zk-sek:first-child{border-top:none;padding-top:2px;}
   .zk-hlava{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;margin-bottom:4px;}
   .zk-volba{display:flex;align-items:center;gap:8px;font-size:13px;margin:5px 0;}
   .zk-volba input[type=checkbox]{width:18px;height:18px;accent-color:var(--orange);}
   .zk-volba .timer-select{margin:0;flex:0 0 auto;width:auto;}
   .zk-posledni{font-size:12px;color:var(--grey-text);margin-top:2px;}
-  .zk-navod{font-size:12px;color:var(--grey-text);line-height:1.45;border-top:1px solid rgba(44,62,80,0.08);padding-top:8px;margin-top:4px;word-break:break-word;}
-  .zk-navod code{font-size:11px;background:rgba(44,62,80,0.06);border-radius:4px;padding:1px 4px;}
+  .zk-navod{font-size:12px;color:var(--grey-text);line-height:1.45;border-top:1px solid rgba(var(--ink),0.08);padding-top:8px;margin-top:4px;word-break:break-word;}
+  .zk-navod code{font-size:11px;background:rgba(var(--ink),0.06);border-radius:4px;padding:1px 4px;}
   .aq-card #aqProgramObsah{align-self:stretch;width:100%;box-sizing:border-box;}
   .aqp-hlava{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;}
   .aqp-prepinac{display:flex;gap:6px;}
   .aqp-ted{font-size:13px;color:var(--grey-text);margin-bottom:8px;}
   .aqp-pruh-radek{display:flex;align-items:center;gap:8px;margin:4px 0;}
   .aqp-pruh-nazev{width:52px;font-size:12px;font-weight:700;color:var(--grey-text);flex:0 0 auto;}
-  .aqp-pruh{flex:1;display:flex;height:22px;border-radius:6px;overflow:hidden;background:rgba(44,62,80,0.06);}
+  .aqp-pruh{flex:1;display:flex;height:22px;border-radius:6px;overflow:hidden;background:rgba(var(--ink),0.06);}
   .aqp-usek{display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#5a3b1c;
     border-right:1px solid #fff;min-width:0;overflow:hidden;white-space:nowrap;}
   .aqp-usek.topeni{background:var(--b-topeni);color:#fff;}
   .aqp-usek.voda{background:var(--b-voda);color:#fff;}
-  .aqp-usek.vyp{background:rgba(44,62,80,0.08);color:var(--grey-text);}
+  .aqp-usek.vyp{background:rgba(var(--ink),0.08);color:var(--grey-text);}
   .aqp-osa{display:flex;justify-content:space-between;font-size:10px;color:var(--grey-text);margin:2px 0 6px 60px;}
   .aqp-upravit{width:100%;margin-top:4px;}
   .aqp-editor{margin-top:8px;}
@@ -1816,19 +1817,19 @@
   .aqp-usek.slunce{background-image:linear-gradient(90deg, #ffd60a 6px, transparent 6px);}
   .aqp-radek .timer-time{flex:1 1 0;min-width:0;}
   .aqp-radek .timer-select{flex:1 1 0;min-width:0;margin:0;}
-  .aqp-smazat{flex:0 0 auto;width:30px;height:30px;border:none;border-radius:50%;background:rgba(44,62,80,0.08);color:var(--navy);font-weight:700;}
+  .aqp-smazat{flex:0 0 auto;width:30px;height:30px;border:none;border-radius:50%;background:rgba(var(--ink),0.08);color:var(--navy);font-weight:700;}
   .aqp-smazat:disabled{visibility:hidden;}
   .aqp-pridat{margin:2px 0 4px;}
   .aqp-ulozit{width:100%;margin-top:8px;}
   /* Potvrzovací okno u poloh, které dům utlumí. Překrývá celou obrazovku schválně:
      dokud se nerozhodne, nemá jít mezitím přehodit něco jiného. */
   .prihlaseni-kod{margin-top:10px;text-align:center;font-size:13px;color:var(--grey-text);}
-  .velikost-radek{padding:8px 0;border-top:1px solid rgba(44,62,80,0.08);font-size:13px;color:var(--navy);}
+  .velikost-radek{padding:8px 0;border-top:1px solid rgba(var(--ink),0.08);font-size:13px;color:var(--navy);}
   .velikost-radek:first-child{border-top:none;}
   .velikost-hlava{display:flex;justify-content:space-between;gap:10px;}
   .velikost-hodnota{font-weight:700;white-space:nowrap;}
   .velikost-pod{font-size:12px;color:var(--grey-text);margin-top:2px;}
-  .velikost-pruh{height:6px;border-radius:3px;background:rgba(44,62,80,0.1);margin-top:5px;overflow:hidden;}
+  .velikost-pruh{height:6px;border-radius:3px;background:rgba(var(--ink),0.1);margin-top:5px;overflow:hidden;}
   .velikost-pruh span{display:block;height:100%;background:#2e9d57;border-radius:3px;}
   .velikost-pruh.pozor span{background:#e69a28;}
   .velikost-pruh.plno span{background:#c62828;}
@@ -1874,7 +1875,7 @@
     font-weight:700;
     font-family:inherit;
   }
-  .potvrz-zpet{background:rgba(44,62,80,0.08);color:var(--grey-text);}
+  .potvrz-zpet{background:rgba(var(--ink),0.08);color:var(--grey-text);}
   .potvrz-ano{background:var(--orange);color:#fff;}
   .potvrz-btns.jeden{grid-template-columns:1fr;}
   /* Vlastní připomínka */
@@ -1882,12 +1883,12 @@
   /* Textová pole si od pole na PIN berou jen rámeček — ne rozpálené písmo na střed */
   .vlastni-pole, .nakup-pridat .pin-input, .oznameni-vstup{letter-spacing:normal;text-align:left;font-size:15px;}
   .vlastni-ikony{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px;}
-  .vlastni-ikony button{border:none;background:rgba(44,62,80,0.06);border-radius:10px;font-size:20px;
+  .vlastni-ikony button{border:none;background:rgba(var(--ink),0.06);border-radius:10px;font-size:20px;
     width:38px;height:38px;padding:0;cursor:pointer;}
   .vlastni-ikony button.on{background:var(--orange);box-shadow:0 0 0 2px rgba(245,147,61,0.35);}
   .vlastni-typ{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px;}
   .vlastni-typ button{border:none;border-radius:12px;padding:9px 6px;font:inherit;font-size:13px;font-weight:700;
-    background:rgba(44,62,80,0.06);color:var(--grey-text);cursor:pointer;}
+    background:rgba(var(--ink),0.06);color:var(--grey-text);cursor:pointer;}
   .vlastni-typ button.on{background:var(--navy);color:#fff;}
   .vlastni-radek{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:10px;
     font-size:13px;color:var(--grey-text);}
@@ -1901,10 +1902,10 @@
     background:#2e9d57;color:#fff;cursor:pointer;}
   .nakup-seznam{list-style:none;margin:12px 0 0;padding:0;max-height:52vh;overflow:auto;}
   .nakup-seznam li{display:flex;align-items:center;gap:10px;padding:9px 2px;font-size:15px;color:var(--navy);}
-  .nakup-seznam li + li{border-top:1px solid rgba(44,62,80,0.08);}
+  .nakup-seznam li + li{border-top:1px solid rgba(var(--ink),0.08);}
   .nakup-seznam li .nakup-text{flex:1;overflow-wrap:anywhere;}
   .nakup-seznam li.koupeno .nakup-text{text-decoration:line-through;color:var(--muted);}
-  .nakup-seznam li.prvni-koupena{border-top:1px solid rgba(44,62,80,0.25);}
+  .nakup-seznam li.prvni-koupena{border-top:1px solid rgba(var(--ink),0.25);}
   .nakup-odskrt{flex:0 0 auto;width:24px;height:24px;border-radius:50%;border:2px solid #2e9d57;background:none;
     padding:0;cursor:pointer;color:#fff;font-size:14px;font-weight:800;line-height:1;}
   .nakup-seznam li.koupeno .nakup-odskrt{background:#2e9d57;opacity:0.6;}
@@ -1926,16 +1927,16 @@
   .rohlik-odhlasit[hidden]{display:none;}
   .rohlik-box{max-width:520px;max-height:90vh;display:flex;flex-direction:column;box-sizing:border-box;}
   .rohlik-seznam{overflow:auto;margin-top:10px;flex:1;min-height:0;}
-  .rohlik-polozka{padding:10px 0;border-top:1px solid rgba(44,62,80,0.1);}
+  .rohlik-polozka{padding:10px 0;border-top:1px solid rgba(var(--ink),0.1);}
   .rohlik-polozka.preskoceno{opacity:0.45;}
   .rohlik-hlava{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy);font-size:14px;}
   .rohlik-hlava .rohlik-nazev{flex:1;overflow-wrap:anywhere;}
   .rohlik-mnozstvi{display:flex;align-items:center;gap:4px;}
-  .rohlik-mnozstvi button{width:26px;height:26px;border:none;border-radius:8px;background:rgba(44,62,80,0.08);
+  .rohlik-mnozstvi button{width:26px;height:26px;border:none;border-radius:8px;background:rgba(var(--ink),0.08);
     font:inherit;font-weight:800;cursor:pointer;padding:0;}
   .rohlik-vyrobky{display:flex;flex-direction:column;gap:6px;margin-top:8px;}
   .rohlik-vyrobek{display:flex;align-items:center;gap:8px;border:2px solid transparent;border-radius:12px;
-    background:rgba(44,62,80,0.05);padding:6px 8px;font:inherit;font-size:13px;text-align:left;cursor:pointer;color:var(--navy);}
+    background:rgba(var(--ink),0.05);padding:6px 8px;font:inherit;font-size:13px;text-align:left;cursor:pointer;color:var(--navy);}
   .rohlik-vyrobek.vybrany{border-color:#2e9d57;background:rgba(46,157,87,0.10);}
   .rohlik-vyrobek img{width:56px;height:56px;object-fit:contain;border-radius:8px;background:#fff;flex:0 0 auto;}
   .rohlik-vyrobek .rohlik-cena{margin-left:auto;font-weight:800;white-space:nowrap;}
@@ -1949,17 +1950,17 @@
   .nakup-mnozstvi{flex:0 0 auto;font-size:12px;color:var(--grey-text);}
   .nakup-znacka{flex:0 0 auto;font-size:10px;font-weight:800;border-radius:8px;padding:2px 6px;}
   .nakup-znacka.vime{color:#2e9d57;background:rgba(46,157,87,0.12);}
-  .nakup-znacka.nevime{color:var(--grey-text);background:rgba(44,62,80,0.07);}
+  .nakup-znacka.nevime{color:var(--grey-text);background:rgba(var(--ink),0.07);}
   .nakup-znacka.vyprodano{color:#a14b00;background:rgba(245,148,56,0.18);}
   .pruvodce-vyprodano{font-size:13px;font-weight:700;color:#a14b00;background:rgba(245,148,56,0.15);border-radius:10px;padding:7px 10px;margin:4px 0 6px;}
   .pruvodce-akce{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;}
   .pruvodce-akce .pruvodce-preskocit{margin-top:0;}
-  .pruvodce-nekupovat{border:none;border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;background:rgba(44,62,80,0.08);color:var(--navy);cursor:pointer;}
+  .pruvodce-nekupovat{border:none;border-radius:12px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;background:rgba(var(--ink),0.08);color:var(--navy);cursor:pointer;}
   .nakup-jiny{flex:0 0 auto;border:none;background:none;padding:0 2px;font:inherit;font-size:12px;color:var(--grey-text);text-decoration:underline;cursor:pointer;}
   .rohlik-btn-krok{background:#e3f1ff;}
   .rohlik-tlacitka .rohlik-btn{font-size:13px;padding:11px 8px;}
   .rohlik-tlacitka .rohlik-btn{min-width:0;}
-  .rohlik-tlacitka .rohlik-btn-smazat{background:rgba(44,62,80,0.08);color:var(--navy);width:auto;flex:0 0 auto;padding-left:12px;padding-right:12px;}
+  .rohlik-tlacitka .rohlik-btn-smazat{background:rgba(var(--ink),0.08);color:var(--navy);width:auto;flex:0 0 auto;padding-left:12px;padding-right:12px;}
   .rohlik-btn[hidden]{display:none;}
   .pruvodce-krok{font-size:12px;font-weight:800;color:var(--grey-text);margin-bottom:6px;}
   .pruvodce-titul{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:4px;}
@@ -1967,25 +1968,25 @@
   .pruvodce-potreba{font-size:16px;font-weight:700;color:var(--orange);}
   .rohlik-hlava .rohlik-nazev{font-weight:600;font-size:13px;color:var(--grey-text);}
   .pruvodce-preskocit{margin-top:10px;border:none;background:none;padding:0;font:inherit;font-size:12px;color:var(--grey-text);text-decoration:underline;cursor:pointer;}
-  .pruvodce-radek{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(44,62,80,0.1);}
+  .pruvodce-radek{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(var(--ink),0.1);}
   .pruvodce-radek.preskoceno{opacity:0.5;}
   .pruvodce-text{flex:1;min-width:0;}
   .pruvodce-pol{font-size:14px;font-weight:700;color:var(--navy);overflow-wrap:anywhere;}
   .pruvodce-vyrobek{font-size:12px;color:var(--grey-text);overflow-wrap:anywhere;}
   .pruvodce-zmenit{flex:0 0 auto;border:none;background:none;padding:0;font:inherit;font-size:12px;color:var(--grey-text);text-decoration:underline;cursor:pointer;}
-  .pruvodce-soucet{font-size:13px;font-weight:800;color:var(--navy);padding:10px 0 2px;border-top:1px solid rgba(44,62,80,0.15);}
+  .pruvodce-soucet{font-size:13px;font-weight:800;color:var(--navy);padding:10px 0 2px;border-top:1px solid rgba(var(--ink),0.15);}
   .topeni-analyza{font-size:13px;color:var(--navy);line-height:1.45;margin:4px 0 8px;}
   .topeni-analyza div + div{margin-top:3px;}
   .topeni-analyza .lepsi{color:#1f8a4c;font-weight:700;}
   .topeni-analyza .horsi{color:#c0392b;font-weight:700;}
-  .topeni-porovnani{margin-top:10px;padding-top:8px;border-top:1px solid rgba(44,62,80,0.1);}
+  .topeni-porovnani{margin-top:10px;padding-top:8px;border-top:1px solid rgba(var(--ink),0.1);}
   .topeni-porovnani-h{font-weight:700;margin-bottom:2px;}
   .topeni-porovnani-pozn{font-size:12px;color:var(--grey-text);}
   .jid-tyden{font-size:12px;color:var(--grey-text);text-align:center;margin-top:2px;}
   .jid-pozor{font-size:12px;color:#8a5a00;background:rgba(255,210,63,0.18);border-radius:10px;padding:6px 10px 6px 24px;margin:8px 0 0;}
   .jid-pozor li{margin:1px 0;}
   .jid-sekce{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.05em;color:var(--orange);margin:14px 0 2px;}
-  .jid-recept{border-top:1px solid rgba(44,62,80,0.08);}
+  .jid-recept{border-top:1px solid rgba(var(--ink),0.08);}
   .jid-recept summary{display:flex;flex-direction:column;padding:8px 2px;cursor:pointer;list-style:none;}
   .jid-recept summary::-webkit-details-marker{display:none;}
   .jid-nazev{font-size:15px;font-weight:700;color:var(--navy);}
@@ -1993,21 +1994,21 @@
   .zk-pokyn{font-size:11px;color:var(--grey-text);margin-top:2px;}
   .zk-pokyn code{font-size:11px;}
   .jid-makra{font-size:11px;color:var(--grey-text);opacity:0.85;}
-  .jid-napoveda{font-size:12px;color:var(--grey-text);background:rgba(44,62,80,0.05);border-radius:10px;padding:8px 10px;margin-top:8px;}
+  .jid-napoveda{font-size:12px;color:var(--grey-text);background:rgba(var(--ink),0.05);border-radius:10px;padding:8px 10px;margin-top:8px;}
   .jid-recept.nahradni .jid-hlava{opacity:0.5;}
   .jid-sekce-nahradni{color:var(--grey-text);}
-  .jid-smazat{flex:0 0 auto;width:30px;height:30px;border:none;border-radius:50%;background:rgba(44,62,80,0.07);color:var(--grey-text);font-size:14px;cursor:pointer;}
+  .jid-smazat{flex:0 0 auto;width:30px;height:30px;border:none;border-radius:50%;background:rgba(var(--ink),0.07);color:var(--grey-text);font-size:14px;cursor:pointer;}
   .jid-aktivovat{flex:0 0 auto;border:none;border-radius:12px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;background:#e3f1ff;color:#0b4a7f;cursor:pointer;opacity:1;}
   .jid-potvrdit{width:100%;margin-top:14px;border:none;border-radius:14px;padding:12px;font:inherit;font-size:15px;font-weight:800;background:#2e9d57;color:#fff;cursor:pointer;}
   .jid-potvrdit:disabled{opacity:0.4;}
   .jid-kosik{flex:0 0 auto;border:none;border-radius:12px;padding:6px 10px;font:inherit;font-size:12px;font-weight:700;background:#e6f5ea;color:#1f6e3c;cursor:pointer;white-space:nowrap;}
-  .jid-kosik.nic{background:rgba(44,62,80,0.07);color:var(--grey-text);}
+  .jid-kosik.nic{background:rgba(var(--ink),0.07);color:var(--grey-text);}
   .jid-sur-vse{display:flex;justify-content:center;gap:18px;margin-top:6px;}
   .jid-sur-vse button{border:none;background:none;padding:0;font:inherit;font-size:12px;color:#1b6fb8;text-decoration:underline;cursor:pointer;}
-  .jid-sur-radek{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid rgba(44,62,80,0.08);font-size:14px;color:var(--navy);cursor:pointer;}
+  .jid-sur-radek{display:flex;align-items:center;gap:10px;padding:8px 2px;border-top:1px solid rgba(var(--ink),0.08);font-size:14px;color:var(--navy);cursor:pointer;}
   .jid-sur-radek input{width:20px;height:20px;flex:0 0 auto;accent-color:#2e9d57;}
   .jid-sur-mn{margin-left:auto;font-size:12px;color:var(--grey-text);white-space:nowrap;}
-  .jid-sur-polozka{border-top:1px solid rgba(44,62,80,0.08);}
+  .jid-sur-polozka{border-top:1px solid rgba(var(--ink),0.08);}
   .jid-sur-polozka .jid-sur-radek{border-top:none;}
   .jid-sur-rohlik-radek{display:flex;align-items:center;gap:8px;padding:0 2px 8px 32px;font-size:12px;color:var(--grey-text);}
   .jid-sur-rohlik-stav{flex:1;min-width:0;overflow-wrap:anywhere;}
@@ -2026,8 +2027,8 @@
   .jid-tisk-okno{position:fixed;inset:0;z-index:9000;background:#fff;overflow:auto;-webkit-overflow-scrolling:touch;}
   .jid-tisk-okno[hidden]{display:none;}
   .jid-tisk-lista{position:sticky;top:0;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
-    background:rgba(255,255,255,0.96);border-bottom:1px solid rgba(44,62,80,0.12);z-index:1;}
-  .jid-tisk-x{width:38px;height:38px;border:none;border-radius:50%;background:rgba(44,62,80,0.08);font-size:18px;cursor:pointer;flex:0 0 auto;color:#111;}
+    background:rgba(255,255,255,0.96);border-bottom:1px solid rgba(var(--ink),0.12);z-index:1;}
+  .jid-tisk-x{width:38px;height:38px;border:none;border-radius:50%;background:rgba(var(--ink),0.08);font-size:18px;cursor:pointer;flex:0 0 auto;color:#111;}
   .jid-tisk-nadpis{flex:1;font-weight:800;color:#111;font-size:15px;}
   .jid-tisk-akce{border:none;border-radius:12px;padding:9px 12px;font:inherit;font-size:13px;font-weight:700;background:#e3f1ff;color:#0b4a7f;cursor:pointer;}
   .jid-recept summary{flex-direction:row!important;align-items:center;gap:10px;}
@@ -2054,7 +2055,7 @@
     background:rgba(46,157,87,0.10);color:#1f6e3c;cursor:pointer;}
   .nakup-oblibene button.uz{opacity:0.4;}
   .oblibene-seznam{margin-top:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px;}
-  .oblibene-radek{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(44,62,80,0.08);font-size:14px;color:var(--navy);min-width:0;}
+  .oblibene-radek{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid rgba(var(--ink),0.08);font-size:14px;color:var(--navy);min-width:0;}
   .oblibene-radek .nazev{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .oblibene-radek button{border:none;background:none;font-size:16px;color:var(--muted);cursor:pointer;padding:2px 6px;}
   .oblibene-pridat{display:flex;gap:6px;align-items:center;margin-top:8px;}
@@ -2150,7 +2151,7 @@
     margin-top:14px;
     margin-bottom:14px;   /* ať se popisek pod jezdcem neslepí s dalším pokojem */
     padding-top:12px;
-    border-top:1px solid rgba(44,62,80,0.08);
+    border-top:1px solid rgba(var(--ink),0.08);
   }
   .tempauto-thr:last-child{margin-bottom:0;}
   .tempauto-thr-row{
@@ -2236,7 +2237,7 @@
     flex:0 0 auto;
     border:none;
     border-radius:13px;
-    background:rgba(44,62,80,0.18);
+    background:rgba(var(--ink),0.18);
     padding:0;
     cursor:pointer;
     transition:background .2s;
@@ -2316,7 +2317,7 @@
     display:flex;
     justify-content:space-between;
     padding:9px 2px;
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
     font-size:14px;
   }
   .infigy-row:last-child{border-bottom:none;}
@@ -2367,7 +2368,7 @@
     height:88px;
     border:none;
     border-radius:50%;
-    background:rgba(44,62,80,0.06);
+    background:rgba(var(--ink),0.06);
     color:var(--navy);
     display:flex;
     align-items:center;
@@ -2410,7 +2411,7 @@
     width:100%;
     margin-top:14px;
     padding-top:14px;
-    border-top:1px solid rgba(44,62,80,0.10);
+    border-top:1px solid rgba(var(--ink),0.10);
     display:flex;
     flex-direction:column;
     align-items:center;
@@ -2422,7 +2423,7 @@
   .huum-dial:focus-within svg{outline:2px solid var(--orange);outline-offset:4px;border-radius:50%;}
   .boiler-sep{
     width:1px;
-    background:rgba(44,62,80,0.1);
+    background:rgba(var(--ink),0.1);
     margin:0 6px;
   }
   .boiler-name{
@@ -2451,7 +2452,7 @@
     border:none;
     border-radius:12px;
     padding:8px 10px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--navy);
     font-size:12px;
     font-weight:600;
@@ -2474,7 +2475,7 @@
   .timer-time{
     width:100%;
     padding:10px 12px;
-    border:1px solid rgba(44,62,80,0.15);
+    border:1px solid rgba(var(--ink),0.15);
     border-radius:12px;
     background:var(--bg);
     color:var(--navy);
@@ -2495,13 +2496,13 @@
     border:none;
     border-radius:12px;
     padding:10px 12px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--navy);
     font-size:13px;
     font-weight:700;
     white-space:nowrap;
   }
-  .timer-plus-btn:active{background:rgba(44,62,80,0.16);}
+  .timer-plus-btn:active{background:rgba(var(--ink),0.16);}
   .timer-add-btn{
     width:100%;
     margin-top:10px;
@@ -2525,7 +2526,7 @@
     align-items:center;
     gap:8px;
     padding:8px 2px;
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
     font-size:13px;
     color:var(--navy);
   }
@@ -2537,7 +2538,7 @@
     height:26px;
     border-radius:50%;
     border:none;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--grey-text);
     font-size:13px;
     font-weight:700;
@@ -2555,7 +2556,7 @@
   }
   .wb-stat{
     flex:1;
-    background:rgba(44,62,80,0.04);
+    background:rgba(var(--ink),0.04);
     border-radius:16px;
     padding:14px 8px;
     text-align:center;
@@ -2582,7 +2583,7 @@
     border:none;
     border-radius:12px;
     padding:13px 4px;
-    background:rgba(44,62,80,0.08);
+    background:rgba(var(--ink),0.08);
     color:var(--navy);
     font-size:12px;
     font-weight:700;
@@ -2597,7 +2598,7 @@
     top:50%;left:50%;
     width:14px;height:14px;
     margin:-7px 0 0 -7px;
-    border:2px solid rgba(44,62,80,0.3);
+    border:2px solid rgba(var(--ink),0.3);
     border-top-color:var(--navy);
     border-radius:50%;
     animation:spin 0.8s linear infinite;
@@ -2621,7 +2622,7 @@
     width:100%;
     margin-top:14px;
     padding-top:12px;
-    border-top:1px solid rgba(44,62,80,0.08);
+    border-top:1px solid rgba(var(--ink),0.08);
   }
   .wb-morning-row{
     display:flex;
@@ -2646,7 +2647,7 @@
   .auto-cast.pryc::before{border-left-color:var(--red);}
   .wb-pruhy-info{margin-top:6px;font-size:11px;color:var(--grey-text);text-align:center;}
   .wb-auto-nadpis{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:10px;font-size:19px;font-weight:700;color:var(--navy);}
-  .wb-auto-nadpis.vw{padding-top:18px;border-top:1px solid rgba(44,62,80,.12);}
+  .wb-auto-nadpis.vw{padding-top:18px;border-top:1px solid rgba(var(--ink),.12);}
   .wb-auto-nadpis .traffic-light{width:14px;height:14px;}
   /* Semafor je zároveň vypínač zásuvky — dotyková plocha 44 × 44 */
   .vw-spinac{width:44px;height:44px;margin:-10px -12px -10px -15px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -2732,7 +2733,7 @@
     padding:10px 12px;
     border-radius:16px;
     background:var(--card,#fff);
-    border:1px solid rgba(44,62,80,0.16);
+    border:1px solid rgba(var(--ink),0.16);
     box-shadow:0 10px 28px rgba(44,62,80,0.22);
     /* Jezdec je jen na koukání a tažení — klepnutí skrz něj nikam nepatří */
     pointer-events:none;
@@ -2742,7 +2743,7 @@
     width:10px;
     height:180px;
     border-radius:5px;
-    background:rgba(44,62,80,0.12);
+    background:rgba(var(--ink),0.12);
     overflow:hidden;
   }
   .blind-drag-fill{
@@ -2837,7 +2838,7 @@
   .zavlaha-zony{width:100%;display:flex;flex-direction:column;}
   .zavlaha-radek{
     display:flex;align-items:center;gap:8px;padding:8px 2px;
-    border-bottom:1px solid rgba(44,62,80,0.06);
+    border-bottom:1px solid rgba(var(--ink),0.06);
   }
   .zavlaha-radek:last-child{border-bottom:none;}
   .zavlaha-jmeno{
@@ -2860,7 +2861,7 @@
     flex:1;border:none;border-radius:16px;padding:10px 12px;
     font-size:13px;font-weight:700;background:var(--green);color:#fff;
   }
-  .zavlaha-serie-btn:disabled{background:rgba(44,62,80,0.12);color:var(--grey-text);}
+  .zavlaha-serie-btn:disabled{background:rgba(var(--ink),0.12);color:var(--grey-text);}
   .zavlaha-beh{
     width:100%;margin-top:8px;padding:8px 10px;border-radius:12px;
     background:rgba(63,185,80,0.12);font-size:12px;font-weight:600;color:var(--navy);
@@ -2871,7 +2872,7 @@
   .zavlaha-schovane-popis{font-size:11px;color:var(--grey-text);}
   .zavlaha-chip{
     border:none;border-radius:12px;padding:4px 10px;
-    font-size:11px;font-weight:600;background:rgba(44,62,80,0.07);color:var(--grey-text);
+    font-size:11px;font-weight:600;background:rgba(var(--ink),0.07);color:var(--grey-text);
   }
   .zavlaha-chip:disabled{opacity:0.45;}
   .zavlaha-bar{background:var(--green);}
@@ -2922,7 +2923,7 @@
   .kryt-zpet{margin-top:6px;min-height:36px;border:0;background:transparent;color:var(--grey-text);font:inherit;font-size:13px;text-decoration:underline;}
   .sek-btn{
     flex:1;border:none;border-radius:16px;padding:11px 8px;
-    font-size:13px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
+    font-size:13px;font-weight:700;background:rgba(var(--ink),0.07);color:var(--navy);
   }
   .sek-btn.hlavni{background:var(--green);color:#fff;}
   .sek-btn.stop{background:rgba(229,83,75,0.12);color:var(--red);}
@@ -2937,7 +2938,7 @@
      to stačí — na nic víc se tím nespoléhá. */
   /* Připomínky */
   .prip-radek{width:100%;display:flex;align-items:center;gap:7px;padding:10px 0;}
-  .prip-radek + .prip-radek{border-top:1px solid rgba(44,62,80,0.08);}
+  .prip-radek + .prip-radek{border-top:1px solid rgba(var(--ink),0.08);}
   .prip-ikona{font-size:20px;flex:0 0 auto;}
   .prip-telo{flex:1;min-width:0;}
   .prip-nazev{font-size:15px;font-weight:700;color:var(--navy);}
@@ -3025,7 +3026,7 @@
     letter-spacing:0.04em;margin:14px 0 4px;}
   .rozvrh-skupina:first-child{margin-top:4px;}
   /* Box na skupinu: dny určuje skupina, v řádcích se pak nevypisují */
-  .rozvrh-box{background:rgba(44,62,80,0.05);border-radius:14px;padding:4px 10px 6px;margin:10px 0;}
+  .rozvrh-box{background:rgba(var(--ink),0.05);border-radius:14px;padding:4px 10px 6px;margin:10px 0;}
   .rozvrh-box .rozvrh-skupina{margin:6px 2px 2px;}
   .rozvrh-box .timer-row.rozvrh-radek{background:transparent;}
   .rozvrh-box .timer-row.rozvrh-radek:last-child{border-bottom:none;}
@@ -3060,7 +3061,7 @@
   }
   .prip-aktivovat{
     margin-top:4px;border:none;border-radius:10px;padding:3px 9px;
-    background:rgba(44,62,80,0.07);color:var(--grey-text);font-size:11px;font-weight:600;font-family:inherit;
+    background:rgba(var(--ink),0.07);color:var(--grey-text);font-size:11px;font-weight:600;font-family:inherit;
   }
   .slide[hidden]{display:none;}
   /* Kamery: mřížka 2×2, po klepnutí jedna přes celou obrazovku */
@@ -3091,14 +3092,14 @@
   .rezim-btns{display:flex;gap:8px;width:100%;}
   .rezim-btn{
     flex:1;border:none;border-radius:14px;padding:11px 8px;font-family:inherit;
-    font-size:13px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
+    font-size:13px;font-weight:700;background:rgba(var(--ink),0.07);color:var(--navy);
   }
   .rezim-btn.aktivni{background:var(--orange);color:#fff;}
   .rezim-hint{font-size:11px;color:var(--muted);line-height:1.5;}
   .deti-tlacitka{width:100%;display:flex;flex-direction:column;gap:8px;}
   .deti-btn{
     width:100%;border:none;border-radius:16px;padding:14px 10px;font-family:inherit;
-    font-size:14px;font-weight:700;background:rgba(44,62,80,0.07);color:var(--navy);
+    font-size:14px;font-weight:700;background:rgba(var(--ink),0.07);color:var(--navy);
   }
   .deti-btn:disabled{opacity:0.45;}
   .rozvrh-prehled{width:100%;font-size:12px;color:var(--grey-text);display:flex;flex-direction:column;gap:5px;}
@@ -3107,7 +3108,7 @@
   .sbal-btn{
     width:100%;margin-top:12px;border:none;border-radius:16px;padding:11px 14px;
     font-family:inherit;font-size:13px;font-weight:700;
-    background:rgba(44,62,80,0.06);color:var(--grey-text);
+    background:rgba(var(--ink),0.06);color:var(--grey-text);
     display:flex;align-items:center;justify-content:space-between;
   }
   .sbal-btn i{font-style:normal;font-size:11px;transition:transform 0.15s;}
@@ -3122,9 +3123,238 @@
     background:var(--card);color:var(--grey-text);
   }
   .rozvrh-prehled b{color:var(--navy);font-weight:600;}
+  /* ---------- Vzhled Obloha (Nastavení → Vzhled): na pozadí nebe podle počasí a denní doby,
+     karty ze skla. Rozložení i funkce jsou stejné, mění se jen barvy. ---------- */
+  #nebe{display:none;}
+  html[data-vzhled="obloha"]{
+    --bg:rgba(255,255,255,0.13); --card:rgba(9,24,48,0.36); --navy:#ffffff; --ink:255,255,255; --grey-text:rgba(255,255,255,0.86);
+    --orange:#ffb45e; --orange-dark:#ffc98a; --green:#3ecb74; --red:#ff6f63; --list:#24364f; --tlac:rgba(255,255,255,0.2);
+    --slunce:#ffc433; --slunce-text:#ffd878; --pretok-text:#c6e86b; --nt:#8cc8ff; --nt-text:#b5dcff; --vt:#ff7468; color-scheme:dark;}
+  html[data-vzhled="obloha"]{background:#2d4f78;color:#fff;}
+  html[data-vzhled="obloha"] body{background:none;color:#fff;}
+  html[data-vzhled="obloha"] #nebe{display:block;position:fixed;inset:0;z-index:-1;}
+  .nebe-vrstva{position:absolute;inset:0;animation:nebe-prolni .6s ease both;}
+  @keyframes nebe-prolni{from{opacity:0;}to{opacity:1;}}
+  #nebe svg{width:100%;height:100%;display:block;}
+  [data-vzhled="obloha"] .page-tabs-bar{background:none;border-bottom-color:rgba(255,255,255,0.18);}
+  [data-vzhled="obloha"] .page-tabs{background:none;}
+  /* Světlá oranžová a zelená: písmo tmavé */
+  [data-vzhled="obloha"] :is(.rozvrh-dny button.on,.tvr-akce.on,.prehled-list.aktivni,.bmw-tl.hlavni,.term-f-tlacitka .ulozit,.mode-btn.active,.potvrz-ano,.vlastni-ikony button.on,.wb-mode-btn.active,.sek-btn.hlavni,.timer-add-btn,.zavlaha-serie-btn,.prip-zalozka,.prip-akce .sek-btn.sviti,.rezim-btn.aktivni,.prip-panel,.prip-panel *){color:#1c3048;}
+  [data-vzhled="obloha"] #tvMikyOnBtn.active-state{color:#1c3048 !important;}
+  [data-vzhled="obloha"] .nakup-proklik{background:rgba(62,203,116,0.24);color:#fff;}
+  [data-vzhled="obloha"] .sp-graf .sp-t{fill:#ffb0a8;}
+  [data-vzhled="obloha"] ::placeholder{color:rgba(255,255,255,0.6);}
+  [data-vzhled="obloha"] .page-tab.active{color:#fff;border-bottom-color:#fff;}
+  [data-vzhled="obloha"] :is(.card,.kal-p-den,.kal-mrizka,.kal-kamera,.sbal-btn,.diag-zaloha){border:1px solid rgba(255,255,255,0.16);box-shadow:none;}
+  [data-vzhled="obloha"] .kal-p-den.vikend{background:rgba(9,24,48,0.24);}
+  /* Okna přes obrazovku: neprůhledná, ať se pod nimi neplete stránka */
+  [data-vzhled="obloha"] :is(.potvrz-box,.kal-detail-karta,.sheet){background:var(--list);color:#fff;}
+  [data-vzhled="obloha"] :is(.kal-nova-list){background:#1d2c42;}
+  [data-vzhled="obloha"] .kal-nova-skup{background:#2c405c;}
+  [data-vzhled="obloha"] :is(.kal-nova-hlava,.kal-nova-hlava button,.kal-nova-radek,.kal-nova-radek select,.kal-nova-cas input,.kal-nova-skup input,.kal-nova-skup textarea){color:#fff;}
+  /* Tmavá tlačítka → sklo, bílé plochy → sklo */
+  [data-vzhled="obloha"] :is(.power-btn,.faceid-btn,.home-btn,.blind-btn,.unlock-btn){background:var(--tlac);color:#fff;}
+  [data-vzhled="obloha"] .power-btn.on-btn.active-state{background:#fff;color:#1c3048;box-shadow:none;}
+  [data-vzhled="obloha"] .power-btn.off-btn.active-state{background:rgba(255,255,255,0.36);box-shadow:none;}
+  [data-vzhled="obloha"] #tvMikyOnBtn.active-state{background:var(--green);color:#fff;}
+  [data-vzhled="obloha"] :is(.bmw-tl,.jid-sur-rohlik-btn,.rohlik-dalsi){background:var(--tlac);border-color:rgba(255,255,255,0.3);color:#fff;}
+  [data-vzhled="obloha"] :is(.plan-dny,.wb-ev-seg) button.on{background:#fff;color:#1c3048;}
+  [data-vzhled="obloha"] .wb-ev-seg button.on.rucne{color:#a85a12;}
+  [data-vzhled="obloha"] .vlastni-typ button.on{background:#fff;color:#1c3048;}
+  [data-vzhled="obloha"] .plan-bod{border-color:#24425f;}
+  [data-vzhled="obloha"] .ted-dl.pozor{background:rgba(214,58,46,0.8);}
+  [data-vzhled="obloha"] :is(.ted-dl.pozor b,.ted-dl.pozor span){color:#fff;}
+  [data-vzhled="obloha"] .sp-tabulka :is(th,td):first-child{background:#27405e;}
+  [data-vzhled="obloha"] .sp-tabulka :is(tr.sp-12,tr.sp-rok) td, [data-vzhled="obloha"] .sp-tabulka :is(tr.sp-12,tr.sp-rok) td:first-child{background:#31506f;}
+  [data-vzhled="obloha"] body.sp-cela .sp-obal{background:var(--list);}
+  /* Barevná písmena na světlém podkladu → světlejší na tmavém */
+  [data-vzhled="obloha"] :is(.chlor-plus,.force-plus,.nakup-kosik,.nakup-znacka.vime,.jid-sur-rohlik-stav.zname,.nakup-proklik .nakup-pocet,.topeni-analyza .lepsi){color:#7ff0ac;}
+  [data-vzhled="obloha"] :is(.chlor-minus,.force-minus,.log-entry.log-error,.log-entry.log-error .log-time,.wbsrc-legend .g,.aq-chyba,.aqp-varovani,.topeni-analyza .horsi,.kal-detail-akce button.maze,.kal-nova-chyba){color:#ffa79e;}
+  [data-vzhled="obloha"] :is(.aqp-navic,.nakup-znacka.vyprodano,.pruvodce-vyprodano,.jid-pozor){color:#ffd28f;}
+  [data-vzhled="obloha"] :is(.aqp-zahodit,.jid-sur-vse button,a.jid-zdroj,.page-tab-kal.wx){color:#a9d6ff;}
+  [data-vzhled="obloha"] :is(.kal-nova-chyba){background:rgba(214,58,46,0.3);}
+  [data-vzhled="obloha"] :is(.rohlik-btn-krok,.jid-aktivovat,.jid-tisk-akce){background:rgba(140,200,255,0.26);color:#fff;}
+  [data-vzhled="obloha"] :is(.jid-kosik,.jid-recept-okno.hotovo #jidReceptHotovo){background:rgba(62,203,116,0.3);color:#fff;}
+  [data-vzhled="obloha"] :is(.dum-radek.vtom,.dum-radek.vtom b,.sp-vyuct .stat-row.vtom,.sp-vyuct .stat-row.vtom .stat-val){color:rgba(255,255,255,0.72);}
+  [data-vzhled="obloha"] :is(input,select,textarea):not([type=range]):not([type=checkbox]){color-scheme:dark;}
+  /* ---- Rozložení podle návrhu: hlavní věta nahoře, na iPadu jedna stránka ve třech sloupcích.
+     Prvky jsou tytéž jako v původním vzhledu, jen jinak poskládané (oblohaRozloz). ---- */
+  .ob-hl{display:none;}
+  [data-vzhled="obloha"] .ob-hl{display:block;text-align:center;padding:2px 8px 12px;width:100%;box-sizing:border-box;}
+  .ob-hl b{display:block;font-size:34px;font-weight:300;letter-spacing:-.025em;line-height:1.12;}
+  .ob-hl span{display:block;font-size:16px;opacity:.95;margin-top:3px;}
+  .ob-hl span:empty{display:none;}
+  [data-vzhled="obloha"] body.sp-cela .ob-hl{display:none;}
+  [data-vzhled="obloha"] .page{gap:10px;}
+  [data-vzhled="obloha"] :is(.page, .ob-sl) > *{margin-top:0 !important;margin-bottom:0;}
+  [data-vzhled="obloha"] .card{border-radius:22px;padding:13px 15px;}
+  [data-vzhled="obloha"] .card[data-emoji]::before,[data-vzhled="obloha"] .device-block[data-emoji]::before{display:none;}
+  [data-vzhled="obloha"] .slide + .slide{box-shadow:none;}
+  [data-vzhled="obloha"] .page-tab{font-size:15px;font-weight:600;}
+  [data-vzhled="obloha"] :is(.graph-title,.asst-log-title,.blind-room-title,.ob-nadpis){font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;text-align:left;width:100%;color:rgba(255,255,255,.94);margin:0 0 9px;}
+  [data-vzhled="obloha"] .nakup-karta .graph-title{text-align:left;}
+  [data-vzhled="obloha"] .plan-hlava .graph-title{margin:0;}
+  [data-vzhled="obloha"] :is(.shelly-label,.blind-label,.light-cell .shelly-label){font-size:15px;font-weight:600;color:#fff;}
+  [data-vzhled="obloha"] :is(.blind-pos,.stat-row,.device-power,.manual-hold,.mode-hint,.zavlaha-meta,.graph-total){font-size:13px;}
+  [data-vzhled="obloha"] .stat-row{padding:9px 0;font-size:14px;}
+  [data-vzhled="obloha"] .manual-hold{color:var(--orange);}
+  /* Sbalovací tlačítko a jeho obsah = jedna karta */
+  [data-vzhled="obloha"] .sbal-btn{border-radius:22px;background:var(--card);color:#fff;font-size:14px;font-weight:600;min-height:46px;}
+  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno{border-radius:22px 22px 0 0;border-bottom:0;}
+  [data-vzhled="obloha"] :is(.page, .ob-sl) > .sbal-btn.otevreno + .card{border-radius:0 0 22px 22px;border-top:0;margin-top:-10px !important;}
+  /* FVE: velká lehká čísla místo ikon */
+  [data-vzhled="obloha"] .nodes{gap:12px 9px;}
+  [data-vzhled="obloha"] .node{background:none;align-items:flex-start;text-align:left;padding:0;}
+  [data-vzhled="obloha"] .node .icon-slot{display:none;}
+  [data-vzhled="obloha"] .node-value{order:-1;font-size:29px;font-weight:300;letter-spacing:-.025em;line-height:1.1;color:#fff;margin:0;}
+  [data-vzhled="obloha"] .node-label{font-size:14px;font-weight:400;}
+  [data-vzhled="obloha"] #fveValue{color:var(--slunce);} [data-vzhled="obloha"] #batteryValue{color:#7ff0ac;} [data-vzhled="obloha"] #feedinValue{color:var(--pretok-text);}
+  [data-vzhled="obloha"] :is(.boiler-temp,.hp-temp,.sauna-power,.sek-baterie){font-size:29px;font-weight:300;letter-spacing:-.025em;}
+  [data-vzhled="obloha"] .boiler-name{font-size:13.5px;}
+  /* Zařízení: název vlevo, ON | OFF vpravo jako jeden přepínač */
+  [data-vzhled="obloha"] .device-block{flex-direction:row;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding-bottom:12px;margin-bottom:12px;}
+  [data-vzhled="obloha"] .device-block.last{padding-bottom:0;margin-bottom:0;}
+  [data-vzhled="obloha"] .device-block > *{flex:0 0 100%;box-sizing:border-box;text-align:left;}
+  [data-vzhled="obloha"] .device-block > .shelly-row{flex:1 1 auto;width:auto;}
+  [data-vzhled="obloha"] .device-block > :is(.power-buttons,.sek-baterie){flex:none;}
+  [data-vzhled="obloha"] .device-block > :empty:not(canvas):not(input){display:none;}
+  [data-vzhled="obloha"] .hp-radek > .hp-temp{text-align:left;margin:0;}
+  [data-vzhled="obloha"] .device-block > :is(.hp-temp,.sauna-power){margin:2px 0 0;}
+  [data-vzhled="obloha"] .power-buttons{gap:2px;margin:0;padding:3px;border-radius:14px;background:rgba(255,255,255,.14);}
+  [data-vzhled="obloha"] .power-btn{width:52px;height:38px;border-radius:11px;background:none;font-size:13px;font-weight:600;}
+  [data-vzhled="obloha"] .power-btn.on-btn.active-state{background:rgba(255,255,255,.94);color:#1c3048;}
+  [data-vzhled="obloha"] .power-btn.off-btn.active-state{background:rgba(255,255,255,.3);}
+  [data-vzhled="obloha"] .huum-svetlo-radek:not([hidden]){display:flex;flex-direction:row;width:100%;box-sizing:border-box;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;}
+  /* Když se stav ví, je z dvojice ON/OFF jeden přepínač: tlačítko opačného stavu leží přes něj,
+     to platné je pod ním. Když se neví, zůstanou obě vidět. */
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn):has(> .off-btn):has(> .active-state){position:relative;width:50px;height:30px;padding:0;border-radius:15px;background:rgba(255,255,255,.25);transition:background .2s;}
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn.active-state):has(> .off-btn){background:#35b866;}
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn):has(> .off-btn):has(> .active-state)::after{content:"";position:absolute;top:2px;left:2px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;pointer-events:none;}
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn.active-state):has(> .off-btn)::after{transform:translateX(20px);}
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn):has(> .off-btn):has(> .active-state) > .power-btn{position:absolute;inset:-8px -10px;width:auto;height:auto;opacity:0;z-index:1;}
+  [data-vzhled="obloha"] .power-buttons:has(> .on-btn):has(> .off-btn) > .power-btn.active-state{pointer-events:none;z-index:0;}
+  [data-vzhled="obloha"] .power-buttons:has(> :disabled){opacity:.55;}
+  [data-vzhled="obloha"] .device-block:has(> .power-buttons > .off-btn):has(> .power-buttons > .active-state) > .shelly-row .traffic-light{display:none;}
+  [data-vzhled="obloha"] :is(.lights-grid.one .light-cell,.huum-svetlo-radek):has(.active-state) .traffic-light{display:none;}
+  [data-vzhled="obloha"] button{font-family:inherit;}
+  [data-vzhled="obloha"] .toggle-switch.on{background:#35b866;}
+  [data-vzhled="obloha"] #airconList .blind-row:has(.power-buttons) .traffic-light{display:none;}
+  /* Automatika: čtyři tlačítka místo posuvníku (posuvník pod nimi dál drží hodnotu) */
+  [data-vzhled="obloha"] #autoModeSlider{display:none;}
+  [data-vzhled="obloha"] .mode-scale{gap:7px;margin-top:9px;}
+  [data-vzhled="obloha"] .mode-scale span{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:14px;background:rgba(255,255,255,.17);font-size:14px;font-weight:600;color:#fff;text-align:center;cursor:pointer;}
+  [data-vzhled="obloha"] .mode-scale span.on{background:rgba(255,255,255,.94);color:#1c3048;font-weight:600;}
+  /* Procenta a dojezd na fotce auta */
+  .ob-foto{display:none;}
+  [data-vzhled="obloha"] .ob-foto{display:flex;justify-content:space-between;align-items:flex-end;margin:-50px 0 4px;position:relative;text-shadow:0 1px 8px rgba(0,0,0,.8);}
+  [data-vzhled="obloha"] .ob-foto b{font-size:31px;font-weight:600;line-height:1.1;} [data-vzhled="obloha"] .ob-foto span{font-size:15px;font-weight:500;text-align:right;}
+  [data-vzhled="obloha"] .ob-foto:not([hidden]) + .bmw-titulek{display:none;}
+  [data-vzhled="obloha"] .ob-foto[hidden]{display:none;}
+  [data-vzhled="obloha"] .i5-mrizka div:nth-child(-n+2){display:none;}
+  [data-vzhled="obloha"] .blinds-card:has(.blinds-list:empty){display:none;}
+  .ob-proc{display:flex;gap:8px;margin-top:12px;}
+  .ob-proc button{flex:1;border:0;border-radius:14px;min-height:44px;font:600 15px inherit;font-family:inherit;background:rgba(255,255,255,.17);color:#fff;}
+  /* Světla: dlaždice, rozsvícené je světlejší */
+  [data-vzhled="obloha"] .lights-grid{gap:9px;}
+  [data-vzhled="obloha"] .light-cell{background:rgba(255,255,255,.12);border-radius:15px;padding:10px;align-items:stretch;}
+  [data-vzhled="obloha"] .light-cell .shelly-label{font-size:14px;text-align:left;line-height:1.2;}
+  [data-vzhled="obloha"] .light-cell .power-btn{flex:1;width:auto;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell:has(.active-state){position:relative;min-height:58px;justify-content:center;padding:10px 13px;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell:has(.active-state) .traffic-light{display:none;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell .power-buttons:has(> .on-btn):has(> .off-btn):has(> .active-state){position:absolute;inset:0;width:auto;height:auto;background:none;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell .power-buttons:has(> .active-state)::after{display:none;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell .power-buttons:has(> .active-state) > .power-btn{inset:0;border-radius:15px;}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell:has(.on-btn.active-state){background:rgba(255,255,255,.94);}
+  [data-vzhled="obloha"] .lights-grid:not(.one) .light-cell:has(.on-btn.active-state) :is(.shelly-label,.manual-hold){color:#1c3048;}
+  [data-vzhled="obloha"] .lights-grid.one .light-cell{flex-direction:row;align-items:center;justify-content:space-between;background:none;padding:0;}
+  [data-vzhled="obloha"] .lights-grid.one .light-cell .power-btn{width:52px;flex:none;}
+  /* Žaluzie: okno s lamelami vlevo, hranatá tlačítka */
+  [data-vzhled="obloha"] .blind-room{background:none;padding:0;margin-bottom:16px;border-radius:0;}
+  [data-vzhled="obloha"] .blind-item{border-bottom-color:rgba(255,255,255,.14);}
+  [data-vzhled="obloha"] .blind-btns{gap:5px;}
+  [data-vzhled="obloha"] :is(.blind-btn,.temp-btn){width:42px;height:40px;border-radius:13px;background:rgba(255,255,255,.17);color:#fff;}
+  [data-vzhled="obloha"] .blind-btn-spacer{width:42px;height:40px;}
+  [data-vzhled="obloha"] #airconList .blind-btn-spacer{width:0;margin-left:-5px;}
+  [data-vzhled="obloha"] :is(#blindsList1,#blindsList2) .blind-meter-col{order:-1;}
+  [data-vzhled="obloha"] .blind-meter{width:44px;height:34px;border:2px solid rgba(255,255,255,.85);border-radius:4px;background:none;box-sizing:border-box;}
+  [data-vzhled="obloha"] .blind-meter-fill{border-radius:0;background:repeating-linear-gradient(rgba(255,255,255,.92) 0 3px,rgba(255,255,255,.45) 3px 5px);}
+  [data-vzhled="obloha"] :is(.blind-meter-pct,.garage-state){font-size:11px;color:#fff;}
+  /* Tlačítka a volby */
+  [data-vzhled="obloha"] :is(.sek-btn,.mode-btn,.wb-mode-btn,.rezim-btn,.force-btn,.chlor-btn,.refresh-btn,.timer-add-btn,.timer-plus-btn,.home-btn,.zavlaha-serie-btn,.zavlaha-stop){border-radius:14px;min-height:42px;font-weight:600;}
+  [data-vzhled="obloha"] .refresh-btn{background:rgba(255,255,255,.17);color:#fff;}
+  [data-vzhled="obloha"] :is(.mode-btn.active,.wb-mode-btn.active,.rezim-btn.aktivni,.sek-btn.hlavni,.timer-add-btn,.zavlaha-serie-btn){background:rgba(255,255,255,.94);color:#1c3048;}
+  /* Auta: fotka přes celou kartu, název na ní */
+  [data-vzhled="obloha"] .bmw-karta{padding-top:0;overflow:hidden;}
+  [data-vzhled="obloha"] .bmw-foto{width:calc(100% + 30px);max-width:none;margin:0 -15px;border-radius:0;aspect-ratio:900/470;-webkit-mask-image:linear-gradient(#000 62%,transparent);mask-image:linear-gradient(#000 62%,transparent);}
+  [data-vzhled="obloha"] .bmw-titulek{margin:-46px 0 4px;position:relative;font-size:25px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.7);}
+  [data-vzhled="obloha"] .i5-mrizka div{background:rgba(255,255,255,.12);border-radius:15px;}
+  [data-vzhled="obloha"] .wb-auto-nadpis{justify-content:flex-start;font-size:17px;font-weight:600;}
+  [data-vzhled="obloha"] .hp-kryt{align-items:flex-start;}
+  .ob-skryt{display:none;}
+  [data-vzhled="obloha"] .boilers-card{flex-wrap:wrap;}
+  [data-vzhled="obloha"] .boilers-card .ob-nadpis{flex:0 0 100%;}
+  [data-vzhled="obloha"] .boiler-cell{align-items:flex-start;text-align:left;}
+  [data-vzhled="obloha"] #wbChart{width:100%;margin:0;}
+  #kalTed{display:none;}
+  @media (min-width: 1000px) {
+    /* Připomínky v řadě vedle hlavní věty, ne přes karty (kdo si je přetáhne, má je kde chce) */
+    [data-vzhled="obloha"] .prip-plovouci:not([style*="left"]){left:auto;right:18px;flex-direction:row-reverse;align-items:center;gap:14px;}
+    [data-vzhled="obloha"] .prip-plovouci .prip-emoji-sloupec{flex-direction:row;gap:14px;}
+    [data-vzhled="obloha"] .prip-zalozka, [data-vzhled="obloha"] .prip-zalozka.prip-emoji{font-size:22px;padding:4px 14px;}
+    [data-vzhled="obloha"] .slide{width:100vw;padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right));}
+    [data-vzhled="obloha"] .ob-hl{display:flex;align-items:baseline;gap:16px;text-align:left;}
+    [data-vzhled="obloha"] .page.ob-sloupce{max-width:1500px;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:11px;}
+    [data-vzhled="obloha"] .page.ob-sloupce > :not(.ob-sl){flex:0 0 100%;}
+    [data-vzhled="obloha"] .lock-panel{max-width:420px;margin:0 auto !important;}
+    .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-deti))){display:none !important;}
+    [data-vzhled="obloha"] .page.ob-sloupce > .ob-cela{flex:0 0 100%;max-width:none;}
+    .ob-sl{max-width:500px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:11px;}
+    [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno + .card{margin-top:-11px !important;}
+    /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma a kamery */
+    [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
+    [data-vzhled="obloha"] .kal-wx .kal-pocasi{grid-column:1 / 3;grid-row:1;margin:0 0 9px;padding-right:calc(16px + min(var(--prip-sirka, 0px), 34%));}
+    [data-vzhled="obloha"] .kal-wx .kal-den-lista{grid-column:1;grid-row:2;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-telo > .kal-mrizka{grid-column:1;grid-row:3;}
+    [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 4;display:flex;flex-direction:column;gap:11px;min-height:0;}
+    [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
+    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){display:grid;order:1;padding:11px;}
+    [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);}
+    [data-vzhled="obloha"] #kalPravo .kal-kamera{position:relative;border-radius:16px;}
+    [data-vzhled="obloha"] #kalPravo .kal-kamera-obraz{aspect-ratio:auto;flex:1;}
+    [data-vzhled="obloha"] #kalPravo .kal-kamera-nazev{position:absolute;left:0;right:0;bottom:0;text-align:left;padding:14px 11px 6px;background:linear-gradient(transparent,rgba(0,0,0,.6));}
+    /* Pruh počasí */
+    [data-vzhled="obloha"] .kal-wx .poc-obsah{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;min-height:0;}
+    [data-vzhled="obloha"] .kal-wx .poc-obsah > :is(.poc-karta,.poc-male){display:none;}
+    [data-vzhled="obloha"] .kal-wx .poc-hlava{display:grid;grid-template-columns:auto auto;column-gap:18px;align-items:center;text-align:left;}
+    [data-vzhled="obloha"] .kal-wx .poc-teploty{grid-row:1 / 3;gap:14px;margin:0;}
+    [data-vzhled="obloha"] .kal-wx .poc-teplota{font-size:60px;margin:0;letter-spacing:-.04em;}
+    [data-vzhled="obloha"] .kal-wx .poc-pocitova .poc-teplota{font-size:32px;padding-top:24px;}
+    [data-vzhled="obloha"] .kal-wx .poc-popis{align-self:end;} [data-vzhled="obloha"] .kal-wx .poc-minmax{align-self:start;}
+    [data-vzhled="obloha"] .kal-wx .poc-tc{display:block;margin:0;}
+    [data-vzhled="obloha"] .kal-wx .poc-slunce{display:flex;font-size:13px;}
+    [data-vzhled="obloha"] .kal-wx .poc-hod{flex-basis:calc((100% - 44px) / 12);}
+    [data-vzhled="obloha"] .kal-wx .poc-blok .poc-karta{background:none;padding:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
+    [data-vzhled="obloha"] .kal-wx .poc-karta-h{display:none;}
+  }
+  [data-vzhled="obloha"] .kal-pocasi{background:var(--card);border:1px solid rgba(255,255,255,.17);border-radius:22px;}
+  [data-vzhled="obloha"] .poc-scena{display:none;}
+  @media (max-width: 999px) {
+    /* Telefon: počasí nahoře, pod ním auta a dny kalendáře */
+    [data-vzhled="obloha"] .kal-panel.kal-wx .kal-dny{display:grid;margin-top:10px;}
+    [data-vzhled="obloha"] .kal-panel.kal-wx .kal-pocasi{background:none;border:0;padding:0;}
+    [data-vzhled="obloha"] .kal-panel.kal-wx .kal-auta:not([hidden]){display:block !important;margin:10px 0 0;}
+    [data-vzhled="obloha"] .kal-wx .poc-karta{background:var(--card);}
+    [data-vzhled="obloha"] .kal-wx .poc-skutecna .poc-teplota{font-size:76px;}
+    [data-vzhled="obloha"] .kal-wx .poc-teploty{align-items:flex-end;}
+  }
+  [data-vzhled="obloha"] .kal-den{border:1px solid rgba(255,255,255,.16);border-radius:22px;}
+  /* Recept k tisku zůstává papír */
+  [data-vzhled="obloha"] .jid-tisk-okno{--navy:#2c3e50;--ink:44,62,80;--grey-text:#5b6b78;color-scheme:light;}
 </style>
 </head>
 <body>
+<div id="nebe" aria-hidden="true"></div>
 
 <div class="page-tabs-bar">
   <div class="page-tabs" id="pageTabs"></div>
@@ -3335,7 +3565,7 @@
     <div class="page">
       <!-- Jedna karta: nahoře 24 h a 7 dní vedle sebe, pod tím „odkud šla spotřeba“
            na dvou listech (24 h / 7 dní) -->
-      <div class="card stats-card prehled-karta">
+      <div class="card stats-card prehled-karta" id="prehledKarta">
         <div class="graph-title">Přehled spotřeby</div>
         <div class="prehled-tab">
           <span></span><b>24 h</b><b>7 dní</b>
@@ -4391,6 +4621,17 @@
         </div>
       </div>
 
+      <!-- Vzhled: jen barvy, rozložení i funkce jsou stejné. Každé zařízení má svůj. -->
+      <div class="card">
+        <div class="rezim-karta">
+          <div class="asst-log-title">Vzhled</div>
+          <div class="rezim-btns" id="vzhledBtns">
+            <button type="button" class="rezim-btn" data-vzhled-volba="svetly">Původní</button>
+            <button type="button" class="rezim-btn" data-vzhled-volba="obloha">Obloha</button>
+          </div>
+        </div>
+      </div>
+
       <!-- Záloha do souboru: data i aplikace (bez hesel a přihlášení) -->
       <button class="ne-zuzka sbal-btn jen-full" data-sbal="zaloha" type="button" aria-expanded="false">Záloha<i>▾</i></button>
       <div class="ne-zuzka card jen-full" id="zalohaKarta" data-sbal-obsah="zaloha">
@@ -4963,7 +5204,16 @@
 // ---------- Barvy spotřebičů (paleta 3 „Jemné tóny", výběr uživatele 25. 12. 2026) ----------
 // Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
 // modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
-const BARVY = { topeni: '#0a3a94', voda: '#2b9df0', voda2: '#9dd2fa', bazen: '#00b39b', solinator: '#00655a', auta: '#c4124f',
+// Vzhled (Nastavení → Vzhled): 'obloha' = tmavé sklo na nebi, jinak původní světlý. Přepnutí stránku načte znovu,
+// takže barvy grafů stačí vybrat jednou tady. INK = barva čar a popisků v grafech.
+const OBLOHA = (() => {
+  try { return (new URLSearchParams(location.search).get('vzhled') || localStorage.getItem('vzhled')) === 'obloha'; } catch { return false; }
+})();
+if (OBLOHA) document.documentElement.dataset.vzhled = 'obloha';
+const INK = OBLOHA ? '255,255,255' : '44,62,80', TEXT = OBLOHA ? '#ffffff' : '#2c3e50';
+const BARVY = OBLOHA ? { topeni: '#7da5ff', voda: '#5fcaff', voda2: '#a9e0ff', bazen: '#35e0c4', solinator: '#8ff0df', auta: '#ff6b95',
+  bmw: '#6aa8ff', bmwSv: '#a9ccff', vw: '#ffb060', vwSv: '#ffd9ae', sauna: '#ff8252', pracky: '#d29bff', klima: '#ffd75a', zbytek: '#c5d0dc',
+  pretok: '#c0e65a', baterie: '#56e391', sit: '#eef3f8' } : { topeni: '#0a3a94', voda: '#2b9df0', voda2: '#9dd2fa', bazen: '#00b39b', solinator: '#00655a', auta: '#c4124f',
   bmw: '#2f6fdb', bmwSv: '#a9c3f2', vw: '#f5933d', vwSv: '#fbd0a4', sauna: '#ff5a2b', pracky: '#b765ea', klima: '#ffbe0b', zbytek: '#8b9aac',
   pretok: '#9dc92f', baterie: '#1f9a55', sit: '#22303f' };
 // Totéž pro CSS (pruhy programu tepelného čerpadla, „ze sítě“ ve Spotřebě)
@@ -5094,12 +5344,18 @@ if (diagBtnEl) diagBtnEl.addEventListener('click', diagZkopiruj);
 // ---------- Sbalené přehledy ----------
 // Tlačítko schová skupinu karet. Stav se pamatuje v telefonu zvlášť pro každou
 // skupinu; výchozí je zavřeno, protože o to celé jde — zkrátit stránky.
+// Vzhled Obloha si sbalení pamatuje zvlášť: na iPadu má místo a přehledy jsou napoprvé otevřené
+const SBAL_KLIC = OBLOHA ? 'sbalenoOb:' : 'sbaleno:';
+const SBAL_OTEVRENE = ['sptabulka', 'odhad', 'klima', 'aqprogram', 'bazen', 'sauna', 'zavlaha'];
 function sbalStav(klic) {
-  try { return localStorage.getItem('sbaleno:' + klic) !== 'ne'; } catch { return true; }
+  let v = null;
+  try { v = localStorage.getItem(SBAL_KLIC + klic); } catch {}
+  if (v === null && OBLOHA && window.innerWidth >= 1000) return !SBAL_OTEVRENE.includes(klic);
+  return v !== 'ne';
 }
 
 function sbalNastav(klic, sbaleno) {
-  try { localStorage.setItem('sbaleno:' + klic, sbaleno ? 'ano' : 'ne'); } catch {}
+  try { localStorage.setItem(SBAL_KLIC + klic, sbaleno ? 'ano' : 'ne'); } catch {}
   for (const el of document.querySelectorAll(`[data-sbal-obsah="${klic}"]`)) el.hidden = sbaleno;
   // Karta časovače se nesbaluje celá — nastavené časovače zůstanou vidět
   for (const el of document.querySelectorAll(`[data-sbal-casovac="${klic}"]`)) el.classList.toggle('sbaleno', sbaleno);
@@ -5136,7 +5392,7 @@ function sbalPripoj() {
   for (const btn of document.querySelectorAll('.sbal-btn[data-sbal]')) {
     const klic = btn.dataset.sbal;
     sbalNastav(klic, sbalStav(klic));
-    btn.addEventListener('click', () => sbalNastav(klic, !sbalStav(klic)));
+    btn.addEventListener('click', () => { sbalNastav(klic, !sbalStav(klic)); if (OBLOHA) window.dispatchEvent(new Event('resize')); });
   }
 }
 
@@ -5186,6 +5442,7 @@ function rezimPresunTempAuto() {
   if (kotva && kotva.nextElementSibling !== karta) kotva.after(karta);
 }
 
+var obPripraveno = false;   // rozložení Oblohy se zakládá až na konci skriptu
 function pouzijRezim(novy) {
   if (novy === 'full') novy = 'lukas';
   if (novy && REZIMY[novy]) {
@@ -5215,6 +5472,7 @@ function pouzijRezim(novy) {
   bezpecne(renderTempAuto);
   bezpecne(rezimRenderTlacitka);
   bezpecne(rezimRenderRozvrh);
+  if (obPripraveno) bezpecne(oblohaRozloz);
   sliderWrap.scrollTo({ left: 0 });
 }
 
@@ -5626,7 +5884,7 @@ const PAN_WINDOW_MS = 24 * 60 * 60 * 1000;         // šířka okna zůstává d
 const PAN_MAX_BACK_MS = 4 * 24 * 60 * 60 * 1000;   // tak daleko sahají uložená data
 let PAN_RETURN_MS = 60000;                         // po minutě bez doteku zpátky na živo
 const PAN_PAD_L = 34, PAN_PAD_R = 8, PAN_PAD_T = 10, PAN_AXIS_H = 16, PAN_GAP = 10;
-const PAN_GREY = 'rgba(44,62,80,0.4)';
+const PAN_GREY = `rgba(${INK},0.4)`;
 
 // Nejbližší celá hodina dělitelná šesti po čase `t` (0:00 · 6:00 · 12:00 · 18:00).
 // Značky se tak drží skutečných hodin, ne okraje okna — po posunu prstem to pak
@@ -5674,7 +5932,7 @@ function makePanChart(canvas, opts) {
     ctx.textAlign = 'center';
     for (let t = panNextTick(start); t <= end; t += 6 * 3600000) {
       const pulnoc = new Date(t).getHours() === 0;
-      ctx.strokeStyle = pulnoc ? 'rgba(44,62,80,0.18)' : 'rgba(44,62,80,0.08)';
+      ctx.strokeStyle = pulnoc ? `rgba(${INK},0.18)` : `rgba(${INK},0.08)`;
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(x(t), PAN_PAD_T);
@@ -5708,7 +5966,7 @@ function makePanChart(canvas, opts) {
     }
 
     if (DOPREDU && now > start && now < end) {
-      ctx.fillStyle = '#2c3e50';
+      ctx.fillStyle = TEXT;
       ctx.fillRect(x(now) - 1, PAN_PAD_T, 2, telo - PAN_PAD_T);
     }
 
@@ -5771,7 +6029,7 @@ function makePanChart(canvas, opts) {
 // Název panelu vlevo nahoře uvnitř plochy (osa Y má vlevo svoje čísla)
 function panPopisek(ctx, g) {
   if (!g.label) return;
-  ctx.fillStyle = 'rgba(44,62,80,0.55)';
+  ctx.fillStyle = `rgba(${INK},0.55)`;
   ctx.textAlign = 'left';
   ctx.fillText(g.label, g.padL + 3, g.top + 9);
 }
@@ -5812,7 +6070,7 @@ function panOsaY(ctx, g, radky, y) {
 }
 
 function panNula(ctx, g, py) {
-  ctx.strokeStyle = 'rgba(44,62,80,0.12)';
+  ctx.strokeStyle = `rgba(${INK},0.12)`;
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(g.padL, py);
@@ -6012,7 +6270,7 @@ function panelBoilers(ctx, g) {
   const y = v => yr(Math.max(min, Math.min(max, v)));
   ctx.lineWidth = 1;
   for (const v of [15, 30, 45, 60, 75]) {
-    ctx.strokeStyle = 'rgba(44,62,80,0.06)';
+    ctx.strokeStyle = `rgba(${INK},0.06)`;
     ctx.beginPath();
     ctx.moveTo(g.padL, y(v));
     ctx.lineTo(g.padL + g.plotW, y(v));
@@ -7066,13 +7324,13 @@ function drawTimeline(canvas, legendEl, lanes, startHour, spanHours) {
   const tickStep = spanHours > 16 ? 6 : 4;
   for (let hh = startHour; hh <= lastHh; hh += tickStep) {
     const fx = x((hh - startHour) / spanHours);
-    ctx.strokeStyle = 'rgba(44,62,80,0.08)';
+    ctx.strokeStyle = `rgba(${INK},0.08)`;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(fx, padT);
     ctx.lineTo(fx, h - padB);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(44,62,80,0.4)';
+    ctx.fillStyle = `rgba(${INK},0.4)`;
     // Krajní popisky zarovnáme dovnitř, ať se u okraje neodseknou (dřív „24:0")
     ctx.textAlign = hh === startHour ? 'left' : (hh === lastHh ? 'right' : 'center');
     ctx.fillText(hh + ':00', fx, h - 4);
@@ -7081,7 +7339,7 @@ function drawTimeline(canvas, legendEl, lanes, startHour, spanHours) {
 
   days.forEach((day, d) => {
     const blockTop = padT + d * (dayBlockH + dayGap) + 8;
-    ctx.fillStyle = 'rgba(44,62,80,0.55)';
+    ctx.fillStyle = `rgba(${INK},0.55)`;
     ctx.textAlign = 'left';
     ctx.fillText(day.label, 2, blockTop + dayBlockH / 2 + 3);
 
@@ -7089,7 +7347,7 @@ function drawTimeline(canvas, legendEl, lanes, startHour, spanHours) {
       const y = blockTop + i * (laneH + laneGap) + laneH / 2;
       // Oddělovač skupin (spotřebiče / klimatizace) — jen tenká čára, žádná data
       if (lane.separator) {
-        ctx.strokeStyle = 'rgba(44,62,80,0.18)';
+        ctx.strokeStyle = `rgba(${INK},0.18)`;
         ctx.lineWidth = 1;
         ctx.lineCap = 'butt';
         ctx.beginPath();
@@ -7099,7 +7357,7 @@ function drawTimeline(canvas, legendEl, lanes, startHour, spanHours) {
         return;
       }
       // Slabá linka celé dráhy
-      ctx.strokeStyle = 'rgba(44,62,80,0.06)';
+      ctx.strokeStyle = `rgba(${INK},0.06)`;
       ctx.lineWidth = laneH;
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -7920,7 +8178,7 @@ function renderTahomaSvetla() {
     btns.className = 'power-buttons';
     for (const [popis, povel, trida] of [['ON', 'on', 'on-btn'], ['OFF', 'off', 'off-btn']]) {
       const btn = document.createElement('button');
-      btn.className = 'power-btn ' + trida;
+      btn.className = 'power-btn ' + trida + (OBLOHA && !b.onStateOdhad && b.onState === (povel === 'on') ? ' active-state' : '');
       btn.textContent = popis;
       btn.addEventListener('click', async () => {
         const ok = await blindCommand(b.deviceURL, povel, null, btn);
@@ -8105,13 +8363,14 @@ function renderBlinds() {
       const vse = blindsVseNaStrance(items);
       if (vse.length < 2) continue;
       const box = renderBlindsVseBox(vse);
+      if (OBLOHA && kresli.size > 1) box.querySelector('.blind-room-title').textContent = 'Všechny žaluzie ' + (listEl === blindsList1El ? 'dole' : 'nahoře');
       listEl.prepend(box);
     }
   }
 
   // V dětském režimu zůstává druhá stránka schovaná bez ohledu na obsah —
   // ten jeden pokoj se vejde na první
-  zobrazBlindsSlide2(!!(blindsList2El && blindsList2El.children.length) && !rezimPokoj());
+  zobrazBlindsSlide2(!OBLOHA && !!(blindsList2El && blindsList2El.children.length) && !rezimPokoj());
 }
 
 async function loadBlinds() {
@@ -8203,7 +8462,14 @@ function renderBlindTimerDevices() {
     const sel = card.querySelector('.bt-device');
     const prev = sel.value;
     sel.textContent = '';
-    for (const o of blindTimerOptions(page)) {
+    // Vzhled Obloha má žaluzie na jedné stránce: nabídka je dohromady, hromadná volba zvlášť i celá
+    let volby = blindTimerOptions(page);
+    if (OBLOHA && !rezimPokoj()) {
+      const [a, b] = [blindTimerOptions(1), blindTimerOptions(2)].map(v => v.filter(o => o.label !== 'Všechny žaluzie'));
+      const vse = (v, label) => (v.length > 1 ? [{ value: v.map(o => o.value).join('|'), label }] : []);
+      volby = [...a, ...b, ...(a.length && b.length ? [...vse(a, 'Všechny dole'), ...vse(b, 'Všechny nahoře')] : []), ...vse([...a, ...b], 'Všechny žaluzie')];
+    }
+    for (const o of volby) {
       const opt = document.createElement('option');
       opt.value = o.value;
       opt.textContent = o.label;
@@ -8780,7 +9046,7 @@ function renderAirconChart() {
   const start = now - AIRCON_CHART_HOURS * 60 * 60 * 1000;
   const pts = pruneAirconHistory(airconHistory);
   const series = airconChartSeries(pts);
-  const grey = 'rgba(44,62,80,0.4)';
+  const grey = `rgba(${INK},0.4)`;
   ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
 
   if (airconChartLegendEl) {
@@ -8818,7 +9084,7 @@ function renderAirconChart() {
   ctx.lineWidth = 1;
   ctx.textAlign = 'right';
   for (let v = min; v <= max; v += step) {
-    ctx.strokeStyle = 'rgba(44,62,80,0.06)';
+    ctx.strokeStyle = `rgba(${INK},0.06)`;
     ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(w - padR, y(v)); ctx.stroke();
     ctx.fillStyle = grey;
     ctx.fillText(v + '°', padL - 4, y(v) + 3);
@@ -8858,7 +9124,7 @@ function renderAirconChart() {
     prevY = ly;
     // Text v barvě písma, ne v barvě řady — oranžová a tyrkysová jsou proti bílé
     // slabě čitelné. Identitu nese blízkost ke konci křivky a legenda.
-    ctx.fillStyle = 'rgba(44,62,80,0.75)';
+    ctx.fillStyle = `rgba(${INK},0.75)`;
     ctx.fillText(o.last.v.toFixed(1).replace('.', ',') + '°', w - padR + 4, ly + 3);
   }
 }
@@ -9681,9 +9947,12 @@ function renderAircon() {
     offBtn.className = 'blind-btn blind-btn-txt';
     offBtn.textContent = 'OFF';
     offBtn.addEventListener('click', () => airconSet(d.guid, { power: 'off' }, offBtn));
-    btns.appendChild(onBtn);
-    btns.appendChild(sp);
-    btns.appendChild(offBtn);
+    if (OBLOHA) {   // jeden přepínač jako u relé
+      btns.className = 'power-buttons';
+      onBtn.className = 'power-btn on-btn' + (d.power === true ? ' active-state' : '');
+      offBtn.className = 'power-btn off-btn' + (d.power === false ? ' active-state' : '');
+      btns.append(onBtn, offBtn);
+    } else btns.append(onBtn, sp, offBtn);
 
     row.appendChild(info);
     row.appendChild(btns);
@@ -11133,9 +11402,9 @@ function panelWbLanes(ctx, g) {
     const laneH = radek.h || 15;
     // Název uvnitř pruhu vlevo: na prázdném tmavě, na barvě bíle
     const popis = () => { ctx.textAlign = 'left'; ctx.fillText(radek.label, g.padL + 4, yTop + laneH / 2 + 3.2); };
-    ctx.fillStyle = 'rgba(44,62,80,0.06)';
+    ctx.fillStyle = `rgba(${INK},0.06)`;
     ctx.fillRect(g.padL, yTop, g.plotW, laneH);
-    ctx.fillStyle = 'rgba(44,62,80,0.85)';
+    ctx.fillStyle = `rgba(${INK},0.85)`;
     popis();
     for (const sg of radek.segs) {
       const from = Math.max(sg.from, g.start);
@@ -11151,7 +11420,7 @@ function panelWbLanes(ctx, g) {
       ctx.fillRect(x1, yTop, sirka, laneH);
       ctx.globalAlpha = 1;
       // Šedý STOP i průsvitný výhled jsou světlé → text tam zůstává tmavý
-      ctx.fillStyle = sg.svetly || sg.vyhled ? 'rgba(44,62,80,0.85)' : 'rgba(255,255,255,0.95)';
+      ctx.fillStyle = sg.svetly || sg.vyhled ? `rgba(${INK},0.85)` : 'rgba(255,255,255,0.95)';
       popis();
       ctx.restore();
     }
@@ -11177,7 +11446,7 @@ function renderWbModeLegend() {
 // ---------- Režimy wallboxu: barvy, dráhy a jejich historie ----------
 
 // FAST je červený (bere ze sítě), oranžová zbyla na dráhu „připojeno"
-const WB_MODE_COLORS = { plugged: BARVY.bmwSv, bmw: BARVY.bmw, vw: BARVY.vw, bmwOn: BARVY.bmwSv, vwOn: BARVY.vwSv, fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: 'rgba(44,62,80,0.35)' };
+const WB_MODE_COLORS = { plugged: BARVY.bmwSv, bmw: BARVY.bmw, vw: BARVY.vw, bmwOn: BARVY.bmwSv, vwOn: BARVY.vwSv, fast: '#c0392b', green: '#27ae60', eco: '#3498db', stop: `rgba(${INK},0.35)` };
 const wbModeLegendEl = document.getElementById('wbModeLegend');
 let wbModeHistoryData = [];
 
@@ -12630,7 +12899,7 @@ const SP_DILY = [
 ];
 // `loni` = pod číslem srovnání se stejným měsícem loni; `fmt` = jiný než kWh formát
 const SP_SLOUPCE = [
-  { k: 'celkova', popis: 'Celková', barva: '#2c3e50', loni: true, sk: 'sp' },
+  { k: 'celkova', popis: 'Celková', barva: TEXT, loni: true, sk: 'sp' },
   { k: 'bazen', popis: 'Bazén', barva: BARVY.bazen, sk: 'sp' },
   { k: 'sauna', popis: 'Sauna', barva: BARVY.sauna, sk: 'sp' },
   { k: 'auto', popis: 'Auto', barva: BARVY.auta, sk: 'sp' },
@@ -12658,6 +12927,10 @@ function spBarvaTextu(hex) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
   };
   let t = slozky;
+  if (OBLOHA) {   // tmavý podklad → barvu naopak zesvětlit
+    for (let k = 0; k < 0.8 && jas(t) < 0.42; k += 0.04) t = slozky.map(x => Math.round(x + (255 - x) * k));
+    return 'rgb(' + t.join(',') + ')';
+  }
   for (let k = 1; k > 0.3 && 1.05 / (jas(t) + 0.05) < 4.3; k -= 0.02) t = slozky.map(x => Math.round(x * k));
   return 'rgb(' + t.join(',') + ')';
 }
@@ -12735,7 +13008,8 @@ function spZmenaHtml(z) {
 // Celá obrazovka jen na širokém displeji; na telefonu je stránka celá i tak
 function spCelaObrazovka(zap) {
   const byla = document.body.classList.contains('sp-cela');
-  const ma = !!zap && sirokyDisplej();
+  // Vzhled Obloha má na iPadu každou stránku přes celou šířku, zvláštní okno nepotřebuje
+  const ma = !!zap && sirokyDisplej() && !OBLOHA;
   if (byla === ma) return;
   document.body.classList.toggle('sp-cela', ma);
   bezpecne(renderSpotreba);     // graf si přepočítá šířku sloupců
@@ -13002,7 +13276,7 @@ function renderSpotreba() {
     for (let i = 0; i <= 4; i++) {
       const y = krok * i;
       const yy = H - dole - i / 4 * vyska;
-      svg += '<line x1="0" x2="' + pas + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(44,62,80,0.08)"/>';
+      svg += '<line x1="0" x2="' + pas + '" y1="' + yy + '" y2="' + yy + '" stroke="rgba(' + INK + ',0.08)"/>';
       osaL += '<text x="' + (vlevo - 3) + '" y="' + (yy + 3) + '" text-anchor="end">' + (y >= 1000 ? (y / 1000).toFixed(1).replace('.', ',') + 'k' : y) + '</text>';
       osaP += '<text x="3" y="' + (yy + 3) + '" class="sp-t">' + (tMin + i * 10) + '°</text>';
     }
@@ -13037,10 +13311,10 @@ function renderSpotreba() {
         + (mm === 1 ? String(rok) : SP_MES_ZKR[mm - 1]) + '</text>';
     });
     if (body.length > 1) {
-      svg += '<polyline class="sp-teplota" fill="none" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="3 2" points="'
+      svg += '<polyline class="sp-teplota" fill="none" stroke="' + (OBLOHA ? '#ff9d93' : '#c0392b') + '" stroke-width="1.5" stroke-dasharray="3 2" points="'
         + body.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ') + '"/>';
     }
-    svg += body.map(([x, y]) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="#c0392b"/>').join('');
+    svg += body.map(([x, y]) => '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="1.8" fill="' + (OBLOHA ? '#ff9d93' : '#c0392b') + '"/>').join('');
     svg += '</svg>';
     grafEl.className = 'sp-graf';
     grafEl.innerHTML = '<div class="sp-graf-obal">' + osa(vlevo, osaL) + '<div class="sp-graf-posun" id="spGrafPosun">' + svg + '</div>'
@@ -13452,11 +13726,13 @@ async function kamZUlozeneho() {
 }
 let tedDomaKlic = '';
 function renderTedDoma() {
-  const el = document.getElementById('tedDoma');
-  if (!el) return;
   const v = tedDoma(), klic = JSON.stringify(v);
   if (klic === tedDomaKlic) return;
   tedDomaKlic = klic;
+  // Na Ovládání, ve vzhledu Obloha i v kalendáři iPadu
+  for (const id of ['tedDoma', 'kalTed']) {
+  const el = document.getElementById(id);
+  if (!el) continue;
   el.hidden = !v.length;
   el.replaceChildren(...v.map(x => {
     const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : ''));
@@ -13469,13 +13745,14 @@ function renderTedDoma() {
     b.addEventListener('click', () => (x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam)));
     return b;
   }));
+  }
 }
 setInterval(() => { if (!document.hidden) bezpecne(renderTedDoma); }, 15000);
 
 // ---------- Co dům udělá (karta na Ovládání) ----------
 // Plán počítá server (/api/plan); appka se ptá, jen když je karta vidět, nejvýš po 5 min.
-const PLAN_BARVY = { zaluzie: '#7d8fa1', obeh: '#5bb8c9', topeni: BARVY.topeni, voda: BARVY.voda, bazen: BARVY.bazen, tv: '#e0699a', rele: '#4d5b69',
-  klima: BARVY.klima, sauna: BARVY.sauna, auto: BARVY.bmw, cesta: '#1f3a5f', popelnice: '#8a6d4b' };
+const PLAN_BARVY = { zaluzie: '#7d8fa1', obeh: '#5bb8c9', topeni: BARVY.topeni, voda: BARVY.voda, bazen: BARVY.bazen, tv: '#e0699a', rele: OBLOHA ? '#c5d0dc' : '#4d5b69',
+  klima: BARVY.klima, sauna: BARVY.sauna, auto: BARVY.bmw, cesta: OBLOHA ? '#ffffff' : '#1f3a5f', popelnice: '#8a6d4b' };
 let planZitra = null;            // null = ještě nevybráno
 let planData = null;
 let planKdy = 0;
@@ -13593,22 +13870,35 @@ function procOtevri(co) {
   const log = document.getElementById('procLog');
   log.hidden = !radky.length;
   log.replaceChildren(...radky.map(e => { const r = termEl('div'); r.appendChild(termEl('b', '', fmtSolTime(e.t))); r.appendChild(document.createTextNode(' ' + e.msg.replace(/^[^:]+: /, ''))); return r; }));
+  // Přepínač umí jen opačný stav. Poslat znovu ten samý (třeba podržet zapnuté i proti automatice) jde tady.
+  let tl = document.querySelector('#procOkno .ob-proc');
+  if (OBLOHA && !tl) { tl = termEl('div', 'ob-proc'); document.getElementById('procLog').after(tl); }
+  if (tl) tl.replaceChildren(...(devices[co] && !document.body.classList.contains('locked') ? [['Zapnout', devices[co].onBtn[0]], ['Vypnout', devices[co].offBtn[0]]] : [])
+    .filter(([, b]) => b && !b.disabled).map(([text, b]) => {
+      const t = termEl('button', '', text);
+      t.type = 'button';
+      t.addEventListener('click', () => { document.getElementById('procOkno').hidden = true; b.click(); });
+      return t;
+    }));
   document.getElementById('procOkno').hidden = false;
 }
 document.getElementById('procZavri').addEventListener('click', () => { document.getElementById('procOkno').hidden = true; });
 document.getElementById('procOkno').addEventListener('click', e => { if (e.target.id === 'procOkno') e.target.hidden = true; });
 let procStisk = null;
+// Dlaždice světla je sama tlačítko: po podržení se nesmí i přepnout
+let procKlik = false;
+document.addEventListener('click', e => { if (procKlik && OBLOHA && e.target.closest('.light-cell')) { e.stopPropagation(); e.preventDefault(); } procKlik = false; }, true);
 const procZrus = () => { if (procStisk) { clearTimeout(procStisk.timer); procStisk = null; } };
 document.addEventListener('pointerdown', e => {
-  procZrus();
-  const r = e.target.closest && e.target.closest('.shelly-row');
+  procZrus(); procKlik = false;
+  const r = e.target.closest && (e.target.closest('.shelly-row') || (OBLOHA && e.target.closest('.light-cell')));
   const co = r && procCo(r);
   if (!co) return;
-  procStisk = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { procStisk = null; bezpecne(() => procOtevri(co)); }, 500) };
+  procStisk = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { procStisk = null; procKlik = true; bezpecne(() => procOtevri(co)); }, 500) };
 });
 document.addEventListener('pointermove', e => { if (procStisk && Math.hypot(e.clientX - procStisk.x, e.clientY - procStisk.y) > 10) procZrus(); });
 for (const u of ['pointerup', 'pointercancel']) document.addEventListener(u, procZrus);
-document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.shelly-row')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest(OBLOHA ? '.shelly-row, .light-cell' : '.shelly-row')) e.preventDefault(); });
 
 // ---------- Kam mizí proud v domě (Spotřeba) ----------
 function renderDum(o) {
@@ -13761,7 +14051,7 @@ async function setAway(on) {
 // protanopie, tritanopie) přes všechny dvojice — nejtěsnější vyšla ΔE 22,5
 // (modrá vs fialová při deuteranopii). Dřív si tu růžová s tyrkysovou byly pro
 // deuteranopii prakticky rovné (ΔE 1,4) a čtyři křivky přes sebe se nedaly rozeznat.
-const ROOM_COLORS = {
+const ROOM_COLORS = OBLOHA ? { obyvak: '#ffd75a', loznice: '#5fcaff', elenka: '#ff9ccb', miky: '#7ff0ac' } : {
   loznice: '#27ae60',   // zelená
   miky:    '#2f80ed',   // modrá
   elenka:  '#e0559f',   // růžová
@@ -14283,7 +14573,7 @@ function renderPvChart() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
 
-  const grey = 'rgba(44,62,80,0.45)';
+  const grey = `rgba(${INK},0.45)`;
   ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
 
   // Legenda (u dvou sérií povinná)
@@ -14330,7 +14620,7 @@ function renderPvChart() {
   ctx.textAlign = 'right';
   for (const frac of [0, 0.5, 1]) {
     const v = max * frac;
-    ctx.strokeStyle = 'rgba(44,62,80,0.07)';
+    ctx.strokeStyle = `rgba(${INK},0.07)`;
     ctx.beginPath(); ctx.moveTo(padL, y(v)); ctx.lineTo(w - padR, y(v)); ctx.stroke();
     ctx.fillStyle = grey;
     ctx.fillText(Math.round(v), padL - 4, y(v) + 3);
@@ -14354,7 +14644,7 @@ function renderPvChart() {
     // Procento — bez znaku „%" (ten je v popisku průměru), jinak by se čísla slévala.
     // V textové barvě, ne v barvě série.
     ctx.font = '600 9px -apple-system, BlinkMacSystemFont, sans-serif';
-    ctx.fillStyle = 'rgba(44,62,80,0.8)';
+    ctx.fillStyle = `rgba(${INK},0.8)`;
     ctx.fillText(Math.round(pcts[i]), cx, baseY + 24);
   });
 }
@@ -14959,7 +15249,7 @@ function applySnapshot(snap) {
   if ('aquareaProgramStav' in snap) aqProgramStav = snap.aquareaProgramStav || null;
   if (snap.aquareaProgram) bezpecne(() => { aqProgramData = snap.aquareaProgram; renderAqProgram(); });
   if (snap.pocasiPoloha && Number.isFinite(snap.pocasiPoloha.lat)) bezpecne(() => { pocasiPoloha = snap.pocasiPoloha; });
-  if ('pocasiDnes' in snap) bezpecne(() => { pocasiDnesData = snap.pocasiDnes || null; renderKalDen(); });
+  if ('pocasiDnes' in snap) bezpecne(() => { pocasiDnesData = snap.pocasiDnes || null; renderNebe(); renderKalDen(); });
   bezpecne(() => renderAutomation(snap.autoMode || (snap.autoEnabled === false ? 'off' : 'on')));
   maybeRestoreAutoMode();
   bezpecne(() => renderStore(snap.store));
@@ -15382,7 +15672,7 @@ function connectStream() {
   });
   es.addEventListener('pocasiDnes', e => {
     const p = JSON.parse(e.data).pocasiDnes || null;
-    bezpecne(() => { pocasiDnesData = p; renderKalDen(); });
+    bezpecne(() => { pocasiDnesData = p; renderNebe(); renderKalDen(); });
   });
   es.addEventListener('assistantLog', e => {
     renderAssistantLog(JSON.parse(e.data).log || []);
@@ -15930,6 +16220,7 @@ function updateDots() {
   if (kalPanelEl && !kalPanelEl.hidden) {
     pageTabsEl.querySelectorAll('.page-tab:not(.page-tab-kal)').forEach(t => t.classList.remove('active'));
     bezpecne(pripZalozkaObnov);
+    if (obPripraveno) bezpecne(renderNebe);
     return;
   }
   if (!sliderWrap.clientWidth) return;
@@ -15947,6 +16238,7 @@ function updateDots() {
   const active = stranky[prvni];
   if (active && !kalOtevreny) active.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
   bezpecne(pripZalozkaObnov);
+  if (obPripraveno) bezpecne(renderNebe);
 }
 
 // ---------- Připomínky ----------
@@ -16675,6 +16967,7 @@ function kalAutoIkona(jm) {
   svg.appendChild(p);
   return svg;
 }
+let kalAutaKarty = [];
 let kalAutaKlic = '';
 function renderKalAuta() {
   const obal = document.getElementById('kalAuta');
@@ -16705,6 +16998,7 @@ function renderKalAuta() {
     { foto: '/vw.webp', nazev: 'VW Multivan', udaje: vw,
       stare: !!(a && !autoData.zive), id: 'vwKarta', stoji: parkStoji('vw') }
   ];
+  kalAutaKarty = karty;
   // Beze změny se nepřekresluje (volá se s každým měřením, fotky by problikávaly)
   const klic = JSON.stringify(karty);
   if (klic === kalAutaKlic && obal.children.length) return;
@@ -18705,7 +18999,11 @@ let kalPrehledZap = false;       // místo denního pohledu přehled 14 dní
 // při pohledu na zeď pozná Elenčina událost stejně rychle jako tam. Barva z iCloudu
 // je až záloha: u sdílených kalendářů ji vrací podle toho, kdo je sdílí, takže se
 // s tím, co je vidět na telefonu, často míjí.
-const KAL_BARVY = {
+// Vzhled Obloha: plné světlé barvy s tmavým písmem (vybraný návrh)
+const KAL_BARVY = OBLOHA ? {
+  'family': '#7ee0a5', 'miki': '#ffc078', 'elenka': '#c9b2ff', 'zuzka': '#f5a3d3', 'zuzka škola': '#ffc2cf',
+  'lukáš': '#a9d0ff', 'lukas': '#a9d0ff', 'flying': '#8fbdff'
+} : {
   'family': '#ffd60a',
   // Miki podle výřezu z Kalendáře v iPhonu (proužek, výplň i písmo)
   'miki': '#3b8b25',
@@ -18719,7 +19017,7 @@ const KAL_BARVY = {
 };
 // Ručně doladěné písmo k barvě kalendáře (podle vzoru z telefonu). Ostatní
 // kalendáře si ho dopočítají přes kalCitelna.
-const KAL_TEXT = {
+const KAL_TEXT = OBLOHA ? {} : {
   '#3b8b25': { nazev: '#1f4215', cas: '#2d651d', alfa: 0.15 }
 };
 const KAL_NAHRADNI = ['#3b82c4', '#e5534b', '#7a9e2f', '#7d5fd6', '#e8a13a', '#18a999'];
@@ -18730,7 +19028,7 @@ function kalBarva(kal, i) {
 // Barva jedné události. Většinou je to barva sloupce; události ze slitých
 // kalendářů (Flying u Lukáše, Škola u Zuzky) mají barvu svého původního kalendáře.
 // Cestu do práce zapisuje do Flying appka sama: modře a šrafovaně, ať se od služeb liší
-const KAL_CESTA = '#2f6fdb';
+const KAL_CESTA = OBLOHA ? '#6aa8ff' : '#2f6fdb';
 function kalSrafa(barva, a1, a2) {
   return `repeating-linear-gradient(135deg, ${kalSvetle(barva, a1)} 0 5px, ${kalSvetle(barva, a2)} 5px 10px)`;
 }
@@ -18747,7 +19045,8 @@ function kalBarvaU(u, kal, i) {
 // na tom světlém podkladu, ne na kartě.
 function kalCitelna(hex, alfa) {
   const m = String(hex || '').match(/^#?([0-9a-f]{6})$/i);
-  if (!m) return '#2c3e50';
+  if (!m) return TEXT;
+  if (OBLOHA) return alfa ? '#14243a' : spBarvaTextu('#' + m[1]);     // na výplni tmavé písmo, na skle světlá barva
   const n = parseInt(m[1], 16);
   let slozky = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   const a = alfa || 0;
@@ -18763,7 +19062,8 @@ function kalCitelna(hex, alfa) {
 // barvu — na pěti sloupcích vedle sebe je plocha syté barvy nečitelná.
 function kalSvetle(hex, alfa) {
   const m = String(hex || '').match(/^#?([0-9a-f]{6})$/i);
-  if (!m) return `rgba(44,62,80,${alfa})`;
+  if (!m) return `rgba(${INK},${alfa})`;
+  if (OBLOHA) return spBarvaTextu('#' + m[1]).replace('rgb(', 'rgba(').replace(')', ',' + (alfa < 0.1 ? 0.6 : 0.95) + ')');
   const n = parseInt(m[1], 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alfa})`;
 }
@@ -18952,6 +19252,53 @@ function pocasiIkona(kod, noc) {
   else if (k === 801 || k === 802) obsah = '<g transform="translate(-3 -4) scale(0.8)">' + (noc ? mesic : slunce) + '</g>' + mrak(1, 1);
   else obsah = mrak(0, -1);
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${obsah}</svg>`;
+}
+
+// Vzhled Obloha: nebe za celou appkou podle počasí a slunce. Nic se nehýbe (iPad svítí 24/7).
+const NEBE = { snih: 'linear-gradient(#4b6582,#738ba4 60%,#8a9dae)', den: 'linear-gradient(#1f5fa8,#3f86c8 55%,#6fa3cc)', usvit: 'linear-gradient(#232a5c,#6b4275 50%,#b85f4e 88%,#c9784f)',
+  noc: 'linear-gradient(#050a18,#101b38 55%,#1d2d50)', mraky: 'linear-gradient(#40607f,#5c7d9b 58%,#6f8ba3)', dest: 'linear-gradient(#333f4f,#4c5c6d 58%,#5f6f7f)' };
+// Každá stránka má svou oblohu (návrh, který uživatel vybral); Kalendář/WX ukazuje skutečné počasí a denní dobu
+const NEBE_STRANKY = { 'FVE': 'snih', 'Spotřeba': 'den', 'Klima': 'usvit', 'Žaluzie': 'noc', 'Ovládání': 'snih', 'Auta/Wallbox': 'den', 'Bazén': 'usvit', 'Sauna': 'noc',
+  'Závlaha': 'snih', 'Kamery': 'den', 'Připomínky': 'usvit', 'Recepty/Nákup': 'snih', 'Log/Nastavení': 'den' };
+function nebeDruh(p, now = Date.now()) {
+  const v = p && p.vychodMs, z = p && p.zapadMs, KRAJ = 45 * 60000, h = new Date(now).getHours(), k = Number(p && p.ted && p.ted.kod);
+  if (v && z) {
+    if (Math.abs(now - v) < KRAJ || Math.abs(now - z) < KRAJ) return 'usvit';
+    if (now < v || now > z) return 'noc';
+  } else if (h < 7 || h >= 19) return 'noc';
+  if (k >= 600 && k < 700) return 'snih';
+  if (k >= 200 && k < 600) return 'dest';
+  return k >= 700 && k !== 800 && k !== 801 && k !== 802 ? 'mraky' : 'den';
+}
+let nebeKlic = '';
+function renderNebe() {
+  const el = document.getElementById('nebe');
+  if (!OBLOHA || !el) return;
+  const kal = kalPanelEl && !kalPanelEl.hidden, tab = !kal && pageTabsEl && pageTabsEl.querySelector('.page-tab.active:not(.page-tab-kal)');
+  const d = (tab && NEBE_STRANKY[tab.textContent]) || nebeDruh(pocasiDnesData);
+  if (d === nebeKlic) return;
+  nebeKlic = d;
+  document.querySelector('meta[name="theme-color"]').content = NEBE[d].match(/#\w{6}/)[0];
+  const tecky = (n, vyska, r, a) => Array.from({ length: n }, (_, i) => `<circle cx="${i * 37 % 100}%" cy="${i * 53 % vyska}%" r="${r + i % 3 * r * 0.5}" fill="#fff" opacity="${a + i % 4 * 0.1}"/>`).join('');
+  // Nová obloha se prolne přes starou
+  const v = termEl('div', 'nebe-vrstva');
+  v.style.background = NEBE[d];
+  v.innerHTML = d === 'snih' ? '<svg>' + tecky(50, 100, 1.6, 0.35) + '</svg>' : d === 'noc' ? '<svg>' + tecky(60, 70, 0.7, 0.35) + '</svg>'
+    : d === 'den' ? '<svg><circle cx="88%" cy="6%" r="190" fill="#fff" opacity=".10"/><circle cx="88%" cy="6%" r="95" fill="#ffe9a8" opacity=".35"/></svg>' : '';
+  const stare = [...el.children];
+  el.appendChild(v);
+  setTimeout(() => stare.forEach(x => x.remove()), 700);
+}
+bezpecne(renderNebe);
+setInterval(() => bezpecne(renderNebe), 5 * 60000);
+for (const b of document.querySelectorAll('[data-vzhled-volba]')) {
+  const obloha = b.dataset.vzhledVolba === 'obloha';
+  b.classList.toggle('aktivni', obloha === OBLOHA);
+  b.addEventListener('click', () => {
+    if (obloha === OBLOHA) return;
+    try { localStorage.setItem('vzhled', b.dataset.vzhledVolba); } catch {}
+    location.replace(location.pathname);
+  });
 }
 
 // Pozadí podle počasí, jako v appce Počasí
@@ -19162,11 +19509,13 @@ function renderKalDen() {
   // Poslední platný začátek je předposlední den — ať je vpravo pořád co ukázat
   // S počasím vpravo je vlevo jen jeden den → dá se dolistovat až na poslední
   const sPocasim = kalPocasiVidet();
-  kalDenIndex = Math.max(0, Math.min(kalDenIndex, dny.length - (sPocasim ? 1 : 2)));
+  // Vzhled Obloha: počasí je v pruhu nahoře, takže se vedle dneška vejde i zítřek
+  const dvaDny = !sPocasim || (OBLOHA && kalSirokyDisplej());
+  kalDenIndex = Math.max(0, Math.min(kalDenIndex, dny.length - (sPocasim && !dvaDny ? 1 : 2)));
   // Počasí: na iPadu vpravo místo zítřka (dopoledne samo, jinak ze záložky),
   // na telefonu místo celého kalendáře
   const pocasi = kalPocasiVidet();
-  const vidim = pocasi ? dny.slice(kalDenIndex, kalDenIndex + 1) : dny.slice(kalDenIndex, kalDenIndex + 2);
+  const vidim = dny.slice(kalDenIndex, kalDenIndex + (dvaDny ? 2 : 1));
   if (kalDenTeloEl) kalDenTeloEl.classList.toggle('s-pocasim', pocasi);
   if (kalPanelEl) kalPanelEl.classList.toggle('kal-wx', pocasi);
   const zalozkaKal = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
@@ -19180,7 +19529,7 @@ function renderKalDen() {
   if (kalAutaEl) { kalAutaEl.hidden = !pocasi; if (pocasi) renderKalAuta(); }
   if (window.kameryPruh) window.kameryPruh(pocasi);
   if (kalPrevBtn) kalPrevBtn.disabled = kalDenIndex <= 0;
-  if (kalNextBtn) kalNextBtn.disabled = kalDenIndex >= dny.length - (pocasi ? 1 : 2);
+  if (kalNextBtn) kalNextBtn.disabled = kalDenIndex >= dny.length - (dvaDny ? 2 : 1);
   kalMrizkaEl.textContent = '';
   const N = Math.max(1, kalendare.length);
   const sloupcu = String(N * Math.max(1, vidim.length));
@@ -19189,16 +19538,16 @@ function renderKalDen() {
   // uprostřed nad svým dnem (prázdná buňka vlevo je nad časovou osou)
   if (kalDenNazevEl) {
     kalDenNazevEl.textContent = '';
-    kalDenNazevEl.style.setProperty('--sloupcu', pocasi ? '2' : sloupcu);
+    kalDenNazevEl.style.setProperty('--sloupcu', dvaDny ? sloupcu : '2');
     kalDenNazevEl.appendChild(document.createElement('span'));
     vidim.forEach((den, j) => {
       const h = document.createElement('div');
       h.className = 'kal-den-hlava' + (kalDenIndex + j === 0 ? ' dnes' : '');
       h.textContent = kalNadpisDne(den, kalDenIndex + j);
-      h.style.gridColumn = `span ${pocasi ? 1 : N}`;
+      h.style.gridColumn = `span ${dvaDny ? N : 1}`;
       kalDenNazevEl.appendChild(h);
     });
-    if (pocasi) {
+    if (!dvaDny) {
       const h = document.createElement('div');
       h.className = 'kal-den-hlava';
       // Odkud data jsou — ať je na první pohled vidět, když Open-Meteo vypadne
@@ -19784,6 +20133,8 @@ function kalOtevri(otevrit) {
     kalPanelEl.classList.add('kal-panel-prichod');
   }
   sliderWrap.style.display = otevrit ? 'none' : '';
+  // Grafy kreslené pod kalendářem neznaly šířku — ve třech sloupcích by zůstaly roztažené
+  if (OBLOHA && !otevrit && zmena) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   const zalozka = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
   if (zalozka) zalozka.classList.toggle('active', otevrit);
   if (otevrit) renderKalendar();
@@ -20099,7 +20450,7 @@ function nocPrepni(ano, now = Date.now()) {
   } else {
     nocEl.hidden = true;
     const telo = document.getElementById('kalDenTelo');
-    if (kam && telo) telo.insertBefore(kam, document.getElementById('kalAuta'));
+    if (kam && telo) document.getElementById('kalAuta').before(kam);
     if (window.kameryPruh) window.kameryPruh(kalPocasiVidet());
   }
 }
@@ -20734,6 +21085,182 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   // Jen zjistit, jestli kartu ukázat (malý dotaz, až appka naběhne)
   setTimeout(() => infoNacti(infoBtn.getAttribute('aria-expanded') === 'true'), 8000);
 })();
+
+// ---------- Vzhled Obloha: rozložení ----------
+// Hlavní věta nad každou stránkou a na iPadu tři sloupce. Nic se nekreslí podruhé: karty jsou
+// tytéž prvky (i s tlačítky a posluchači), jen se přeskládají podle tabulky. Karta, která v tabulce
+// není, se neztratí — zůstane na konci stránky. Kotva = id čehokoli v kartě, nebo `sbal:klíč`.
+const OB_ROZLOZENI = {
+  'FVE': [[0, 'fveValue'], [1, 'fveChart'], [1, 'timelineChart'], [0, 'boiler1Temp'], [0, 'prodCard'], [2, 'sbal:odhad'], [2, 'refreshBtn']],
+  'Spotřeba': [[0, 'prehledKarta'], [1, 'spGraf'], [2, 'dumKarta'], [1, 'spSouhrn'], [2, 'sbal:mesicni'], [3, 'sbal:sptabulka']],
+  'Klima': [[1, 'airconList'], [2, 'aquareaBox'], [0, 'tempAutoCard'], [0, 'sbal:klima'], [2, 'sbal:aqprogram'], [1, 'timerList']],
+  'Žaluzie': [[0, 'blindsList1'], [1, 'blindsList2'], [2, 'sbal:casovac-zaluzie1'], [2, 'sbal:rozvrh']],
+  'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [1, 'autoCard'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
+    [0, 'nukiCard'], [0, 'relayTimerList']],
+  'Auta/Wallbox': [[0, 'i5Karta'], [1, 'wbPower'], [1, 'wbChart'], [0, 'vwKarta'], [2, 'nabKarta'], [2, 'gsKarta']],
+  'Bazén': [[0, 'heatpumpCard'], [1, 'poolOnBtn'], [0, 'lightBazenOnBtn2'], [0, 'bazenVodaKarta'], [2, 'sbal:bazen'], [2, 'sbal:solinator']],
+  'Sauna': [[0, 'huumTopeniCard'], [1, 'huumTemp'], [1, 'huumTimerCard'], [1, 'huumVypnoutCard'], [2, 'saunaPower'], [2, 'huumStatusCard'], [2, 'sbal:sauna']],
+  'Závlaha': [[0, 'zavlahaStav'], [1, 'zavlahaZony'], [2, 'sbal:zavlaha']],
+  'Připomínky': [[0, 'pripSeznam'], [1, 'termBlizkeKarta'], [2, 'sbal:terminy']],
+  'Recepty/Nákup': [[0, 'jidKarta'], [1, 'nakupForm']],
+  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [2, 'sbal:tvrozvrh']]
+};
+const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
+const obSiroko = window.matchMedia('(min-width: 1000px)');
+
+function oblohaRozloz() {
+  if (!OBLOHA) return;
+  const siroko = obSiroko.matches && rezimApky === 'full';
+  for (const slide of sliderWrap.querySelectorAll('.slide')) {
+    const page = slide.querySelector('.page'), plan = OB_ROZLOZENI[slide.dataset.title];
+    if (!slide.querySelector(':scope > .ob-hl')) page.before(termEl('div', 'ob-hl'));
+    for (const s of page.querySelectorAll(':scope > .ob-sl')) s.replaceWith(...s.childNodes);
+    page.classList.toggle('ob-sloupce', siroko && !!plan);
+    if (!plan || rezimApky !== 'full') continue;
+    // Skupina = karta, nebo sbalovací tlačítko se vším, co rozbaluje
+    const skupiny = [];
+    for (const el of page.children) {
+      if (el.matches('.lock-panel, .error-banner')) continue;
+      const posl = skupiny[skupiny.length - 1], k = el.dataset.sbalObsah || el.dataset.sbalCasovac;
+      if (posl && posl.klic && k === posl.klic) posl.prvky.push(el);
+      else skupiny.push({ klic: el.matches('.sbal-btn') ? el.dataset.sbal : null, prvky: [el] });
+    }
+    const poradi = [];
+    for (const [sl, kotva] of plan) {
+      const g = skupiny.find(s => !poradi.some(p => p.g === s) && (kotva.startsWith('sbal:') ? s.klic === kotva.slice(5)
+        : s.prvky.some(p => p.id === kotva || p.querySelector('#' + kotva))));
+      if (g) poradi.push({ sl, g });
+    }
+    // Co v tabulce není: na iPadu do nejkratšího sloupce podle počtu karet, na telefonu na konec
+    for (const g of skupiny) {
+      if (poradi.some(p => p.g === g)) continue;
+      const pocet = [0, 1, 2].map(i => poradi.filter(p => p.sl === i).length);
+      poradi.push({ sl: pocet.indexOf(Math.min(...pocet)), g });
+    }
+    // Sloupec 3 = přes celou šířku pod sloupci (tabulka spotřeby)
+    const cile = siroko ? [0, 1, 2, 3].map(i => page.appendChild(termEl('div', 'ob-sl' + (i === 3 ? ' ob-cela' : '')))) : [page, page, page, page];
+    for (const { sl, g } of poradi) cile[sl].append(...g.prvky);
+    // Nadpis karty, který už říká sbalovací tlačítko nad ní, se neopakuje
+    for (const g of skupiny.filter(x => x.klic)) for (const el of g.prvky.slice(1)) {
+      const n = el.querySelector(':scope > .graph-title'), b = g.prvky[0].textContent.replace('▾', '').trim();
+      if (n && (n.textContent.trim().startsWith(b) || el.dataset.sbalCasovac)) n.classList.add('ob-skryt');
+    }
+  }
+  for (const [id, text] of Object.entries(OB_NADPISY)) {
+    const el = document.getElementById(id), karta = el && el.closest('.card');
+    if (karta && !karta.querySelector(':scope > .ob-nadpis')) karta.prepend(termEl('div', 'ob-nadpis', text));
+  }
+  window.dispatchEvent(new Event('resize'));   // grafy si přečtou novou šířku
+  updateDots();
+  oblohaVety();
+}
+
+// Věta a doplněk stránky. Čte se z toho, co už je vykreslené, ať se čísla nikdy nerozejdou s kartami.
+function oblohaVeta(nazev) {
+  const t = id => { const e = document.getElementById(id); return e ? e.textContent.trim().replace(/\s+/g, ' ') : ''; };
+  const ma = s => /\d/.test(s), sviti = id => { const e = document.getElementById(id); return !!e && e.classList.contains('on'); };
+  const spoj = (...x) => x.filter(Boolean).join(', '), mala = s => s.charAt(0).toLowerCase() + s.slice(1);
+  const garaz = garazData && garazData.otevrenaOd ? tedMin(garazData.otevrenaOd, Date.now()) : '';
+  switch (nazev) {
+    case 'FVE': {
+      const slunce = ma(t('fveValue')) && parseFloat(t('fveValue').replace(',', '.')) > 0, dum = ma(t('houseValue')) && t('houseValue');
+      return [slunce ? 'Slunce dává ' + t('fveValue') : dum ? 'Dům bere ' + dum : 'Elektřina',
+        spoj(slunce && dum && 'dům bere ' + dum, ma(t('batteryValue')) && 'baterie ' + t('batteryValue'))];
+    }
+    case 'Spotřeba': {
+      const m = ((spotrebaData && spotrebaData.mesice) || []).filter(r => r && r.m).sort((a, b) => a.m.localeCompare(b.m)).pop();
+      if (!m) return ['Spotřeba', ''];
+      const r = spDopocti(m, spotrebaData.cenik), jm = new Date(m.m + '-15').toLocaleDateString('cs-CZ', { month: 'long' });
+      const kc = Number.isFinite(r.naklady) ? Math.round(r.naklady).toLocaleString('cs-CZ') + ' Kč' : '';
+      return [jm.charAt(0).toUpperCase() + jm.slice(1) + (kc ? ': ' + kc : ''), Number.isFinite(r.celkova) ? 'spotřeba ' + Math.round(r.celkova).toLocaleString('cs-CZ') + ' kWh' : ''];
+    }
+    case 'Klima': {
+      const o = sensorsData && sensorsData.obyvak, tc = ((airconData && airconData.aquarea) || [])[0], tep = o && typeof o === 'object' ? o.tempC : o;
+      return [typeof tep === 'number' ? 'Doma je ' + formatTempC(tep) : 'Teplo doma', tc && typeof tc.venku === 'number' ? 'venku ' + Math.round(tc.venku) + ' °C' : ''];
+    }
+    case 'Žaluzie': {
+      const z = blinds.filter(b => b.type === 'cover' && typeof b.closure === 'number' && !/garaz/.test(normalizeName(b.label + b.room)));
+      const dole = z.filter(b => b.closure >= 95).length;
+      return [garaz ? 'Garáž je otevřená' : !z.length ? 'Žaluzie' : !dole ? 'Žaluzie jsou nahoře' : dole === z.length ? 'Žaluzie jsou dole' : 'Zataženo ' + dole + ' z ' + z.length, garaz];
+    }
+    case 'Ovládání': {
+      const n = tedDoma().length;
+      return [garaz ? 'Garáž je otevřená' : n ? 'Doma se něco děje' : 'Doma je klid', spoj(garaz, ma(t('autoState')) || t('autoState').length > 1 ? 'automatika: ' + mala(t('autoState')) : '')];
+    }
+    case 'Auta/Wallbox': {
+      const s = bmwData && bmwData.ev && bmwData.ev.stav, soc = s && typeof s.socPct === 'number' ? Math.round(s.socPct) + ' %' : '', v = autoData && autoData.stav;
+      const vw = v && typeof v.soc === 'number' ? 'VW ' + Math.round(v.soc) + ' %' : '', kw = wbPowerKw() || 0;
+      return kw > 0.3 ? [(wbJeVw() ? 'VW' : 'BMW') + ' nabíjí ' + kw.toFixed(1).replace('.', ',') + ' kW', spoj(soc && 'BMW ' + soc, vw)]
+        : [soc ? 'BMW má ' + soc : 'Auta', spoj(soc && s.dojezdKm && 'dojezd ' + Math.round(s.dojezdKm) + ' km', vw)];
+    }
+    case 'Bazén':
+      return [sviti('poolLight') ? 'Bazén běží' : 'Bazén stojí', spoj(ma(t('hpTemp')) && 'voda ' + t('hpTemp'), t('hpKrytText').length > 1 && 'zastřešení ' + mala(t('hpKrytText')))];
+    case 'Sauna': {
+      const topi = (huumData && huumData.heating === true) || (saunaData && saunaData.topi === true);
+      return [topi ? 'Sauna topí' : 'Sauna je vypnutá', spoj(ma(t('huumTemp')) && t('huumTemp'), topi && t('huumOdhad') && mala(t('huumOdhad')))];
+    }
+    case 'Závlaha': return ['Závlaha', t('zavlahaStav').length > 1 ? mala(t('zavlahaStav')) : ''];
+    case 'Kamery': return ['Kamery', ''];
+    case 'Připomínky': {
+      const n = pripDefinice().filter(d => pripominkaStav(d, pripData && pripData[d.id], Date.now()).sviti).length;
+      return [!n ? 'Dnes nic nehoří' : n === 1 ? 'Čeká 1 připomínka' : n < 5 ? 'Čekají ' + n + ' připomínky' : 'Čeká ' + n + ' připomínek', ''];
+    }
+    case 'Recepty/Nákup': {
+      const n = (nakupData || []).filter(p => !p.koupeno).length;
+      return [n ? 'Koupit: ' + n + (n === 1 ? ' věc' : n < 5 ? ' věci' : ' věcí') : 'Nákup je hotový', ''];
+    }
+    case 'Log/Nastavení': { const n = Number(t('problemyPocet')) || 0; return [n ? 'Problémy: ' + n : 'Všechno běží', '']; }
+  }
+  return [nazev, ''];
+}
+function oblohaVety() {
+  if (!OBLOHA) return;
+  // Kalendář nechá v pruhu počasí místo na připomínky (jen když stojí na výchozím místě)
+  const pr = pripPlovouciEl, vychozi = pr && !pr.hidden && !pr.style.left && obSiroko.matches;
+  document.documentElement.style.setProperty('--prip-sirka', vychozi ? Math.round(pr.getBoundingClientRect().width) + 14 + 'px' : '0px');
+  for (const { id, udaje } of kalAutaKarty) {
+    const karta = document.getElementById(id), titul = karta && karta.querySelector('.bmw-titulek');
+    if (!titul) continue;
+    let f = karta.querySelector('.ob-foto');
+    if (!f) { f = termEl('div', 'ob-foto'); titul.before(f); }
+    f.hidden = !udaje.length;
+    const [prvni, ...dal] = udaje.map(u => (u[0] === 'pumpa' ? 'nádrž ' : '') + u[1]);
+    f.replaceChildren(termEl('b', '', prvni || ''), termEl('span', '', dal.join(', ')));
+  }
+  for (const el of sliderWrap.querySelectorAll('.ob-hl')) bezpecne(() => {
+    const [h, p] = oblohaVeta(el.closest('.slide').dataset.title), klic = h + '|' + p;
+    if (el.dataset.klic === klic) return;
+    el.dataset.klic = klic;
+    el.replaceChildren(termEl('b', '', h), termEl('span', '', p));
+  });
+}
+if (OBLOHA) {
+  const pravo = document.createElement('div');
+  pravo.id = 'kalPravo';
+  document.getElementById('kalDenTelo').append(pravo);
+  pravo.append(termEl('div', 'card ted-doma'), document.getElementById('kalKamery'), document.getElementById('kalAuta'));
+  pravo.firstChild.id = 'kalTed'; pravo.firstChild.hidden = true;
+  // Všechny žaluzie na jedné stránce
+  document.getElementById('blindsList1').closest('.card').after(document.getElementById('blindsList2').closest('.card'));
+  bezpecne(renderBlindTimerDevices);
+  if (blinds.length) bezpecne(renderBlinds); else zobrazBlindsSlide2(false);
+  if (airconData) bezpecne(renderAircon);
+  // Režim automatiky tlačítkem: stejná cesta jako posunutí jezdce
+  autoModeScaleEls.forEach(el => {
+    el.setAttribute('role', 'button'); el.tabIndex = 0;
+    el.addEventListener('click', () => {
+      if (autoModeSliderEl.disabled || Number(el.dataset.mode) === autoSliderIndex()) return;
+      autoModeSliderEl.value = el.dataset.mode;
+      autoModeSliderEl.dispatchEvent(new Event('input')); autoModeSliderEl.dispatchEvent(new Event('change'));
+    });
+  });
+  tedDomaKlic = null;
+  bezpecne(renderTedDoma);
+  obPripraveno = true;
+  bezpecne(oblohaRozloz);
+  obSiroko.addEventListener('change', () => bezpecne(oblohaRozloz));
+  setInterval(() => { if (!document.hidden) oblohaVety(); }, 5000);
+}
 </script>
 </body>
 </html>

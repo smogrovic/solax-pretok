@@ -57,7 +57,7 @@ setTimeout(async () => {
   // Automatika řídí celý dům — patří nahoru na Ovládání
   const ovl = document.querySelector('.slide[data-title="Ovládání"]');
   const ovlKarty = [...ovl.querySelectorAll(':scope > .page > .card')].filter(c => !c.classList.contains('lock-panel'));
-  check('na Ovládání napřed Teď doma, pak přepínač automatiky', ovlKarty[0].id + ' ' + ovlKarty[1].id, 'tedDoma autoCard');
+  check('na Ovládání napřed Teď doma, co dům udělá, pak přepínač automatiky', ovlKarty.slice(0, 3).map(k => k.id).join(' '), 'tedDoma planKarta autoCard');
   // Teplotní automatika je nahoře na Klimatu
   const klima = document.querySelector('.slide[data-title="Klima"]');
   const klimaKarty = [...klima.querySelectorAll(':scope > .page > .card')].filter(c => !c.classList.contains('lock-panel'));

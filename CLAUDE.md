@@ -194,3 +194,7 @@
     `topeniCekanoKwh` = kontrola topení proti teplotě, `state.dum5` = zbytek po 5 min (60 dní, uložený s topením). Z dat 10–12/2026: neměřený zbytek ~23 kWh/den (~700 kWh/měs.),
     nezávisí na teplotě, stálý odběr ~330–500 W, večer 18–20 h o ~1 kW víc. `dumW` v `zaznamy` OBSAHUJE bojlery i saunu. Až bude pár týdnů `dum5`, hledat cykly a skoky.
   - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.
+- **Vzhled Obloha** (28. 12. 2026, uživatel vybral z redesignů): přepínač v Log/Nastavení → Vzhled (`localStorage.vzhled`, na každém zařízení zvlášť, výchozí Původní; náhled `?vzhled=obloha`).
+  Je to skutečná appka jinak poskládaná: barvy a CSS `[data-vzhled="obloha"]`, rozložení `OB_ROZLOZENI` + `oblohaRozloz` (iPad: jedna stránka ve třech sloupcích, sloupec 3 = celá šířka), hlavní věta
+  `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (Kalendář podle počasí). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
+  **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy (`OBLOHA`, `INK`, `BARVY`).
