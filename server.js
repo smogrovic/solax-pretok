@@ -1597,7 +1597,7 @@ function prackyBeh(klic, r, now = Date.now()) {
   if (delka < PRACKY_MIN_MS || kolik < PRACKY_MIN_WH || mezera > PRACKY_STARE_MS) return null;
   const min = Math.round(delka / 60000), h = Math.floor(min / 60);
   const text = `Běžela ${h ? h + ' h ' : ''}${min % 60} min, ${(kolik / 1000).toFixed(1).replace('.', ',')} kWh.`;
-  sendPushToAll(klic === 'pracka' ? '🧺 Pračka doprala' : '🧺 Sušička dosušila', text).catch(() => {});
+  sendPushToAll(klic === 'pracka' ? '🧺 Pračka doprala' : '🧺 Sušička dosušila', text, { kam: 'Spotřeba' }).catch(() => {});
   return text;
 }
 
@@ -1750,7 +1750,7 @@ function checkSensorBattery(room, battery, now = Date.now()) {
     state.sensorBaterieVarovano[room] = now;
     if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
     const label = (TEMP_AUTO_RULES.find(r => r.key === room) || {}).room || room;
-    sendPushToAll('🪫 Slabá baterie čidla', `Teplotní čidlo ${label} hlásí ${Math.round(battery)} %.`);
+    sendPushToAll('🪫 Slabá baterie čidla', `Teplotní čidlo ${label} hlásí ${Math.round(battery)} %.`, { kam: 'Klima' });
     return true;
   }
   if (battery > SENSOR_LOW_BATTERY + 10 && posledni) {
@@ -2936,7 +2936,7 @@ function checkSaunaForgotten() {
   const posledni = state.sauna.alertAt || 0;
   if (posledni && now - posledni < SAUNA_ALERT_AGAIN_MS) return;
   state.sauna.alertAt = now;
-  sendPushToAll('🧖 Sauna pořád topí', `Topí už ${fmtDur(bezi)} — nezapomněl jsi ji vypnout?`);
+  sendPushToAll('🧖 Sauna pořád topí', `Topí už ${fmtDur(bezi)} — nezapomněl jsi ji vypnout?`, { kam: 'Sauna' });
 }
 
 // Saunové upozornění na iPadu po dotopení zmizí — ale jen to naše, ruční zprávu nechá
@@ -3440,7 +3440,7 @@ function nahrevReleKontrola(b, min) {
   b.releVarovani = min;
   addLog(`Sauna: kamna zapnutá ${Math.round(min)} min, ale měřák nevidí odběr — relé nebo jistič?`);
   if (typeof sendPushToAll === 'function') {
-    sendPushToAll('🧖 Sauna nehřeje', 'Kamna jsou zapnutá, ale neodebírají proud. Zkontroluj jistič a relé.');
+    sendPushToAll('🧖 Sauna nehřeje', 'Kamna jsou zapnutá, ale neodebírají proud. Zkontroluj jistič a relé.', { kam: 'Sauna' });
   }
 }
 
@@ -4303,7 +4303,7 @@ function terminyKontrola(now = Date.now()) {
       const nadpis = `📅 ${k.nazev}${x.skupina ? ' – ' + x.skupina : ''}: ${x.nazev}`;
       const telo = `${kdy[0].toUpperCase() + kdy.slice(1)} (${terminyDatumCz(x.datum)})${x.pozn ? ' · ' + x.pozn : ''}`;
       poslano.push(nadpis + ' — ' + telo);
-      if (typeof sendPushToAll === 'function') sendPushToAll(nadpis, telo);
+      if (typeof sendPushToAll === 'function') sendPushToAll(nadpis, telo, { kam: 'Připomínky' });
     }
   }
   if (poslano.length) {
@@ -4984,7 +4984,7 @@ async function mesicReportTik(now = Date.now()) {
   const text = `Náklady ${c(o.naklady)} Kč (záloha ${c(o.zaloha)} Kč), spotřeba ${c(o.celkova)} kWh`
     + (o.zmena === null ? '' : ` (${o.zmena > 0 ? '+' : o.zmena < 0 ? '−' : '±'}${Math.abs(o.zmena)} % proti loňsku)`)
     + `, ze sítě ${c(o.sit)} kWh, ze slunce ${c(o.zeSlunce)} kWh.`;
-  await sendPushToAll(`📊 ${MESICE_CZ[+m.slice(5) - 1]} ${m.slice(0, 4)}`, text);
+  await sendPushToAll(`📊 ${MESICE_CZ[+m.slice(5) - 1]} ${m.slice(0, 4)}`, text, { kam: 'mesicniObsah' });
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   return true;
 }
@@ -5018,7 +5018,7 @@ function nocniTik(now = Date.now()) {
   if (!o) return false;
   state.nocHlaseno = dnes;
   const kw = w => (w / 1000).toFixed(1).replace('.', ',') + ' kW';
-  sendPushToAll('⚡ Dům bere v noci víc než obvykle', `Poslední ${NOC_HODIN} hodiny ${kw(o.bere)}, při ${Math.round(o.venkuC)} °C bývá ${kw(o.bezne)}.`).catch(() => {});
+  sendPushToAll('⚡ Dům bere v noci víc než obvykle', `Poslední ${NOC_HODIN} hodiny ${kw(o.bere)}, při ${Math.round(o.venkuC)} °C bývá ${kw(o.bezne)}.`, { kam: 'dumKarta' }).catch(() => {});
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   return true;
 }
@@ -6441,10 +6441,11 @@ app.post('/api/push/subscribe', (req, res) => {
 // telefon a kdy. Zapisuje se i s vypnutými pushi: do logu to patří tak jako tak.
 // `log: false` je jen pro výpadky dat, které mají svoje červené řádky a souhrn by je
 // jen duplikoval.
-async function sendPushToAll(title, bodyText, { log = true, kategorie = null } = {}) {
+// `kam` = co se po klepnutí na notifikaci otevře: název stránky (data-title) nebo id prvku na ní.
+async function sendPushToAll(title, bodyText, { log = true, kategorie = null, kam = null } = {}) {
   if (log) addLog(`${title} — ${bodyText}`, 'notif');
   if (!pushEnabled) return;
-  const payload = JSON.stringify({ title, body: bodyText });
+  const payload = JSON.stringify({ title, body: bodyText, ...(kam ? { kam } : {}) });
   for (const [endpoint, z] of pushSubscriptions) {
     if (!pushProZarizeni(z, kategorie)) continue;
     try {
@@ -6476,7 +6477,7 @@ function checkBatteryFull(soc) {
     const dnes = pragueDateString();
     if (batteryFullDay === dnes) return;       // víc než jednou za den to není zpráva
     batteryFullDay = dnes;
-    sendPushToAll('🔋 Baterie je plná', `Baterie je nabitá na ${Math.round(soc)} %.`);
+    sendPushToAll('🔋 Baterie je plná', `Baterie je nabitá na ${Math.round(soc)} %.`, { kam: 'FVE' });
   } else if (soc <= 90) {
     batteryFullNotified = false;
   }
@@ -6518,7 +6519,7 @@ async function checkGarageOpen() {
     if (openMs >= GARAGE_OPEN_ALERT_MS && !notif.garageNotified) {
       notif.garageNotified = true;
       const mins = Math.round(openMs / 60000);
-      sendPushToAll('🚪 Garáž je otevřená', `Garáž je otevřená už ${mins} min.`, { kategorie: 'garaz' });
+      sendPushToAll('🚪 Garáž je otevřená', `Garáž je otevřená už ${mins} min.`, { kategorie: 'garaz', kam: 'Žaluzie' });
     }
   } catch {} finally {
     const ted = garazPayload();
@@ -6540,7 +6541,7 @@ function checkCarCharged(status) {
   }
   if (status === 3 && !notif.carDoneNotified) {
     notif.carDoneNotified = true;
-    sendPushToAll('🔌 Auto je dobité', 'Nabíjení auta je dokončeno.');
+    sendPushToAll('🔌 Auto je dobité', 'Nabíjení auta je dokončeno.', { kam: 'Auta/Wallbox' });
   } else if (status === 0 || status === 1) {
     notif.carDoneNotified = false; // odpojeno/připraveno → odjistit
   }
@@ -6688,7 +6689,7 @@ function checkSources() {
     sendPushToAll(
       nove.length === 1 ? '⚠️ Výpadek dat' : `⚠️ Výpadek dat (${nove.length})`,
       `${nove.join('; ')}. ${nove.length === 1 ? 'Neodpovídá' : 'Neodpovídají'} přes ${mins} min, automatika může jet naslepo.`,
-      { log: false }   // červené řádky výš už to říkají podrobněji
+      { log: false, kam: 'Log/Nastavení' }   // červené řádky výš už to říkají podrobněji
     );
   }
 }
@@ -7539,7 +7540,7 @@ function logAutoSet(key, turn, reason) {
     // povelů. Přesně tak běžel solinátor deset hodin, tak ať se to dozvíš hned.
     const text = `ignoruje povel „${word}" (${prev.n}× za sebou).`;
     if (typeof bazenTicho === 'function' && bazenTicho(key)) addLog(`${label}: ${text}`, 'error');
-    else sendPushToAll('⚠️ Relé nereaguje', `${label} ${text}`);
+    else sendPushToAll('⚠️ Relé nereaguje', `${label} ${text}`, { kam: key + 'Light' });
   }
 }
 
@@ -7702,7 +7703,7 @@ async function runBoilerAutomation(now, prague, weather, totalW, soc, reserveW) 
     if (isOn) await autoSet('shelly', 'off', `nádrž ${Math.round(tankTemp)} °C (nad 70)`, { force: true });
     if (!notif.boilerHotNotified) { // hláška jednou, odjistí se pod 65 °C
       notif.boilerHotNotified = true;
-      sendPushToAll('🔥 Bojler 1 je vyhřátý', `Nádrž má ${Math.round(tankTemp)} °C — topení vypnuto.`);
+      sendPushToAll('🔥 Bojler 1 je vyhřátý', `Nádrž má ${Math.round(tankTemp)} °C — topení vypnuto.`, { kam: 'shellyLight' });
     }
     return;
   }
@@ -12341,7 +12342,7 @@ function evHlidejNenabiji(at, t, limit) {
     : `Baterie ${Math.round(s.pct)} %, limit ${limit.pct} %, wallbox je ve FAST, ale auto nebere proud.${chybaAuta ? ' Auto hlásí chybu.' : ''}`;
   state.evChyba = { text, od: at };
   if (typeof problem === 'function') problem('i5-nabijeni', { zdroj: 'BMW i5 – nabíjení', zprava: text, kod: zAuta.join(' / ') || null }, at);
-  if (typeof sendPushToAll === 'function') sendPushToAll('⚠️ BMW i5 nenabíjí', text);
+  if (typeof sendPushToAll === 'function') sendPushToAll('⚠️ BMW i5 nenabíjí', text, { kam: 'i5Karta' });
 }
 
 let evPrevKlic = null, evLimitMinule = null;
@@ -13403,7 +13404,7 @@ function checkHuumNahrata(d) {
     huumNahrataNahlaseno = true;
     addLog(`Sauna: nahřátá na ${Math.round(t)} °C (cíl ${Math.round(cil)} °C)`);
     sendPushToAll('🧖 Sauna je nahřátá',
-      `Je v ní ${Math.round(t)} °C, cíl ${Math.round(cil)} °C.`);
+      `Je v ní ${Math.round(t)} °C, cíl ${Math.round(cil)} °C.`, { kam: 'Sauna' });
   } else if (t < cil - HUUM_NAHRATA_C - 2) {
     // Odjistí se až o dva stupně níž. Přesně na hraně by kolísání kolem cíle
     // posílalo zprávu každé dvě minuty.
@@ -15669,7 +15670,7 @@ async function vwZasRizeni(now = Date.now()) {
   }
   if (cil && !vwZasVarovano && state.parkovani.vw === true && now - a.od >= VW_ZAS_VAROVAT_MS) {
     vwZasVarovano = true;
-    sendPushToAll('🔌 Zásuvka VW se nezapnula', 'VW stojí doma, ale zásuvka na povel neodpovídá.');
+    sendPushToAll('🔌 Zásuvka VW se nezapnula', 'VW stojí doma, ale zásuvka na povel neodpovídá.', { kam: 'vwKarta' });
   }
   if (now - vwZasPovelKdy < VW_ZAS_ZNOVU_MS) return;
   const poprve = !vwZasPovelKdy;
@@ -18500,7 +18501,7 @@ app.post('/api/jidelnicek/import', (req, res) => {
   const vecere = o.plan.recepty.filter(r => r.kategorie === 'vecere').length;
   const nahr = o.plan.recepty.filter(r => r.nahradni).length;
   addLog(`Jídelníček na týden od ${o.plan.tyden}: ${o.plan.recepty.length - nahr} jídel + ${nahr} náhradních, čeká na výběr`);
-  if (!o.plan.nakupHotovo) sendPushToAll('🍽️ Jídelníček na příští týden', `${vecere - o.plan.recepty.filter(r => r.nahradni && r.kategorie === 'vecere').length} večeří je hotových — vyber jídla a přidej je na nákupní seznam.`, { log: false }).catch(() => {});
+  if (!o.plan.nakupHotovo) sendPushToAll('🍽️ Jídelníček na příští týden', `${vecere - o.plan.recepty.filter(r => r.nahradni && r.kategorie === 'vecere').length} večeří je hotových — vyber jídla a přidej je na nákupní seznam.`, { log: false, kam: 'Recepty/Nákup' }).catch(() => {});
   res.json({ ok: true, receptu: o.plan.recepty.length, polozek: o.plan.nakup.length });
 });
 
@@ -19619,7 +19620,7 @@ function popelniceHlidej(now = Date.now()) {
   }
   if (!h.push && t.minuty >= POPELNICE_OKNO.push) {
     h.push = true;
-    if (typeof sendPushToAll === 'function') sendPushToAll(popelniceText(chybi), 'Ještě nejsou odťuknuté jako vyndané.', { kategorie: 'popelnice' }).catch(() => {});
+    if (typeof sendPushToAll === 'function') sendPushToAll(popelniceText(chybi), 'Ještě nejsou odťuknuté jako vyndané.', { kategorie: 'popelnice', kam: 'Připomínky' }).catch(() => {});
   }
 }
 if (typeof scheduleEvery === 'function') scheduleEvery(() => popelniceHlidej(), 60000, 20000);

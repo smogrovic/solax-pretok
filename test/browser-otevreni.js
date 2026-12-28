@@ -14,7 +14,7 @@ window.fetch = async (u, i) => { window.__volano.push(String(u)); return { ok: t
 window.__ulozeno = {};
 Object.defineProperty(window, 'caches', { configurable: true, value: { open: async n => ({
   match: async k => (window.__ulozeno[n + k] ? window.__ulozeno[n + k].clone() : undefined),
-  put: async (k, r) => { window.__ulozeno[n + k] = r; } }), delete: async n => { for (const k of Object.keys(window.__ulozeno)) if (k.startsWith(n)) delete window.__ulozeno[k]; } } });
+  put: async (k, r) => { window.__ulozeno[n + k] = r; }, delete: async k => { delete window.__ulozeno[n + k]; } }), delete: async n => { for (const k of Object.keys(window.__ulozeno)) if (k.startsWith(n)) delete window.__ulozeno[k]; } } });
 `;
 const DRIVER = `
 const R = [];
@@ -49,6 +49,20 @@ setTimeout(async () => {
   window.__ulozeno['smg-stav/__stav'] = new Response(JSON.stringify(stary), { headers: { 'X-Kdy': String(T - 30 * 3600000) } });
   await stavZMinula();
   check('starší než den se nepoužije', vwZasData, null);
+  // Klepnutí na notifikaci
+  const strana = () => { const s = [...sliderWrap.querySelectorAll('.slide:not([hidden])')]; return s[Math.round(sliderWrap.scrollLeft / sirkaStranky())].dataset.title; };
+  rezimProfil = 'lukas';
+  sliderWrap.scrollTo = o => { sliderWrap.scrollLeft = o.left; };   // bez animace
+  kamOtevri('Sauna'); await pauza(900);
+  check('notifikace otevře stránku', strana(), 'Sauna');
+  lukasNaWallbox();
+  check('  Lukášův návrat na wallbox ji nepřebije', strana(), 'Sauna');
+  kamOtevrenoAt = 0;
+  kamOtevri('nesmysl'); await pauza(100);
+  check('  neznámý cíl nic neudělá', strana(), 'Sauna');
+  await (await caches.open('smg-kam')).put('/__kam', new Response(JSON.stringify({ kam: 'shellyLight', t: Date.now() })));
+  await kamZUlozeneho(); await pauza(1200);
+  check('  uspaná appka si cíl vezme po probuzení', strana(), 'Ovládání');
   await appkaZapomen();
   check('odhlášení ho smaže', Object.keys(window.__ulozeno).length, 0);
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }

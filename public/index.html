@@ -13378,6 +13378,25 @@ function strankaOtevri(nazev) {
   sliderWrap.scrollTo({ left: stranaNaStred(i), behavior: 'smooth' });
   slides[i].scrollTo({ top: 0 });
 }
+// Klepnutí na notifikaci: `kam` je název stránky, nebo id prvku na ní (posílá server)
+let kamOtevrenoAt = 0;
+function kamOtevri(kam) {
+  if (typeof kam !== 'string' || !kam || Date.now() - kamOtevrenoAt < 1500) return;
+  const stranka = [...sliderWrap.querySelectorAll('.slide')].some(x => x.dataset.title === kam);
+  if (!stranka && !document.getElementById(kam)) return;
+  kamOtevrenoAt = Date.now();
+  if (stranka) strankaOtevri(kam); else autaOtevri(kam);
+}
+// Cíl, který uložil service worker, když byla appka uspaná (platí minutu)
+async function kamZUlozeneho() {
+  try {
+    const c = await caches.open('smg-kam'), r = await c.match('/__kam');
+    if (!r) return;
+    const o = await r.json();
+    await c.delete('/__kam');
+    if (Date.now() - o.t < 60000) kamOtevri(o.kam);
+  } catch {}
+}
 let tedDomaKlic = '';
 function renderTedDoma() {
   const el = document.getElementById('tedDoma');
@@ -19700,6 +19719,8 @@ pouzijRezim();
 // do appky, když byla aspoň 5 minut na pozadí (iPhone appku jen uspí, nezavře).
 // Jen na telefonu: iPad na zdi má svůj výchozí kalendář.
 function lukasNaWallbox() {
+  // Otevřeno klepnutím na notifikaci: zůstat tam, kam vedla
+  if (Date.now() - kamOtevrenoAt < 5000) return;
   if (rezimProfil !== 'lukas' || viditelnychStranek() > 1) return;
   const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
   const i = slides.findIndex(x => x.dataset.title === 'Auta/Wallbox');
@@ -19712,7 +19733,16 @@ let lukasSkrytoOd = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lukasSkrytoOd = Date.now(); return; }
   if (lukasSkrytoOd && Date.now() - lukasSkrytoOd >= 5 * 60000) bezpecne(lukasNaWallbox);
+  kamZUlozeneho();
 });
+// Appka otevřená z notifikace (?kam=…): počkat, až se postaví stránky a výchozí obrazovka
+(function kamZAdresy() {
+  let kam = null;
+  try { kam = new URLSearchParams(location.search).get('kam'); } catch {}
+  if (!kam) return;
+  try { history.replaceState(null, '', location.pathname + location.hash); } catch {}
+  setTimeout(() => bezpecne(() => kamOtevri(kam)), 900);
+})();
 
 // ---------- iPad na zdi: doma je kalendář ----------
 // Na zdi se appka skoro pořád jen kouká — kalendář je to, co má být vidět, když
@@ -20025,6 +20055,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   navigator.serviceWorker.addEventListener('message', e => {
     const typ = e.data && e.data.typ;
     if (typ === 'appka-nova' && window.novaVerzeZkontroluj) window.novaVerzeZkontroluj();
+    if (typ === 'otevri') bezpecne(() => kamOtevri(e.data.kam));
     if (typ === 'prihlaseni') location.reload();     // uložená appka, ale přihlášení už neplatí
   });
   window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });

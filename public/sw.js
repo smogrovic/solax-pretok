@@ -65,15 +65,22 @@ self.addEventListener('push', event => {
   event.waitUntil(self.registration.showNotification(data.title || 'SMGhome', {
     body: data.body || '',
     icon: '/icon-192.png',
-    badge: '/icon-192.png'
+    badge: '/icon-192.png',
+    data: { kam: typeof data.kam === 'string' ? data.kam : null }
   }));
 });
 
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list =>
-      list.length ? list[0].focus() : clients.openWindow('/')
-    )
-  );
+  const kam = event.notification.data && event.notification.data.kam;
+  event.waitUntil((async () => {
+    const list = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (!list.length) return clients.openWindow(kam ? '/?kam=' + encodeURIComponent(kam) : '/');
+    // Uspané appce na iPhonu může zpráva utéct, proto se cíl i uloží (appka si ho vezme po probuzení)
+    if (kam) {
+      try { await (await caches.open('smg-kam')).put('/__kam', new Response(JSON.stringify({ kam, t: Date.now() }))); } catch {}
+      list[0].postMessage({ typ: 'otevri', kam });
+    }
+    return list[0].focus();
+  })());
 });

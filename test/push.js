@@ -1,17 +1,19 @@
 // Notifikace podle zařízení: dětský režim jen garáž a upozornění pro všechny, iPad
 // upozornění ne; upozornění pro všechny chodí i jako notifikace.
-const { between, suite } = require('./zdroj');
+const { LINES, between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('notifikace');
 
 const CODE = between('// Subscriptions jsou jen v paměti', '// Hláška o plné baterce');
 const CODE_OZN = between('// ---------- Upozornění pro všechny', '// ---------- Spotřeba po měsících');
 
+let kamPosledni;
 function build() {
   const routy = {}, odeslano = [], logy = [];
   const app = { get: (c, f) => { routy['GET ' + c] = f; }, post: (c, f) => { routy['POST ' + c] = f; } };
   const webpush = { sendNotification: async (sub, payload) => {
     if (sub.endpoint.includes('mrtvy')) throw Object.assign(new Error('gone'), { statusCode: 410 });
     odeslano.push(sub.endpoint + ' ' + JSON.parse(payload).title);
+    kamPosledni = JSON.parse(payload).kam;
   } };
   const state = { oznameni: null };
   const api = new Function('app', 'webpush', 'addLog', 'pushEnabled', 'VAPID_PUBLIC_KEY', 'state', 'broadcast',
@@ -49,6 +51,20 @@ const sub = id => ({ endpoint: 'https://push.example/' + id, keys: { p256dh: 'a'
     check('garáž: všichni včetně dětí', await kdo('garaz'), 'elenka,ipad,miky,tata');
     check('popelnice: všechny telefony včetně dětí, ne iPad', await kdo('popelnice'), 'elenka,miky,tata');
     check('upozornění pro všechny: všichni kromě iPadu', await kdo('oznameni'), 'elenka,miky,tata');
+  }
+
+  nadpis('2b) Kam notifikace vede');
+  {
+    const h = build();
+    h.volej('/api/push/subscribe', { sub: sub('tata'), rezim: 'full' });
+    await h.api.sendPushToAll('T', 'x', { kam: 'Sauna' });
+    check('cíl jde s notifikací', kamPosledni, 'Sauna');
+    await h.api.sendPushToAll('T', 'x');
+    check('  bez cíle se nic neposílá', kamPosledni, undefined);
+    // Každý cíl v serveru musí v appce existovat (název stránky nebo id)
+    const app = require('fs').readFileSync(require('path').join(__dirname, '..', 'public', 'index.html'), 'utf8');
+    const cile = [...LINES.join('\n').matchAll(/kam: '([^']+)'/g)].map(m => m[1]);
+    check('  všechny cíle v appce existují', cile.filter(k => !app.includes(`data-title="${k}"`) && !app.includes(`id="${k}"`)).join() + ' ' + (cile.length > 12), ' true');
   }
 
   nadpis('3) Upozornění pro všechny jde i jako notifikace');
