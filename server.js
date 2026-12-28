@@ -2315,6 +2315,8 @@ function topeniVzorek({ dumW, bojleryW, saunaW, prackyW, ...dalsi }, now = Date.
   if (ac && cerstve(ac.fetchedAt, 30 * 60000)) {
     // Kolik klimatizací zrovna topí a jestli topí Aquarea — ať jde topení rozpadnout
     pridej('klimaTopi', (ac.devices || []).filter(d => d.power === true && d.mode === 'heat').length);
+    // Všechny zapnuté v jakémkoli režimu: v zimě je automatika pouští v AUTO a můžou i chladit
+    pridej('klimaBezi', (ac.devices || []).filter(d => d.power === true).length);
     const aq = (ac.aquarea || [])[0];
     if (aq && Array.isArray(aq.zones)) pridej('aqTopi', aq.zones.some(z => z.on) ? 1 : 0);
     // Čidla tepelného čerpadla: venkovní teplota, teplota topné vody a posun křivky zóny
@@ -2447,6 +2449,8 @@ function topeniUzavri() {
   }
   const klima = prumer('klimaTopi');
   if (klima !== null) z.klimaTopi = zaokr(klima, 10);
+  const klimaB = prumer('klimaBezi');
+  if (klimaB !== null) z.klimaBezi = zaokr(klimaB, 10);
   const aq = prumer('aqTopi');
   if (aq !== null) z.aqTopi = zaokr(aq, 100);
   for (const k of ['tcVenkuC', 'tcVodaC', 'tcPosun', 'tcNadrzC', 'tcNadrzCil']) {
@@ -2642,7 +2646,7 @@ function topeniNavod() {
   return [
     'NÁVOD K ANALÝZE (pro AI): Hodinové průměry z rodinného domu s FVE. Topí tepelné čerpadlo (Panasonic Aquarea), přitopit můžou i klimatizace. Cíl: zjistit, kolik dům topí v závislosti na venkovní teplotě (tepelná ztráta domu).',
     'ČAS: `t` = začátek hodiny v ms od 1970 (UTC). Hodiny dne a dny počítej v časovém pásmu Europe/Prague. `n` = počet vzorků v hodině (~1 za 2 min; hodina s méně než ' + TOPENI_MIN_VZORKU + ' vzorky se nezapisuje).',
-    'POLE: venkuC = venkovní teplota (OpenWeatherMap). oblacnost = průměrná oblačnost v hodině (0 = jasno, 100 = zataženo; OpenWeatherMap). slunceNahore = podíl hodiny (0–1), kdy je slunce nad obzorem. vlhkostVenku = venkovní relativní vlhkost (%), vitrMs = vítr (m/s), srazkyMm = srážky (mm/h), mlha = podíl hodiny s mlhou/oparem (vše OpenWeatherMap; sbírá se od 10. 12. 2026). Za vlhka a mlhy kolem 0 °C venkovní jednotka namrzá a odtává, takže na stejné teplo spotřebuje víc elektřiny; vítr zvyšuje tepelnou ztrátu domu. pokojeVlhkost.{obyvak,…} = vlhkost v pokojích (%, Shelly H&T); prudký pokles vlhkosti spolu s poklesem teploty = větrání. Jasno + slunce nahoře = sluneční teplo okny ohřívá pokoje a dům potřebuje méně topit; skutečné oslunění na místě ukazuje i fveW. pokoje.{obyvak,loznice,elenka,miky} = nástěnná čidla v pokojích (°C). dumW = elektrická spotřeba domu bez nabíjení auta a bez bazénu (W, ze střídače). bojleryW = oba bojlery na vodu (měřené). saunaW = sauna (měřená). klimaTopi = průměrný počet klimatizací v režimu topení. aqTopi = podíl hodiny (0–1), kdy Aquarea hlásí zapnutou topnou zónu. tcVenkuC = venkovní teplota z čidla tepelného čerpadla. tcVodaC = teplota topné vody v zóně (°C). tcPosun = posun ekvitermní křivky zóny (−5…+5; nebo cílová teplota vody, pokud je zóna nastavená napevno). tcNadrzC / tcNadrzCil = teplota a cíl nádrže na teplou vodu; tcNadrzNarust = o kolik °C nádrž za hodinu stoupla (kladné = čerpadlo ohřívalo vodu, ne dům — takové hodiny z topení vyřaď nebo oprav). tcNadrzMin / tcNadrzMax = nejnižší a nejvyšší teplota nádrže v hodině (velký pokles = odběr teplé vody, např. sprcha; nárůst = dohřev). fveW = výroba FVE (míra oslunění: sluneční teplo okny snižuje potřebu topení, hlavně odpoledne). tcTopeniWh / tcVodaWh = elektřina TČ v té hodině podle Comfort Cloudu, pokud ji cloud po hodinách dává (přesné, má přednost před odhadem). topeniW = odhad elektrického příkonu topení. Chybějící pole znamená „neměřeno“, ne nulu.',
+    'POLE: venkuC = venkovní teplota (OpenWeatherMap). oblacnost = průměrná oblačnost v hodině (0 = jasno, 100 = zataženo; OpenWeatherMap). slunceNahore = podíl hodiny (0–1), kdy je slunce nad obzorem. vlhkostVenku = venkovní relativní vlhkost (%), vitrMs = vítr (m/s), srazkyMm = srážky (mm/h), mlha = podíl hodiny s mlhou/oparem (vše OpenWeatherMap; sbírá se od 10. 12. 2026). Za vlhka a mlhy kolem 0 °C venkovní jednotka namrzá a odtává, takže na stejné teplo spotřebuje víc elektřiny; vítr zvyšuje tepelnou ztrátu domu. pokojeVlhkost.{obyvak,…} = vlhkost v pokojích (%, Shelly H&T); prudký pokles vlhkosti spolu s poklesem teploty = větrání. Jasno + slunce nahoře = sluneční teplo okny ohřívá pokoje a dům potřebuje méně topit; skutečné oslunění na místě ukazuje i fveW. pokoje.{obyvak,loznice,elenka,miky} = nástěnná čidla v pokojích (°C). dumW = elektrická spotřeba domu bez nabíjení auta a bez bazénu (W, ze střídače). bojleryW = oba bojlery na vodu (měřené). saunaW = sauna (měřená). klimaTopi = průměrný počet klimatizací v režimu topení, klimaBezi = zapnutých v jakémkoli režimu (od 28. 12. 2026; v zimě je automatika pouští v AUTO, takže můžou i chladit). aqTopi = podíl hodiny (0–1), kdy Aquarea hlásí zapnutou topnou zónu. tcVenkuC = venkovní teplota z čidla tepelného čerpadla. tcVodaC = teplota topné vody v zóně (°C). tcPosun = posun ekvitermní křivky zóny (−5…+5; nebo cílová teplota vody, pokud je zóna nastavená napevno). tcNadrzC / tcNadrzCil = teplota a cíl nádrže na teplou vodu; tcNadrzNarust = o kolik °C nádrž za hodinu stoupla (kladné = čerpadlo ohřívalo vodu, ne dům — takové hodiny z topení vyřaď nebo oprav). tcNadrzMin / tcNadrzMax = nejnižší a nejvyšší teplota nádrže v hodině (velký pokles = odběr teplé vody, např. sprcha; nárůst = dohřev). fveW = výroba FVE (míra oslunění: sluneční teplo okny snižuje potřebu topení, hlavně odpoledne). tcTopeniWh / tcVodaWh = elektřina TČ v té hodině podle Comfort Cloudu, pokud ji cloud po hodinách dává (přesné, má přednost před odhadem). topeniW = odhad elektrického příkonu topení. Chybějící pole znamená „neměřeno“, ne nulu.',
     'SKUTEČNÁ SPOTŘEBA TČ: `tcDny` = elektřina tepelného čerpadla po dnech podle Comfort Cloudu (měřené jednotkou), i zpětně za dobu, kdy hodinové záznamy ještě nebyly: topeniKwh = topení, vodaKwh = ohřev teplé vody, venkuC = průměrná venkovní teplota dne z čidla TČ. Kde jsou, mají přednost před odhadem topeniW. Dnešek je neúplný.',
     'ODHAD TOPENÍ: topeniW = max(0, dumW − bojleryW − saunaW − prackyW (pračka + sušička, od 13. 12. 2026) − ' + m.zakladW + ' W stálý odběr domu − vaření). Stálý odběr je ' + (m.zakladZDat ? 'spočítaný z dat (10. percentil spotřeby v ' + m.zakladHodin + ' nočních hodinách 0–5 h bez bojlerů a sauny)' : 'pevný odhad (zatím málo nočních hodin k výpočtu)') + '. Vaření = ' + m.vareniW + ' W v hodinách ' + m.vareniOd + ':00–' + m.vareniDo + ':00 (Praha), jinak 0 — hrubý odhad. topeniW v exportu je přepočítaný s aktuálním stálým odběrem. Klidně ho přepočítej ze surových dumW/bojleryW/saunaW/prackyW.',
     'CYKLOVÁNÍ: Tepelné čerpadlo cykluje (běží/stojí, odtávání, ohřev teplé vody v nádrži), takže jednotlivé hodiny skáčou a samy o sobě nic neříkají. Pracuj s denními součty (kWh/den) nebo klouzavým průměrem přes 6–24 h a páruj je s průměrnou venkovní teplotou za stejné období. Ohřev teplé vody čerpadlem je schovaný v dumW a oddělit nejde — ber ho jako přibližně stálou denní složku (v regresi skončí v posunu).',
@@ -2733,6 +2737,33 @@ function topeniPayload() {
     voda: topeniVodaDny(7) };
 }
 
+// Rozběhnutá hodina přes nasazení: bez toho každý restart zahodil hodinu, ve které přišel
+// (26. 12. 2026 jich chyběl 7). `b` = topeni.bezici ze zálohy, přičte se k tomu, co už běží.
+function topeniBeziciObnov(b, now = Date.now()) {
+  const HOD = 3600000, hodina = Math.floor(now / HOD) * HOD, t = state.topeni;
+  if (!b || typeof b !== 'object' || !b.s || !b.c || !Number.isFinite(b.t) || b.t % HOD || b.t > hodina || b.t < hodina - 2 * HOD) return false;
+  if (b.t < hodina) {                       // skončila, zatímco server startoval
+    if (t.zaznamy.some(r => r.t === b.t)) return false;
+    const ted = t.bezici;
+    t.bezici = JSON.parse(JSON.stringify(b));
+    topeniUzavri();
+    t.zaznamy.sort((x, y) => x.t - y.t);
+    t.bezici = ted;
+    return true;
+  }
+  const m = t.bezici && t.bezici.t === hodina ? t.bezici : null, out = JSON.parse(JSON.stringify(b));
+  if (m) {
+    for (const k of Object.keys(m.s)) { out.s[k] = (out.s[k] || 0) + m.s[k]; out.c[k] = (out.c[k] || 0) + (m.c[k] || 0); }
+    if (typeof m.nadrzPosledni === 'number') out.nadrzPosledni = m.nadrzPosledni;
+    if (typeof out.nadrzPrvni !== 'number' && typeof m.nadrzPrvni === 'number') out.nadrzPrvni = m.nadrzPrvni;
+    for (const [k, f] of [['nadrzMin', Math.min], ['nadrzMax', Math.max]]) {
+      const v = [out[k], m[k]].filter(x => typeof x === 'number');
+      if (v.length) out[k] = f(...v);
+    }
+  }
+  t.bezici = out;
+  return true;
+}
 // Sloučení ze zálohy podle hodiny. Nic se neubírá; stejná hodina ve dvou verzích →
 // vyhraje ta s víc vzorky.
 function topeniObnov(telo, now = Date.now()) {
@@ -18687,6 +18718,7 @@ function storeSnapshot() {
     rohlikWebCookies: state.rohlikWebCookies || null,
     // Rozběhnuté topení a hlášení skriptu ze Shelly (posílá ho jen jednou na začátku topení)
     saunaTopeni: saunaTopeniZaloha(),
+    topeniBezici: (state.topeni && state.topeni.bezici) || null,
     // Časovač vypnutí sauny musí přežít nasazení
     saunaVypnoutV: state.saunaVypnoutV || null,
     // Hodinové koše posledních 24 h — nasazení by jinak přehled vynulovalo
@@ -19090,6 +19122,8 @@ async function storeLoad(port) {
   console.log(`Záloha načtena (${obnoveno}/${STORE_POSTS.length}, ${fmtPragueTime(snap.at)})`);
   try { await storeNahrevNacti(); } catch (err) { console.error('Načtení měření sauny z Upstash selhalo:', err.message); }
   try { await storeTopeniNacti(); } catch (err) { console.error('Načtení dat o topení z Upstash selhalo:', err.message); }
+  // Až po historii, ať se dopočítaný záznam opírá o stejná data jako ostatní
+  topeniBeziciObnov(snap.primo && snap.primo.topeniBezici);
 }
 
 // Po důležité změně (jídelníček, naučené výrobky) uložit hned, ne až za 10 min: Render

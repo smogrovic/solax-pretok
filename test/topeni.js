@@ -16,7 +16,7 @@ function build(now) {
   const routy = {};
   const realNow = Date.now;
   const api = new Function('state', 'broadcast', 'app', 'requireAuth', 'SENSOR_SILENCE_LOG_MS', 'DATA_MAX_AGE_MS',
-    CODE + '\n; return { topeniOdhadW, topeniVzorek, topeniUzavri, topeniSouhrn, topeniPayload, topeniObnov,'
+    CODE + '\n; return { topeniOdhadW, topeniVzorek, topeniUzavri, topeniSouhrn, topeniPayload, topeniObnov, topeniBeziciObnov,'
          + ' topeniNavod, topeniTcDny, topeniZaklad, topeniAnalyza, topeniExportZaznamy, topeniModel, TOPENI_ZMENY, topeniVodaVzorek, topeniVodaDny, topeniCop, topeniCopSouhrn, topeniPorovnani, TOPENI_ZAKLAD_W, TOPENI_VARENI_W, TOPENI_MIN_VZORKU, TOPENI_DNU };'
   )(state, (u, d) => zpravy.push({ u, d }), { get: (c, f) => { routy[c] = f; } }, () => true,
     6 * HOD, 10 * 60000);
@@ -35,6 +35,21 @@ nadpis('1) Odhad topení');
   check('pod nulu nejde', api.topeniOdhadW(300, 0, 0, 10), 0);
   check('bez spotřeby není odhad', api.topeniOdhadW(null, 0, 0, 10), 'null');
   check('pračka + sušička se odečtou', api.topeniOdhadW(3000, 0, 0, 10, 400, 900), 1700);
+}
+
+nadpis('1b) Nasazení uprostřed hodiny');
+{
+  const T = Math.floor(Date.now() / HOD) * HOD, B = { t: T, s: { dumW: 8000, tcNadrzC: 400 }, c: { dumW: 8, tcNadrzC: 8 }, nadrzPrvni: 50, nadrzPosledni: 48, nadrzMin: 48, nadrzMax: 50 };
+  const { state, api } = build();
+  state.topeni.bezici = { t: T, s: { dumW: 9000 }, c: { dumW: 3 }, nadrzPrvni: 47, nadrzPosledni: 46, nadrzMin: 46, nadrzMax: 47 };
+  api.topeniBeziciObnov(B, T + 40 * 60000);
+  const b = state.topeni.bezici;
+  check('vzorky před a po se sečtou', [b.s.dumW, b.c.dumW, b.nadrzPrvni, b.nadrzPosledni, b.nadrzMin, b.nadrzMax].join(' '), '17000 11 50 46 46 50');
+  const c = build(); c.state.topeni.bezici = { t: T, s: {}, c: {} };
+  c.api.topeniBeziciObnov({ t: T - HOD, s: { dumW: 20000 }, c: { dumW: 20 } }, T + 60000);
+  check('hodina, co mezitím skončila, se zapíše', c.state.topeni.zaznamy.length + ' ' + c.state.topeni.zaznamy[0].dumW + ' ' + (c.state.topeni.bezici.t === T), '1 1000 true');
+  c.api.topeniBeziciObnov({ t: T - HOD, s: { dumW: 1 }, c: { dumW: 20 } }, T + 60000);
+  check('  podruhé ne, stará ani nesmysl taky ne', [c.state.topeni.zaznamy.length, c.api.topeniBeziciObnov({ ...B, t: T - 5 * HOD }, T), c.api.topeniBeziciObnov({ t: 'x' }, T)].join(' '), '1 false false');
 }
 
 nadpis('2) Hodina se sbírá a uzavře');
@@ -71,6 +86,7 @@ nadpis('2) Hodina se sbírá a uzavře');
   check('  venku: vlhkost, vítr, srážky, mlha', [z.vlhkostVenku, z.vitrMs, z.srazkyMm, z.mlha].join(' '), '93 3.4 0.2 1');
   check('  vlhkost v pokojích (jen čerstvé čidlo s vlhkostí)', JSON.stringify(z.pokojeVlhkost), '{"obyvak":48}');
   check('  topící klimatizace', z.klimaTopi, 1);
+  check('  zapnuté klimatizace', z.klimaBezi >= z.klimaTopi, true);
   check('  Aquarea topí', z.aqTopi, 1);
   check('  čidla TČ: venku, topná voda, posun (jen používaná zóna)', [z.tcVenkuC, z.tcVodaC, z.tcPosun].join(' '), '3.4 34 -1');
   check('  nádrž: průměr, cíl a nárůst za hodinu (ohřev vody)', [z.tcNadrzC, z.tcNadrzCil, z.tcNadrzNarust].join(' '), '46.5 50 2.9');

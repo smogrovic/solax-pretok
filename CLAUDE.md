@@ -59,14 +59,14 @@
   Po zvednutí limitu v autě se režim pošle znovu (wallbox po dobití spadne do STOP). Proužek na kartě: 12 h historie + 24 h výhled
   (`evVyhled` = jen kdy se opravdu bude nabíjet, ne rezerva), barvy GREEN zelená, ECO modrá, FAST červená.
   „Má nabíjet, ale nebere“ (`evHlidejNenabiji`): 20 min ve FAST pod limitem z auta → push, červeně na kartě, Log problémů (surový
-  `hvpmFinishReason` v `kod`; jeho možné hodnoty BMW nikde nepopisuje, doplnit podle dat). % na kartě: číslo z auta, dopočet světleji.
+  `hvpmFinishReason` v `kod`; zatím viděno CHARGING_GOAL_REACHED = dobito na limit, END_REQUESTED_BY_DRIVER = ukončil řidič). % na kartě: číslo z auta, dopočet světleji.
   Stránka Auta/Wallbox: i5 a VW v jednom boxu, graf Výkon a režimy je na 24 h s „teď“ vpravo, prstem jde i 24 h dopředu,
   kde je jen odhad režimu (`rezimy`; `makePanChart` okno/dopredu),
   kWh BMW / VW po dnech jsou jen v kartě Nabíjení auta (denní řada obou aut − wallbox = VW).
   **Wallbox nabíjí většinou BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy). **VW na wallboxu** (od 26. 12. 2026, `wbKdo`):
   pozná se podle důkazů (`wbDukaz`, i když stojí doma obě): nad 3,9 kW i5 → kabel v i5 z BMW → VW nabíjí / kabel z mostu + zásuvka VW → kamera (i5 pryč). **Bez jistoty zůstává i5** (přání uživatele; VW často nic nehlásí), z malého výkonu neusuzovat.
-  Pozdější důkaz přepíše celé nabíjení i pruh zpětně (`wbPrepis`); do logu jde „Wallbox: na kabelu je …“. **Ověřit na prvním odpojení i5**, jak rychle a jakou hodnotou BMW hlásí odpojený kabel
-  (`body.chargingPort.status`, zatím viděno jen CONNECTED). Nabíjení VW: patří mu (kWh, křivka, „Teď doma“, analýza `auto: vw`), v pruhu VW světle modře jako kabel i5 (`wbPluggedVw`), baterie, plán
+  Pozdější důkaz přepíše celé nabíjení i pruh zpětně (`wbPrepis`); do logu jde „Wallbox: na kabelu je …“. BMW hlásí kabel hned jako CONNECTED / DISCONNECTED
+  (`body.chargingPort.status`, ověřeno v datech z 23. 12. 2026 22:55 a 23:14). Nabíjení VW: patří mu (kWh, křivka, „Teď doma“, analýza `auto: vw`), v pruhu VW světle modře jako kabel i5 (`wbPluggedVw`), baterie, plán
   a hlídání i5 se ho netýkají. VW bere nejvýš ~3,7 kW.
   VW se nabíjí druhou nabíječkou v zásuvce se Shelly (box „VW — zásuvka", jen Výkon a Stav). Graf
   „Výkon a režimy": modrá čára BMW (wallbox), oranžová VW (`vwZasuvkaHistory`); každé auto jedna barva
@@ -135,6 +135,7 @@
 - **Sběr dat – chyby opravené 22. 12. 2026:** střídač po půlnoci drží včerejší `yieldtoday` (`vyrobaDnes`; staré dny
   opravuje `vyrobaOprava` z hodinových `fveW`), offline pračka hlásila poslední příkon (21. 12. 20 h – 22. 12. 5 h je
   v `zaznamy` falešných 674 W → `topeniW` nízké), podrobnosti nabíjení se při nasazení ztrácely (v exportu až od 22. 12.).
+- **Díry v hodinových datech** do 28. 12. 2026 dělalo každé nasazení (rozběhnutá hodina se zahodila, 26. 12. jich chybí 7); teď ji přenáší `topeniBeziciObnov`.
 - **Odchozí data Renderu (Hobby 5 GB/měsíc):** 22. 12. 2026 už 3,5 GB (půl HTTP odpovědi, půl dotazy serveru ven a
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
   skutečné změně, data z BMW se ukládají po 5 min. Nové věci neposílat ani neukládat pravidelně beze změny.
