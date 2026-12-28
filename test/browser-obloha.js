@@ -176,6 +176,14 @@ setTimeout(async () => {
     const n = [...document.querySelectorAll('.nodes > .node')].filter(e => e.offsetHeight).map(e => ({ y: e.offsetTop, fve: !!e.querySelector('#fveValue') })), rady = [...new Set(n.map(x => x.y))].sort((a, b) => a - b).map(y => n.filter(x => x.y === y));
     check('FVE: výroba sama nahoře, zbytek 2 × 3', rady.map(r => r.length).join(',') + ' ' + rady[0][0].fve, '1,2,2,2 true'); }
 
+  { const st = [saunaData, vwZasData, wbPowerKw], ted = new Date().toISOString();
+    saunaData = { powerW: 9000, fetchedAt: ted }; vwZasData = { online: true, powerW: 2300 }; wbPowerKw = () => 7;
+    renderPoolPower(400, ted); renderVwZas();
+    check('dlaždice Sauna + bazén a Auta sčítají', id('poolValue').textContent + ' | ' + id('wallboxValue').textContent, '9,4 kW | 9,3 kW');
+    saunaData = null; vwZasData = null; wbPowerKw = () => null; renderPoolPower(null, null); renderVwZas();
+    check('  bez měření pomlčky', id('poolValue').textContent + ' | ' + id('wallboxValue').textContent, '– kW | – kW');
+    [saunaData, vwZasData, wbPowerKw] = st; }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');

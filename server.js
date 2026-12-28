@@ -1284,7 +1284,9 @@ async function fetchSolax() {
   const pvW = (infOk && typeof inf.pvPower === 'number') ? inf.pvPower * 1000 : (dc1 + dc2 + dc3 + dc4);
   const chargeW = (infOk && typeof inf.batteryPower === 'number') ? (-inf.batteryPower * 1000) : batPower; // kladné = nabíjení
   const wallboxSubW = wallboxWatts() ?? wallboxW;
-  const houseKw = Math.max(0, (pvW - chargeW - (r.feedinpower || 0) - wallboxSubW - boiler1W - boiler2W - poolW - saunaSubW) / 1000);
+  // VW ze zásuvky je na dlaždici „Auta", do domu nepatří
+  const vwZasSubW = (typeof vwZasuvkaW === 'function' && vwZasuvkaW()) || 0;
+  const houseKw = Math.max(0, (pvW - chargeW - (r.feedinpower || 0) - wallboxSubW - vwZasSubW - boiler1W - boiler2W - poolW - saunaSubW) / 1000);
   // Spotřeba celého baráku KROMĚ auta = dům + oba bojlery + bazén + sauna. Schválně
   // se nesčítá z těch pěti měřáků (každý má jinou čerstvost a součet by se rozjel),
   // ale bere se ze střídače: co se vyrobilo, mínus do baterie, mínus přetok, mínus auto.

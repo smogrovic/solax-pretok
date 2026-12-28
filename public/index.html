@@ -3601,7 +3601,7 @@
                 <line x1="34" y1="24" x2="46" y2="24"/>
               </svg>
             </div>
-            <div class="node-label">Bazén</div>
+            <div class="node-label">Sauna + bazén</div>
             <div class="node-value" id="poolValue">– kW</div>
           </div>
 
@@ -3615,7 +3615,7 @@
                 <path d="M52 30 V44 a5 5 0 0 0 10 0 V26"/>
               </svg>
             </div>
-            <div class="node-label">Wallbox</div>
+            <div class="node-label">Auta</div>
             <div class="node-value" id="wallboxValue">– kW</div>
           </div>
 
@@ -5999,15 +5999,19 @@ let poolOkruhPowerW = null;    // poslední čerstvý součet měřáků, pro ka
 function poolOkruhW() {
   return typeof poolOkruhPowerW === 'number' ? Math.round(poolOkruhPowerW) + ' W' : null;
 }
+// Dlaždice „Sauna + bazén" a „Auta" (wallbox + zásuvka VW): sečte se, co má čerstvé měření; bez obojího pomlčka
+function renderNodySoucty() {
+  const cislo = (...w) => { const z = w.filter(x => typeof x === 'number'); return z.length ? (z.reduce((a, b) => a + b, 0) / 1000).toFixed(1).replace('.', ',') + ' kW' : '– kW'; };
+  const sv = saunaData && saunaData.fetchedAt && Date.now() - new Date(saunaData.fetchedAt).getTime() <= DEVICE_STALE_MS ? saunaData.powerW : null;
+  if (poolValueEl) poolValueEl.textContent = cislo(poolOkruhPowerW, sv);
+  const wb = wbPowerKw();
+  if (wallboxValueEl) wallboxValueEl.textContent = cislo(wb === null ? null : wb * 1000, vwZasData && vwZasData.online ? vwZasData.powerW : null);
+}
 function renderPoolPower(totalPowerW, at) {
   const zname = typeof totalPowerW === 'number'
     && !!at && Date.now() - new Date(at).getTime() <= DEVICE_STALE_MS;
   poolOkruhPowerW = zname ? totalPowerW : null;
-  if (poolValueEl) {
-    poolValueEl.textContent = zname
-      ? (totalPowerW / 1000).toFixed(1).replace('.', ',') + ' kW'
-      : '– kW';
-  }
+  renderNodySoucty();
   renderHeatpump();   // odběr okruhu se kreslí v kartě čerpadla
 }
 
@@ -10867,11 +10871,8 @@ function renderWallbox() {
   }
   const w = wallboxData || {};
   const kw = wbPowerKw();
-  const kwStr = kw !== null ? kw.toFixed(1).replace('.', ',') + ' kW' : '– kW';
   const vw = wbJeVw();
   wbPowerEl.textContent = kw !== null && !vw ? kw.toFixed(1).replace('.', ',') + ' kW' : '–';
-  // Spotřeba wallboxu (aktuální výkon) i na první stránce (dlaždice)
-  if (wallboxValueEl) wallboxValueEl.textContent = kwStr;
   wbStatusValEl.textContent = vw ? 'Na wallboxu VW' : (typeof w.status === 'number' && WB_STATUS_LABELS_UI[w.status]) || '–';
   bezpecne(renderVwZas);
   wbHintEl.textContent = '';    // chyby jsou v Logu problémů
@@ -10964,6 +10965,7 @@ function loadWbDaysLocal() { return dnyLoad('wbDays'); }
 let vwZasData = null;
 let vwZasHistory = [];          // { t, w } — výkon zásuvky VW pro graf
 function renderVwZas() {
+  bezpecne(renderNodySoucty);
   const d = vwZasData;
   const el = id => document.getElementById(id);
   if (!el('vwZasW')) return;
@@ -12421,6 +12423,7 @@ function saunaBlokujeUi() {
 }
 
 function renderSauna() {
+  bezpecne(renderNodySoucty);
   if (!saunaLightEl) return;
   if (saunaEnabledFlag === false) {
     // Měřák ještě není nastavený — stránka zůstává, ať je vidět, co přijde
