@@ -180,8 +180,7 @@
 - **VW nádrž:** litry a dojezd na nádrž jsou dopočet z % (`VW_NADRZ_L` 50 l, plná = `VW_NADRZ_KM` 550 km, údaje uživatele 24. 12. 2026).
 - **Vylepšení 25. 12. 2026** (uživatel vybral z návrhů; společný plán spotřebičů a zásah do nabíjení i5 při sauně **odmítl**, nenavrhovat znovu):
   - *Teď doma* (`tedDoma`, nahoře na Ovládání): jen co běží nebo chce pozornost; garáž ze serveru (`garazPayload`, čte se po 5 min).
-  - *iPad v noci* (`nocKontrola`, `#noc`): 22–6 h, 2 min po dotyku ztmavne, kamery se do něj přestěhují (`#kalKamery`), první klepnutí jen rozsvítí,
-    při sauně a psaní ne, „Dnes neztmavovat“ v patě kalendáře od 20 h. Jen iPad (`jeIpad`), ne počítač.
+  - *iPad v noci* (tmavá obrazovka s hodinami) zrušený 28. 12. 2026: ve dne i v noci je stejný, nevracet.
   - *Barvy proudu* jsou v CSS `--slunce`, `--nt`, `--vt` a v JS `BARVA_SLUNCE`, `BARVA_VT`; režimy wallboxu mají svoje.
     *Barvy spotřebičů* jsou jen v `BARVY` na začátku skriptu, pro CSS z nich jsou `--b-topeni`, `--b-voda`, `--b-sit` (paleta 7 „Moře a západ slunce“, výběr uživatele 26. 12. 2026,
     platí v celé appce kromě stránky Auta): topení tmavě modrá, voda světle modrá, bazén a Solinátor zelené, sauna oranžová, pračka fialová, klimatizace žlutá, auta dohromady vínová (`auta`),

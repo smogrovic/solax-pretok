@@ -1,4 +1,4 @@
-// iPad v noci (22–6 h), „Teď doma" a měsíční shrnutí.
+// „Teď doma", kam mizí proud a měsíční shrnutí.
 //
 // OKNO: 1180,820
 const fs = require('fs');
@@ -15,60 +15,14 @@ let dotazy = [], odpoved = {};
 window.fetch = async u => { dotazy.push(String(u)); return { ok: true, status: 200, json: async () => odpoved }; };
 setTimeout(async () => {
  try {
-  const den0 = new Date(); den0.setHours(0, 0, 0, 0);
-  const H = 3600000, v23 = +den0 + 23 * H;
   document.body.classList.remove('stav-z-minula');
   huumTopiTed = false; saunaTopilaAt = 0; saunaZapnutoData = null; huumData = null; saunaData = null;
-  nocZarizeni = () => true;
-  R.push('1) Kdy ztmavne');
-  ipadDotekAt = 0;
-  check('ve 23 h ano', nocSmi(v23), true);
-  check('  v 5:30 ano, v 6:00 ne, ve 21:59 ne', [nocSmi(+den0 + 5.5 * H), nocSmi(+den0 + 6 * H), nocSmi(+den0 + 21.98 * H)].join(), 'true,false,false');
-  ipadDotekAt = v23 - 60000; check('  minutu po dotyku ne', nocSmi(v23), false);
-  check('  po dvou minutách ano', nocSmi(v23 + 61000), true);
-  ipadDotekAt = 0;
-  huumTopiTed = true; check('  při sauně ne', nocSmi(v23), false); huumTopiTed = false;
-  document.getElementById('kalNova').hidden = false; check('  s otevřeným formulářem události ne', nocSmi(v23), false); document.getElementById('kalNova').hidden = true;
-  const pole = document.createElement('input'); document.body.appendChild(pole); pole.focus();
-  check('  při psaní ne', nocSmi(v23), false); pole.remove();
-  nocZarizeni = () => false; check('  na počítači nikdy', nocSmi(v23), false); nocZarizeni = () => true;
-  nocVolno = nocKlic(v23); check('  „Dnes neztmavovat" platí celou noc', nocSmi(v23) + ' ' + nocSmi(v23 + 5 * H) + ' ' + nocSmi(v23 + 24 * H), 'false false true'); nocVolno = null;
-
-  R.push('\\n2) Tmavá obrazovka');
-  const kal = document.getElementById('kalKamery'), puvodni = kal.parentElement;
-  kalData = { enabled: true, days: [{ d: 'x', udalosti: [{ uid: 'a', od: v23 - 3 * H, do: v23, nazev: 'Už bylo', kalendar: 'X' }] },
-    { d: 'y', udalosti: [{ uid: 'c', od: +den0 + 24 * H, celodenni: true, nazev: 'Svátek', kalendar: 'X' }, { uid: 'b', od: +den0 + 34.5 * H, do: +den0 + 36 * H, nazev: 'Cesta do práce', misto: 'Letiště', kalendar: 'Flying' }] }], kalendare: [{ nazev: 'X' }] };
+  R.push('1) V noci stejně jako ve dne');
+  check('žádná noční obrazovka ani tlačítko', !document.getElementById('noc') && !document.getElementById('nocVolnoBtn') && typeof nocKontrola, 'undefined');
   bmwData = { pripojeno: true, ev: { stav: { socPct: 72 } } }; autoData = { kdy: 1, stav: { soc: 64 } };
   parkData = { vw: true, bmw: false, kdy: Date.now(), kamera: true };
-  garazData = { otevrenaOd: null };
-  nocKontrola(v23);
-  const noc = document.getElementById('noc');
-  check('svítí přes celou obrazovku', !noc.hidden + ' ' + (noc.getBoundingClientRect().width >= window.innerWidth), 'true true');
-  check('  hodiny', document.getElementById('nocCas').textContent, '23:00');
-  check('  první zítřejší událost s časem', document.getElementById('nocUdalost').textContent, 'Zítra první10:30 Cesta do práceLetiště');
-  const stav = () => [...document.querySelectorAll('#nocStav button')].map(b => b.textContent + ':' + b.querySelector('i').className).join(' | ');
-  check('  auta a garáž s barvou', stav(), 'BMW i5 72 %:ne | VW 64 %:ano | Garáž zavřená:ano');
-  check('  kamery se přestěhovaly sem', kal.parentElement.id, 'nocKamery');
-  nocKontrola(v23 + 60000); check('  za minutu se překreslí', document.getElementById('nocCas').textContent, '23:01');
-  check('  nepřetéká', noc.scrollWidth <= noc.clientWidth + 1 && noc.scrollHeight <= noc.clientHeight + 1, true);
 
-  R.push('\\n3) Klepnutí');
-  dotazy = [];
-  document.getElementById('nocCas').click();
-  check('první klepnutí jen rozsvítí', noc.hidden + ' ' + dotazy.filter(u => /set|toggle|povel/.test(u)).length, 'true 0');
-  check('  kamery zpátky v kalendáři', kal.parentElement === puvodni && kal.nextElementSibling.id === 'kalAuta', true);
-  check('  kalendář zůstal', document.getElementById('kalPanel').hidden, false);
-  nocKontrola(Date.now()); 
-  ipadDotekAt = 0; nocKontrola(v23);
-  document.querySelectorAll('#nocStav button')[0].click();
-  check('klepnutí na BMW → stránky appky', noc.hidden + ' ' + document.getElementById('kalPanel').hidden, 'true true');
-  ipadDotekAt = 0; nocKontrola(v23); nocKontrola(+den0 + 30.01 * H);
-  check('ráno v 6 se rozsvítí sám', noc.hidden, true);
-  nocKontrola(v23 - 2 * H); check('tlačítko „Dnes neztmavovat" od 20 h', document.getElementById('nocVolnoBtn').hidden, false);
-  nocKontrola(+den0 + 12 * H); check('  přes den ne', document.getElementById('nocVolnoBtn').hidden, true);
-  nocZarizeni = () => false;
-
-  R.push('\\n4) Teď doma');
+  R.push('\\n2) Teď doma');
   const now = Date.now(), dl = () => [...document.querySelectorAll('#tedDoma .ted-dl')].map(b => b.querySelector('b').textContent + ' ' + b.querySelector('span').textContent + (b.classList.contains('pozor') ? '!' : '')).join(' | ');
   garazData = { otevrenaOd: null }; prackyData = { dny: [], bezi: {} }; wallboxData = null; infigyData = null; vwZasData = null;
   tedDomaKlic = 'x'; renderTedDoma();
@@ -81,14 +35,14 @@ setTimeout(async () => {
   check('  garáž chvíli otevřená není červená', dl().split(' | ')[0], 'Garáž otevřená 3 min');
   huumData = null;
 
-  R.push('\\n5) Kam mizí proud v domě');
+  R.push('\\n3) Kam mizí proud v domě');
   renderDum({ od: '2026-11-19', do: '2026-12-21', dnu: 30, zbytek: 22.5, topeni: 18.3, voda: 6.6, sauna: 6, pracky: 0.3, obeh: 0, tv: 0, svetla: 0, stalyW: 500, staly: 12, vecer: 2.2, ostatni: 8.3, kontrola: { dnu: 7, skutecne: 15.7, cekano: 14 } });
   const dr = [...document.querySelectorAll('#dumObsah .dum-radek')].map(r => r.textContent);
   check('části, rozpad zbytku i kontrola topení', dr.join(' | '), 'Pračka + sušička0,3 kWh/den | Sauna6 kWh/den | Teplá voda6,6 kWh/den | Topení18,3 kWh/den | Neměřený zbytek22,5 kWh/den | Večer 18–21 h navíc2,2 kWh/den | Ostatní přes den8,3 kWh/den | Stálý odběr (asi 500 W)12 kWh/den | Skutečně15,7 kWh/den | Podle venkovní teploty14 kWh/den');
   check('  části zbytku světle šedě', document.querySelectorAll('#dumObsah .dum-radek.vtom').length, 3);
   renderDum(null); check('  bez dat karta není', document.getElementById('dumKarta').hidden, true);
 
-  R.push('\\n6) Měsíční shrnutí');
+  R.push('\\n4) Měsíční shrnutí');
   spotrebaData = { mesice: [{ m: '2026-11' }, { m: '2026-12' }, { m: '2027-01', bezi: true }] };
   odpoved = { m: '2026-12', bezi: false, naklady: 6240, zaloha: 4500, celkova: 1750, sit: 1610, zeSlunce: 140, zmena: -4, topeniVoda: 890, auto: 284, i5: 210, vw: 74, sauna: 160, saunCelkem: 9, bazen: 0, pracky: 20, nejDen: { d: '2026-12-19', kc: 318 } };
   dotazy = []; await nactiMesicni();
@@ -104,11 +58,11 @@ setTimeout(async () => {
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;
   const pre = document.createElement('pre');
   pre.id = 'VYSLEDEK';
-  pre.textContent = R.join('\\n') + '\\n\\n' + (chyb ? 'SELHALO — ' + chyb + ' chyb' : 'VŠE PROŠLO — ' + R.length + ' ok, 0 chyb (noc a teď doma)');
+  pre.textContent = R.join('\\n') + '\\n\\n' + (chyb ? 'SELHALO — ' + chyb + ' chyb' : 'VŠE PROŠLO — ' + R.length + ' ok, 0 chyb (teď doma)');
   document.body.appendChild(pre);
 }, 700);
 `;
 v = v.replace('</body>', () => '<script>' + DRIVER + '<\/script></body>');
-const out = path.join(SP, 'noc.html');
+const out = path.join(SP, 'teddoma.html');
 fs.writeFileSync(out, v);
 console.log(out);

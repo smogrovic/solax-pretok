@@ -1335,24 +1335,6 @@
   .mes-dl{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:6px;}
   .mes-dl div{background:var(--bg);border-radius:12px;padding:9px 6px;text-align:center;font-size:12px;color:var(--grey-text);}
   .mes-dl b{display:block;font-size:19px;color:var(--navy);}
-  /* iPad v noci (22–6 h): tmavá obrazovka s hodinami, kamerami a stavem domu */
-  .noc{position:fixed;inset:0;z-index:8500;background:#000;box-shadow:0 0 0 24px #000;color:#c9b79c;padding:max(40px,env(safe-area-inset-top)) 56px 40px;display:flex;flex-direction:column;justify-content:space-between;cursor:pointer;-webkit-user-select:none;user-select:none;}
-  .noc[hidden]{display:none;}
-  .noc-hlava{display:flex;justify-content:space-between;align-items:flex-start;}
-  .noc-cas{font-size:170px;font-weight:200;line-height:0.85;letter-spacing:-6px;font-variant-numeric:tabular-nums;}
-  .noc-datum{font-size:28px;margin-top:30px;color:#8f826e;}
-  .noc-pocasi{text-align:right;color:#8f826e;font-size:22px;}
-  .noc-pocasi b{display:block;font-size:78px;font-weight:300;line-height:1;color:#c9b79c;margin-bottom:10px;}
-  .noc-udalost{border-left:5px solid #7a6a4e;padding:3px 0 3px 20px;font-size:22px;color:#8f826e;}
-  .noc-udalost b{display:block;font-size:34px;font-weight:500;color:#c9b79c;margin:2px 0;}
-  .noc-stav{display:flex;flex-wrap:wrap;gap:8px 30px;font-size:22px;}
-  .noc-stav button{border:0;background:none;padding:8px 0;font:inherit;color:#8f826e;display:flex;align-items:center;gap:11px;}
-  .noc-stav i{width:13px;height:13px;border-radius:50%;background:#3b362d;}
-  .noc-stav i.ano{background:#4d7a4f;} .noc-stav i.ne{background:#9c3f38;}
-  .noc .kal-kamery{grid-column:auto;grid-row:auto;margin:0;gap:12px;opacity:0.45;}
-  .noc .kal-kamera{background:none;box-shadow:none;}
-  .noc .kal-kamera-obraz{border-radius:10px;overflow:hidden;}
-  .noc .kal-kamera-nazev{color:#8f826e;font-weight:500;}
   .auto-dlazdice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
   .auto-dlazdice.n1{grid-template-columns:minmax(0,1fr);}
   .auto-dlazdice.n2, .auto-dlazdice.n4{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -5161,18 +5143,9 @@
     <button class="kal-obnov kal-pridat" id="kalPridat" type="button" aria-label="Přidat událost">+ Událost</button>
     <button class="kal-obnov" id="kalPrehledBtn" type="button">Přehled</button>
     <button class="kal-obnov" id="kalObnov" type="button">Aktualizovat</button>
-    <button class="kal-obnov" id="nocVolnoBtn" type="button" hidden>Dnes neztmavovat</button>
     <div class="kal-meta" id="kalMeta"></div>
   </div>
 </div>
-<div class="noc" id="noc" hidden>
-  <div class="noc-hlava"><div><div class="noc-cas" id="nocCas"></div><div class="noc-datum" id="nocDatum"></div></div>
-    <div class="noc-pocasi" id="nocPocasi"></div></div>
-  <div class="noc-udalost" id="nocUdalost" hidden></div>
-  <div id="nocKamery"></div>
-  <div class="noc-stav" id="nocStav"></div>
-</div>
-
 <!-- Detail události z kalendáře: klepnutím na událost se zvětší, klepnutím vedle
      (nebo samo po 15 s) zase zmizí -->
 <div class="kal-detail" id="kalDetail" hidden><div class="kal-detail-karta" id="kalDetailKarta"></div></div>
@@ -20651,106 +20624,6 @@ if (sirokyDisplej()) ipadVychozi();
 kalNaplanujNavrat();
 ipadDotekAt = 0;
 setInterval(() => bezpecne(ipadKontrola), 60000);
-
-// ---------- iPad v noci ----------
-// Mezi 22. a 6. hodinou, 2 min po posledním dotyku: tmavá obrazovka s hodinami, první
-// událostí, ztlumenými kamerami a stavem domu. První klepnutí jen rozsvítí normální
-// appku, nic nesepne; klepnutí na stav dole vezme na jeho stránku. Rozepsaný formulář
-// nebo kamera přes celou obrazovku počkají, při sauně se neztmavuje vůbec.
-const NOC_OD_H = 22, NOC_DO_H = 6, NOC_KLID_MS = 2 * 60000;
-const nocEl = document.getElementById('noc'), nocVolnoBtnEl = document.getElementById('nocVolnoBtn');
-const nocJe = d => d.getHours() >= NOC_OD_H || d.getHours() < NOC_DO_H;
-const nocKlic = now => prahaDen(now - NOC_DO_H * 3600000);     // celá noc patří ke dni, kdy začala
-let nocVolno = null;
-try { nocVolno = localStorage.getItem('nocVolno'); } catch {}
-let nocZarizeni = jeIpad;      // jen iPad na zdi, ne počítač
-function nocSmi(now = Date.now()) {
-  if (!nocZarizeni() || !sirokyDisplej() || document.hidden || !nocJe(new Date(now)) || nocVolno === nocKlic(now)) return false;
-  if (saunaBezi(now) || (ipadDotekAt && now - ipadDotekAt < NOC_KLID_MS)) return false;
-  const a = document.activeElement;
-  if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.type !== 'range' && a.type !== 'checkbox') return false;
-  return !termUprava && ['kalNova', 'kameraCela'].every(id => { const e = document.getElementById(id); return !e || e.hidden; });
-}
-function nocPrvniUdalost(now) {
-  const vse = (((kalData || {}).days) || []).slice(0, 2).flatMap(d => d.udalosti || [])
-    .filter(u => !u.celodenni && u.od > now).sort((a, b) => a.od - b.od);
-  return vse[0] || null;
-}
-function nocKresli(now = Date.now()) {
-  const d = new Date(now), hm = t => { const x = new Date(t); return x.getHours() + ':' + String(x.getMinutes()).padStart(2, '0'); };
-  document.getElementById('nocCas').textContent = hm(now);
-  document.getElementById('nocDatum').textContent = d.toLocaleDateString('cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
-  const p = pocasiAktualni(now), poc = document.getElementById('nocPocasi');
-  poc.textContent = '';
-  if (p && p.ted && typeof p.ted.tempC === 'number') {
-    poc.appendChild(termEl('b', '', Math.round(p.ted.tempC) + '°'));
-    poc.appendChild(document.createTextNode(p.ted.popis || ''));
-  }
-  const u = nocPrvniUdalost(now), ue = document.getElementById('nocUdalost');
-  ue.hidden = !u;
-  ue.textContent = '';
-  if (u) {
-    ue.append(new Date(u.od).toDateString() === d.toDateString() ? 'Dnes' : 'Zítra první', termEl('b', '', hm(u.od) + ' ' + u.nazev), u.misto || u.kalendar || '');
-  }
-  const s = [], i5 = bmwData && bmwData.ev && bmwData.ev.stav, vw = autoData && autoData.stav, tri = v => (v === true ? 'ano' : v === false ? 'ne' : '');
-  s.push(['BMW i5' + (i5 && typeof i5.socPct === 'number' ? ' ' + Math.round(i5.socPct) + ' %' : ''), tri(parkStoji('bmw')), () => autaOtevri('i5Karta')]);
-  s.push(['VW' + (vw && typeof vw.soc === 'number' ? ' ' + Math.round(vw.soc) + ' %' : ''), tri(parkStoji('vw')), () => autaOtevri('vwKarta')]);
-  if (garazData) s.push([garazData.otevrenaOd ? 'Garáž otevřená' : 'Garáž zavřená', garazData.otevrenaOd ? 'ne' : 'ano', () => strankaOtevri('Žaluzie')]);
-  for (const x of tedDoma(now)) if (!['Garáž', 'BMW i5', 'VW'].includes(x.nazev)) s.push([x.nazev + ' ' + x.text, 'ano', () => (x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam))]);
-  document.getElementById('nocStav').replaceChildren(...s.map(([text, barva, kam]) => {
-    const b = termEl('button');
-    b.type = 'button';
-    b.append(termEl('i', barva), text);
-    b._kam = kam;
-    return b;
-  }));
-  // Obsah se každou minutu o kousek posune, ať se nic nevypálí do displeje
-  const m = Math.floor(now / 60000);
-  nocEl.style.transform = `translate(${(m * 7) % 17 - 8}px, ${(m * 5) % 17 - 8}px)`;
-}
-function nocPrepni(ano, now = Date.now()) {
-  if (!nocEl || nocEl.hidden === !ano) return;
-  const kam = document.getElementById('kalKamery');
-  if (ano) {
-    kalNaDnesek();
-    kalOtevri(true);
-    if (kam) document.getElementById('nocKamery').appendChild(kam);
-    nocKresli(now);
-    nocEl.hidden = false;
-  } else {
-    nocEl.hidden = true;
-    const telo = document.getElementById('kalDenTelo');
-    if (kam && telo) document.getElementById('kalAuta').before(kam);
-    if (window.kameryPruh) window.kameryPruh(kalPocasiVidet());
-  }
-}
-function nocKontrola(now = Date.now()) {
-  if (!nocEl) return;
-  const ano = nocSmi(now);
-  if (nocVolnoBtnEl) {
-    nocVolnoBtnEl.hidden = !nocZarizeni() || !(nocJe(new Date(now)) || new Date(now).getHours() >= NOC_OD_H - 2);
-    nocVolnoBtnEl.textContent = nocVolno === nocKlic(now) ? 'Dnes ztmavovat' : 'Dnes neztmavovat';
-  }
-  if (ano && !nocEl.hidden) nocKresli(now);
-  else nocPrepni(ano, now);
-}
-if (nocEl) {
-  // Zachytit dřív, než klepnutí dojde na kameru nebo na appku pod tím
-  nocEl.addEventListener('click', e => {
-    e.stopPropagation(); e.preventDefault();
-    const b = e.target.closest && e.target.closest('.noc-stav button');
-    ipadDotekAt = Date.now();
-    nocPrepni(false);
-    if (b && b._kam) b._kam();
-  }, true);
-  nocVolnoBtnEl.addEventListener('click', () => {
-    const k = nocKlic(Date.now());
-    nocVolno = nocVolno === k ? null : k;
-    try { if (nocVolno) localStorage.setItem('nocVolno', nocVolno); else localStorage.removeItem('nocVolno'); } catch {}
-    nocKontrola();
-  });
-  setInterval(() => bezpecne(nocKontrola), 10000);
-}
 
 // Prstem přes kalendář se listuje po dnech. Dny leží pomyslně vpravo od pásu
 // stránek: tah doleva jde na zítřek, tah doprava na včerejšek — a z dneška, kde
