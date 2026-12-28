@@ -3447,6 +3447,8 @@
     [data-vzhled="obloha"] :is(#pripominkySlide,#nakupSlide) .ob-sl0{flex:2 1 0;max-width:none;}
     [data-vzhled="obloha"] #pripSeznam{display:grid;grid-template-columns:1fr 1fr;column-gap:26px;}
     [data-vzhled="obloha"] #jidObsah{columns:2;column-gap:26px;width:100%;}
+    /* Odsazení uvnitř nadpisu: okraj by prohlížeč na začátku pravého sloupce zahodil a nadpis by byl výš než vlevo */
+    [data-vzhled="obloha"] #jidObsah .jid-sekce{margin-top:0;padding-top:14px;}
     [data-vzhled="obloha"] #jidObsah :is(.jid-recept,.jid-zacatek){break-inside:avoid;-webkit-column-break-inside:avoid;}
     /* Kamery: čtyři přes celou obrazovku */
     [data-vzhled="obloha"] #kamerySlide .page{max-width:1500px;}
@@ -3479,7 +3481,12 @@
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
     [data-vzhled="obloha"] .kal-wx .kal-pocasi{grid-column:1 / 3;grid-row:1;margin:0 0 9px;padding-right:calc(16px + min(var(--prip-sirka, 0px), 34%));}
-    [data-vzhled="obloha"] .kal-wx .kal-den-lista{grid-column:1;grid-row:2;}
+    /* Pruh s datem je poloviční (přání uživatele 28. 12. 2026), místo dostal kalendář; šipky mají dotykovou plochu větší, než jsou vidět */
+    [data-vzhled="obloha"] .kal-wx .kal-den-lista{grid-column:1;grid-row:2;margin:0 0 3px;min-height:0;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-lista .kal-sipka{width:18px;height:18px;min-height:0;font-size:13px;line-height:1;padding:0;z-index:1;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-lista .kal-sipka::after{content:"";position:absolute;inset:-12px -16px;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-nazev{min-height:18px;}
+    [data-vzhled="obloha"] .kal-wx .kal-den-hlava{font-size:13px;line-height:18px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo > .kal-mrizka{grid-column:1;grid-row:3;}
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 4;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
@@ -21325,7 +21332,7 @@ if ('IntersectionObserver' in window) {
       obraz.className = 'kal-kamera-obraz';
       const img = document.createElement('img');
       img.alt = k.nazev;
-      if (poradi(k) === 0) img.style.objectPosition = '0 50%';   // Vchod: ořez ukazuje levou část záběru (přání uživatele)
+      if (poradi(k) === 0) img.style.objectPosition = '5% 50%';   // Vchod: ořez ukazuje levou část záběru (přání uživatele)
       img.hidden = true;
       const z = document.createElement('div');
       z.className = 'kamera-zprava';
