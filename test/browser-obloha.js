@@ -33,6 +33,29 @@ setTimeout(async () => {
   check('sloupce jen na iPadu', !!document.querySelector('.ob-sl'), siroko);
   check('na iPadu je vidět jedna stránka', viditelnychStranek(), 1);
 
+  if (siroko) {
+    R.push('\\niPad: stránka se neposouvá, dlouhé části jsou v okně');
+    oblohaTesne();
+    const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].some(c => c.scrollHeight > c.clientHeight + 1));
+    check('nic se neposouvá', pret.map(s => s.dataset.title).join(', ') || 'nic', 'nic');
+    check('záložky se vejdou vedle sebe', pageTabsEl.scrollWidth <= pageTabsEl.clientWidth + 1, true);
+    for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') )) {
+      const k = b.dataset.sbal, obsah = [...document.querySelectorAll('[data-sbal-obsah="' + k + '"], [data-sbal-casovac="' + k + '"]')], pred = obsah.map(x => x.previousElementSibling), slide = b.closest('.slide');
+      if (!obsah.length) continue;
+      b.click();
+      const o = id('obOkno'), uvnitr = !!o && obsah.every(x => o.contains(x) && !x.hidden) && o.closest('.slide') === slide;
+      if (o) o.querySelector('.ob-okno-hlava button').click();
+      const zpet = !id('obOkno') && obsah.every(x => x.closest('.slide') === slide && (x.hidden || x.classList.contains('sbaleno')));
+      if (!uvnitr || !zpet) check('okno ' + k, uvnitr + ' ' + zpet, 'true true');
+    }
+    check('okna se otevřou, zavřou a obsah se vrátí', !id('obOkno'), true);
+    const rad = [...id('relayTimerDevice').closest('.ob-sl').children].map(x => x.id || x.className.split(' ')[0]).join();
+    check('časovač zůstal za svým tlačítkem', id('relayTimerDevice').closest('.card').previousElementSibling.classList.contains('sbal-btn'), true);
+  } else {
+    const auta = [...document.querySelectorAll('.slide')].find(s => s.dataset.title === 'Auta/Wallbox');
+    check('telefon: napřed wallbox, pak auta', !!auta.querySelector('.page > .card:not(.lock-panel)').querySelector('#wbPower'), true);
+  }
+
   R.push('\\nPřepínač místo ON / OFF');
   renderDevice(devices.shelly, { online: true, isOn: false, powerW: 0, fetchedAt: iso });
   const stred = el => { el.scrollIntoView({ block: 'center' }); const r = el.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };

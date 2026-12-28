@@ -3289,6 +3289,8 @@
   [data-vzhled="obloha"] .bmw-titulek{margin:-46px 0 4px;position:relative;font-size:25px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.7);}
   [data-vzhled="obloha"] .i5-mrizka div{background:rgba(255,255,255,.12);border-radius:15px;}
   [data-vzhled="obloha"] .wb-auto-nadpis{justify-content:flex-start;font-size:17px;font-weight:600;}
+  [data-vzhled="obloha"] .sp-vyuct{margin:0;padding:0;border:0;} [data-vzhled="obloha"] .sp-vyuct-h{font-size:14px;font-weight:600;text-transform:none;letter-spacing:0;}
+  [data-vzhled="obloha"] .zavlaha-zony select{background:rgba(255,255,255,.17);border:0;border-radius:11px;color:#fff;font:600 14px inherit;font-family:inherit;padding:7px 8px;}
   [data-vzhled="obloha"] .hp-kryt{align-items:flex-start;}
   .ob-skryt{display:none;}
   [data-vzhled="obloha"] .boilers-card{flex-wrap:wrap;}
@@ -3307,9 +3309,60 @@
     [data-vzhled="obloha"] .page.ob-sloupce > :not(.ob-sl){flex:0 0 100%;}
     [data-vzhled="obloha"] .lock-panel{max-width:420px;margin:0 auto !important;}
     .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-deti))){display:none !important;}
-    [data-vzhled="obloha"] .page.ob-sloupce > .ob-cela{flex:0 0 100%;max-width:none;}
     .ob-sl{max-width:500px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:11px;}
     [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno + .card{margin-top:-11px !important;}
+    /* Celá stránka se vejde na obrazovku, posouvá se nejvýš sloupec, který se nevejde ani natěsno */
+    [data-vzhled="obloha"] .slide{overflow:hidden;padding-top:8px;}
+    [data-vzhled="obloha"] .slide > .page{flex:1;min-height:0;margin:0 auto;}
+    [data-vzhled="obloha"] .page.ob-sloupce{flex-wrap:nowrap;align-items:stretch;}
+    [data-vzhled="obloha"] body.locked .page.ob-sloupce{flex-wrap:wrap;overflow-y:auto;}
+    [data-vzhled="obloha"] .page:not(.ob-sloupce){overflow-y:auto;scrollbar-width:none;}
+    [data-vzhled="obloha"] .ob-sl{overflow-y:auto;scrollbar-width:none;overscroll-behavior:contain;}
+    .ob-sl::-webkit-scrollbar{display:none;}
+    .ob-sl > *{flex-shrink:0;}
+    [data-vzhled="obloha"] .page-tabs{gap:0;justify-content:space-between;}
+    [data-vzhled="obloha"] .page-tab{font-size:14px;}
+    [data-vzhled="obloha"] .ob-hl{padding:0 6px 8px;} [data-vzhled="obloha"] .ob-hl b{font-size:31px;}
+    [data-vzhled="obloha"] :is(#autoModeHint,.wb-pruhy-info){display:none;}
+    /* Těsnější stupně */
+    .ob-sl[data-tesne="1"], .ob-sl[data-tesne="2"], .ob-sl[data-tesne="3"]{gap:8px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="1"],[data-tesne="2"],[data-tesne="3"]) > .card{padding:10px 13px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="1"],[data-tesne="2"],[data-tesne="3"]) :is(.graph-title,.ob-nadpis,.asst-log-title,.blind-room-title){margin-bottom:5px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="1"],[data-tesne="2"],[data-tesne="3"]) .bmw-foto{aspect-ratio:900/390;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="1"],[data-tesne="2"],[data-tesne="3"]) .blind-room{margin-bottom:9px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="1"],[data-tesne="2"],[data-tesne="3"]) .stat-row{padding:6px 0;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) .bmw-foto{aspect-ratio:900/330;object-position:50% 78%;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) .ob-foto{margin-top:-40px;} [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) .ob-foto b{font-size:26px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) .stat-row{padding:4px 0;font-size:13px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) :is(.sek-btn,.mode-btn,.wb-mode-btn,.sbal-btn,.timer-add-btn,.refresh-btn,.home-btn){min-height:36px;padding-top:5px;padding-bottom:5px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) .light-cell:has(.active-state){min-height:46px !important;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) :is(.blind-btn,.temp-btn,.blind-btn-spacer){height:35px;}
+    [data-vzhled="obloha"] .ob-sl:is([data-tesne="2"],[data-tesne="3"]) :is(.blind-row,.wbsrc-row,.plan-radek){padding-top:4px;padding-bottom:4px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"]{gap:6px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] > .card{padding:7px 12px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .bmw-foto{aspect-ratio:900/270;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .sp-leg{line-height:1.15;font-size:12.5px;} [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .sp-celkem b{font-size:26px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .bmw-meta{font-size:11px;line-height:1.25;margin-top:2px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .stat-row{padding:3px 0;}
+    /* Připomínky a recepty: seznam přes dva sloupce */
+    [data-vzhled="obloha"] :is(#pripominkySlide,#nakupSlide) .ob-sl0{flex:2 1 0;max-width:none;}
+    [data-vzhled="obloha"] #pripSeznam{display:grid;grid-template-columns:1fr 1fr;column-gap:26px;}
+    [data-vzhled="obloha"] #jidObsah{columns:2;column-gap:26px;width:100%;}
+    [data-vzhled="obloha"] #jidObsah .jid-recept{break-inside:avoid;} [data-vzhled="obloha"] #jidObsah .jid-sekce{break-after:avoid;}
+    /* Kamery: čtyři přes celou obrazovku */
+    [data-vzhled="obloha"] #kamerySlide .page{max-width:1500px;}
+    [data-vzhled="obloha"] #kamerySlide .page > .card{flex:1;min-height:0;background:none;border:0;padding:0;}
+    [data-vzhled="obloha"] #kameryMrizka{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:11px;}
+    [data-vzhled="obloha"] #kameryMrizka .kamera-dlazdice{aspect-ratio:auto;min-height:0;height:100%;border-radius:20px;}
+    [data-vzhled="obloha"] #kameryMrizka img{width:100%;height:100%;object-fit:cover;}
+    /* Okno pro rozbalené části */
+    #obOkno{position:fixed;inset:0;z-index:70;background:rgba(4,10,24,.5);display:flex;align-items:center;justify-content:center;padding:56px 30px 30px;}
+    .ob-okno-box{width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--list);border:1px solid rgba(255,255,255,.18);border-radius:26px;overflow:hidden;}
+    .ob-okno-box.siroke{width:1120px;}
+    .ob-okno-hlava{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 20px;font-size:18px;}
+    .ob-okno-hlava button{border:0;border-radius:14px;min-height:42px;padding:0 18px;font-size:15px;font-weight:600;background:rgba(255,255,255,.94);color:#1c3048;}
+    .ob-okno-telo{overflow-y:auto;padding:0 12px 14px;display:flex;flex-direction:column;gap:10px;}
+    .ob-okno-telo > *{flex:none;}
     /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma a kamery */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
@@ -3340,6 +3393,11 @@
   [data-vzhled="obloha"] .kal-pocasi{background:var(--card);border:1px solid rgba(255,255,255,.17);border-radius:22px;}
   [data-vzhled="obloha"] .poc-scena{display:none;}
   @media (max-width: 999px) {
+    [data-vzhled="obloha"] .ob-hl b{font-size:clamp(28px, 8.7vw, 36px);}
+    [data-vzhled="obloha"] .mode-scale{gap:6px;} [data-vzhled="obloha"] .mode-scale span{font-size:clamp(12px, 3.4vw, 14px);white-space:nowrap;}
+    [data-vzhled="obloha"] .page{max-width:440px;}
+    [data-vzhled="obloha"] .ted-dl{padding:9px 10px;gap:8px;} [data-vzhled="obloha"] .ted-dl i{font-size:20px;}
+    [data-vzhled="obloha"] .ted-dl span{white-space:normal;line-height:1.2;}
     /* Telefon: počasí nahoře, pod ním auta a dny kalendáře */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-dny{display:grid;margin-top:10px;}
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-pocasi{background:none;border:0;padding:0;}
@@ -5346,7 +5404,7 @@ if (diagBtnEl) diagBtnEl.addEventListener('click', diagZkopiruj);
 // skupinu; výchozí je zavřeno, protože o to celé jde — zkrátit stránky.
 // Vzhled Obloha si sbalení pamatuje zvlášť: na iPadu má místo a přehledy jsou napoprvé otevřené
 const SBAL_KLIC = OBLOHA ? 'sbalenoOb:' : 'sbaleno:';
-const SBAL_OTEVRENE = ['sptabulka', 'odhad', 'klima', 'aqprogram', 'bazen', 'sauna', 'zavlaha'];
+const SBAL_OTEVRENE = ['odhad', 'klima', 'aqprogram', 'bazen', 'sauna', 'zavlaha'];
 function sbalStav(klic) {
   let v = null;
   try { v = localStorage.getItem(SBAL_KLIC + klic); } catch {}
@@ -5364,6 +5422,7 @@ function sbalNastav(klic, sbaleno) {
     btn.classList.toggle('otevreno', !sbaleno);
     btn.setAttribute('aria-expanded', String(!sbaleno));
   }
+  if (OBLOHA && obPripraveno && obSiroko.matches && (sbaleno ? klic === obOknoKlic : obVOkne(klic))) bezpecne(() => obOkno(klic, !sbaleno));
 }
 
 // Každá karta časovače (kromě rozvrhu, ten má tlačítko vlastní) dostane nad sebe
@@ -13253,7 +13312,9 @@ function renderSpotreba() {
       + (i5 ? ' + BMW i5 ' + spCislo(i5.kmMesicne) + ' km měsíčně po ' + i5.kwhNa100 + ' kWh/100 km' : '')
       + ' + sauna (v létě polovina zimy). Odhad, ne faktura.';
     blok.appendChild(pozn);
-    souhrnEl.appendChild(blok);
+    // Vzhled Obloha má vyúčtování ve vlastní kartě
+    const vlastni = OBLOHA && document.getElementById('spVyuctKarta');
+    if (vlastni) { vlastni.hidden = false; vlastni.replaceChildren(blok); } else souhrnEl.appendChild(blok);
   }
 
   // Graf: skládané sloupce po měsících + venkovní teplota čárou (pravá osa).
@@ -13699,6 +13760,7 @@ function tedDoma(now = Date.now()) {
   return v;
 }
 function strankaOtevri(nazev) {
+  if (OBLOHA && obOknoKlic) sbalNastav(obOknoKlic, true);
   if (kalPanelEl && !kalPanelEl.hidden) kalOtevri(false);
   const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')], i = slides.findIndex(x => x.dataset.title === nazev);
   if (i < 0) return;
@@ -21091,25 +21153,67 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
 // tytéž prvky (i s tlačítky a posluchači), jen se přeskládají podle tabulky. Karta, která v tabulce
 // není, se neztratí — zůstane na konci stránky. Kotva = id čehokoli v kartě, nebo `sbal:klíč`.
 const OB_ROZLOZENI = {
-  'FVE': [[0, 'fveValue'], [1, 'fveChart'], [1, 'timelineChart'], [0, 'boiler1Temp'], [0, 'prodCard'], [2, 'sbal:odhad'], [2, 'refreshBtn']],
-  'Spotřeba': [[0, 'prehledKarta'], [1, 'spGraf'], [2, 'dumKarta'], [1, 'spSouhrn'], [2, 'sbal:mesicni'], [3, 'sbal:sptabulka']],
+  'FVE': [[0, 'fveValue'], [1, 'fveChart'], [2, 'timelineChart'], [0, 'boiler1Temp'], [0, 'prodCard'], [2, 'sbal:odhad'], [2, 'refreshBtn']],
+  'Spotřeba': [[0, 'prehledKarta'], [1, 'spGraf'], [2, 'dumKarta'], [1, 'spSouhrn'], [2, 'spVyuctKarta'], [0, 'sbal:mesicni'], [0, 'sbal:sptabulka']],
   'Klima': [[1, 'airconList'], [2, 'aquareaBox'], [0, 'tempAutoCard'], [0, 'sbal:klima'], [2, 'sbal:aqprogram'], [1, 'timerList']],
   'Žaluzie': [[0, 'blindsList1'], [1, 'blindsList2'], [2, 'sbal:casovac-zaluzie1'], [2, 'sbal:rozvrh']],
   'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [1, 'autoCard'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
     [0, 'nukiCard'], [0, 'relayTimerList']],
-  'Auta/Wallbox': [[0, 'i5Karta'], [1, 'wbPower'], [1, 'wbChart'], [0, 'vwKarta'], [2, 'nabKarta'], [2, 'gsKarta']],
+  'Auta/Wallbox': [[1, 'wbPower'], [0, 'i5Karta'], [0, 'vwKarta'], [2, 'wbChart'], [2, 'nabKarta'], [1, 'gsKarta']],
   'Bazén': [[0, 'heatpumpCard'], [1, 'poolOnBtn'], [0, 'lightBazenOnBtn2'], [0, 'bazenVodaKarta'], [2, 'sbal:bazen'], [2, 'sbal:solinator']],
-  'Sauna': [[0, 'huumTopeniCard'], [1, 'huumTemp'], [1, 'huumTimerCard'], [1, 'huumVypnoutCard'], [2, 'saunaPower'], [2, 'huumStatusCard'], [2, 'sbal:sauna']],
+  'Sauna': [[0, 'huumTopeniCard'], [1, 'huumTemp'], [1, 'huumTimerCard'], [1, 'huumVypnoutCard'], [0, 'saunaPower'], [1, 'huumStatusCard'], [2, 'sbal:sauna']],
   'Závlaha': [[0, 'zavlahaStav'], [1, 'zavlahaZony'], [2, 'sbal:zavlaha']],
-  'Připomínky': [[0, 'pripSeznam'], [1, 'termBlizkeKarta'], [2, 'sbal:terminy']],
-  'Recepty/Nákup': [[0, 'jidKarta'], [1, 'nakupForm']],
-  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [2, 'sbal:tvrozvrh']]
+  'Připomínky': [[0, 'pripSeznam'], [2, 'termBlizkeKarta'], [2, 'sbal:terminy']],
+  'Recepty/Nákup': [[0, 'jidKarta'], [2, 'nakupForm']],
+  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [0, 'sbal:logika'], [2, 'sbal:tvrozvrh'], [1, 'oznameniVstup'], [2, 'sbal:zaloha'], [2, 'sbal:analyza'], [2, 'sbal:bmwpole'], [2, 'sbal:oblibene']]
 };
 const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
 const obSiroko = window.matchMedia('(min-width: 1000px)');
 
+// iPad: rozbalovací části se neotevírají ve sloupci (stránka by se musela posouvat), ale v okně přes ni.
+// Obsah se do okna přestěhuje a po zavření se vrátí za své tlačítko.
+let obOknoKlic = null;
+const obVOkne = klic => OBLOHA && obPripraveno && obSiroko.matches && rezimApky === 'full' && !SBAL_OTEVRENE.includes(klic) && klic !== 'termvloz';
+function obOkno(klic, otevrit) {
+  let okno = document.getElementById('obOkno');
+  if (okno) {
+    const btn = document.querySelector(`.sbal-btn[data-sbal="${obOknoKlic}"]`), telo = okno.querySelector('.ob-okno-telo');
+    if (btn) btn.after(...telo.childNodes);
+    okno.remove(); obOknoKlic = null;
+  }
+  if (!otevrit) return;
+  const btn = document.querySelector(`.sbal-btn[data-sbal="${klic}"]`), slide = btn && btn.closest('.slide');
+  if (!slide) return;
+  obOknoKlic = klic;
+  okno = termEl('div'); okno.id = 'obOkno';
+  const box = termEl('div', 'ob-okno-box' + (klic === 'sptabulka' ? ' siroke' : '')), hlava = termEl('div', 'ob-okno-hlava'), telo = termEl('div', 'ob-okno-telo');
+  hlava.append(termEl('b', '', btn.textContent.replace('▾', '').trim()), termEl('button', '', 'Zavřít'));
+  hlava.lastChild.type = 'button';
+  hlava.lastChild.addEventListener('click', () => sbalNastav(klic, true));
+  okno.addEventListener('click', e => { if (e.target === okno) sbalNastav(klic, true); });
+  telo.append(...btn.parentElement.querySelectorAll(`:scope > [data-sbal-obsah="${klic}"], :scope > [data-sbal-casovac="${klic}"]`));
+  if (klic === 'log') telo.append(document.getElementById('diagZaloha'));
+  box.append(hlava, telo); okno.append(box); slide.append(okno);
+  window.dispatchEvent(new Event('resize'));
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && obOknoKlic) sbalNastav(obOknoKlic, true); });
+
+// Co se do výšky sloupce nevejde, se napřed stáhne těsněji; teprve pak by se sloupec posouval sám
+function oblohaTesne() {
+  if (!OBLOHA || !obSiroko.matches) return;
+  for (const c of document.querySelectorAll('.slide:not([hidden]) .ob-sl')) {
+    if (!c.clientHeight) continue;
+    const klic = c.scrollHeight + '/' + c.clientHeight + '/' + (c.dataset.tesne || 0);
+    if (c.dataset.zmereno === klic) continue;
+    let i = 0;
+    do { c.dataset.tesne = i; i++; } while (i <= 3 && c.scrollHeight > c.clientHeight + 1);
+    c.dataset.zmereno = c.scrollHeight + '/' + c.clientHeight + '/' + c.dataset.tesne;
+  }
+}
+
 function oblohaRozloz() {
   if (!OBLOHA) return;
+  if (obOknoKlic) { const k = obOknoKlic; obOkno(k, false); sbalNastav(k, true); }
   const siroko = obSiroko.matches && rezimApky === 'full';
   for (const slide of sliderWrap.querySelectorAll('.slide')) {
     const page = slide.querySelector('.page'), plan = OB_ROZLOZENI[slide.dataset.title];
@@ -21137,8 +21241,7 @@ function oblohaRozloz() {
       const pocet = [0, 1, 2].map(i => poradi.filter(p => p.sl === i).length);
       poradi.push({ sl: pocet.indexOf(Math.min(...pocet)), g });
     }
-    // Sloupec 3 = přes celou šířku pod sloupci (tabulka spotřeby)
-    const cile = siroko ? [0, 1, 2, 3].map(i => page.appendChild(termEl('div', 'ob-sl' + (i === 3 ? ' ob-cela' : '')))) : [page, page, page, page];
+    const cile = siroko ? [0, 1, 2].map(i => page.appendChild(termEl('div', 'ob-sl ob-sl' + i))) : [page, page, page];
     for (const { sl, g } of poradi) cile[sl].append(...g.prvky);
     // Nadpis karty, který už říká sbalovací tlačítko nad ní, se neopakuje
     for (const g of skupiny.filter(x => x.klic)) for (const el of g.prvky.slice(1)) {
@@ -21153,6 +21256,7 @@ function oblohaRozloz() {
   window.dispatchEvent(new Event('resize'));   // grafy si přečtou novou šířku
   updateDots();
   oblohaVety();
+  oblohaTesne();
 }
 
 // Věta a doplněk stránky. Čte se z toho, co už je vykreslené, ať se čísla nikdy nerozejdou s kartami.
@@ -21256,10 +21360,29 @@ if (OBLOHA) {
   });
   tedDomaKlic = null;
   bezpecne(renderTedDoma);
+  const vyuct = termEl('div', 'card stats-card');
+  vyuct.id = 'spVyuctKarta'; vyuct.hidden = true;
+  document.getElementById('spSouhrn').closest('.card').after(vyuct);
+  bezpecne(renderSpotreba);
+  // Popis logiky je dlouhý přes několik obrazovek → za tlačítko
+  const logika = document.querySelector('.logic-card');
+  if (logika) {
+    const b = termEl('button', 'sbal-btn ne-zuzka');
+    b.type = 'button'; b.dataset.sbal = 'logika';
+    b.append('Jak dům funguje', termEl('i', '', '▾'));
+    logika.dataset.sbalObsah = 'logika';
+    logika.before(b);
+    sbalNastav('logika', true);
+    b.addEventListener('click', () => sbalNastav('logika', !sbalStav('logika')));
+  }
   obPripraveno = true;
+  // iPad: okna z minula zavřít
+  if (obSiroko.matches && rezimApky === 'full') for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
   bezpecne(oblohaRozloz);
+  window.addEventListener('resize', () => bezpecne(oblohaTesne));
+  document.addEventListener('click', () => setTimeout(() => bezpecne(oblohaTesne), 60));
   obSiroko.addEventListener('change', () => bezpecne(oblohaRozloz));
-  setInterval(() => { if (!document.hidden) oblohaVety(); }, 5000);
+  setInterval(() => { if (!document.hidden) { oblohaVety(); bezpecne(oblohaTesne); } }, 5000);
 }
 </script>
 </body>
