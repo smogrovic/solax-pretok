@@ -21334,7 +21334,8 @@ if ('IntersectionObserver' in window) {
       n.className = 'kal-kamera-nazev';
       n.textContent = k.nazev;
       b.append(obraz, n);
-      b.addEventListener('click', () => otevri(k.id));
+      // Z kalendáře na stránku Kamery; přes celou obrazovku se kamera otevírá až tam (přání uživatele)
+      b.addEventListener('click', () => strankaOtevri('Kamery'));
       pruhEl.appendChild(b);
       const d = { img, zprava: z, cas: null, url: null, kdy: 0 };
       zprava(d, k.stav === 'mimo' ? 'Vypnutá' : 'Načítám…');
