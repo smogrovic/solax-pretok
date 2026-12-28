@@ -249,6 +249,7 @@ async function spoluPrepni(key, stateOn, reason) {
       const prev = state.devices[k] || {};
       state.devices[k] = { ...prev, online: true, isOn: stateOn, fetchedAt: new Date().toISOString() };
       noteCmd(k, stateOn ? 'on' : 'off');
+      if (typeof noteDuvod === 'function') noteDuvod(k, !!stateOn, `spolu s: ${DEVICE_LABELS[key]}`, 'clovek');
       broadcast('device', { key: k, status: devicePayload(k) });
     } catch (err) {
       addLog(`${DEVICE_LABELS[k]}: ${stateOn ? 'zapnutí' : 'vypnutí'} se nepovedlo${reason ? ` (${reason})` : ''} — ${String(err.message).slice(0, 80)}`, 'error');
@@ -1057,8 +1058,27 @@ function isWinter() { return state.autoMode === 'winter'; }
 function devicePayload(key) {
   const d = state.devices[key];
   if (!d) return d;
-  const offBy = releDobehDo(key);
-  return offBy ? { ...d, offBy } : d;
+  const offBy = releDobehDo(key), proc = (state.duvody || {})[key];
+  return offBy || proc ? { ...d, ...(offBy ? { offBy } : {}), ...(proc ? { proc } : {}) } : d;
+}
+
+// Proč relé běží (nebo stojí): poslední důvod přepnutí → appka ho ukáže po podržení zařízení.
+// `od` = kdy se přepnulo; opakovaný povel stejným směrem ho neposouvá. `druh`: auto = automatika,
+// clovek = tlačítko, časovač, scéna nebo asistent, mimo = appka o tom neví.
+function noteDuvod(key, on, duvod, druh, at = Date.now()) {
+  if (!state.duvody) state.duvody = {};
+  const p = state.duvody[key];
+  if (p && p.on === on && (druh === 'mimo' || (p.duvod === duvod && p.druh === druh))) return;
+  state.duvody[key] = { on, od: p && p.on === on ? p.od : at, duvod: duvod ? String(duvod).slice(0, 120) : null, druh };
+}
+// Poller vidí jiný stav, než jaký appka poslala → přepnul to někdo jiný, nebo časovač v relé.
+// Dvě minuty po povelu se nesoudí, cloud Shelly chvíli vrací starý stav.
+function duvodZPollu(key, at = Date.now()) {
+  const d = state.devices[key], c = lastCmd[key];
+  if (!d || d.online !== true || typeof d.isOn !== 'boolean' || (c && at - c.at < 120000)) return;
+  // První čtení bez záznamu: od kdy a proč tak stojí, nevíme
+  if (!(state.duvody || {})[key]) { state.duvody = { ...state.duvody, [key]: { on: d.isOn, od: null, duvod: null, druh: 'nevim' } }; return; }
+  noteDuvod(key, d.isOn, null, 'mimo', at);
 }
 function devicesPayload() {
   return Object.fromEntries(Object.keys(state.devices).map(k => [k, devicePayload(k)]));
@@ -1701,6 +1721,7 @@ async function pollDevice(key) {
       break;
     }
   }
+  if (typeof duvodZPollu === 'function') duvodZPollu(key);
   noteRelayPoll(key);   // jen poller smí rozhodnout, jestli relé žije (viz checkSources)
   broadcast('device', { key, status: devicePayload(key) });
 }
@@ -5411,6 +5432,8 @@ function registerSetEndpoint(key) {
       const prev = state.devices[key] || {};
       state.devices[key] = { ...prev, online: true, isOn: turn === 'on', fetchedAt: new Date().toISOString() };
       noteCmd(key, turn);
+      const kdo = { lukas: 'Lukáš', zuzka: 'Zuzka', miky: 'Miky', elenka: 'Elenka' }[req.get('X-Kdo')];
+      noteDuvod(key, turn === 'on', `tlačítko v appce${kdo ? ` (${kdo})` : ''}`, 'clovek');
       broadcast('device', { key, status: devicePayload(key) });
       setManualHold(key);   // automatika to půl hodiny nepřebije
       // Vypnout bazén ručně a nechat ho +24 h za dvě minuty zase rozsvítit by bylo horší
@@ -7589,6 +7612,7 @@ async function autoSet(key, turn, reason, { force = false, tichy = false } = {})
       await setShellyState(dev.serverUri, dev.deviceId, turn);
       state.devices[key] = { ...(state.devices[key] || {}), online: true, isOn: turn === 'on', fetchedAt: new Date().toISOString() };
       noteCmd(key, turn);
+      if (typeof noteDuvod === 'function') noteDuvod(key, turn === 'on', reason, 'auto');
       broadcast('device', { key, status: devicePayload(key) });
       if (!tichy) logAutoSet(key, turn, reason);
       return true;
@@ -8983,8 +9007,9 @@ function rozvrhMigraceV7(now = Date.now()) {
 const ROZVRH_DNY = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 // O prázdninách se den počítá jako NEDĚLE: pravidla Po–Pá tím nespadnou, víkendová
 // ano a „každý den" jede pořád. Jinak by musel mít každý rozvrh druhou sadu dnů.
-function rozvrhDenIndex(at = Date.now()) {
-  if (prazdninyPlati(at)) return ROZVRH_DNY.indexOf('Sun');
+// `ted` = kdy se ptáme (stáří kalendáře se měří od teď, ne od zítřka)
+function rozvrhDenIndex(at = Date.now(), ted = at) {
+  if (prazdninyDuvod(at, ted)) return ROZVRH_DNY.indexOf('Sun');
   const den = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Prague', weekday: 'short' }).format(at);
   return ROZVRH_DNY.indexOf(den);
 }
@@ -8996,7 +9021,7 @@ function rozvrhDenIndex(at = Date.now()) {
 //  * letní prázdniny: celý červenec a srpen,
 //  * v kalendáři ani Miki, ani Elenka nemají na ten den „Škola" (musí platit oba).
 // → 'rucne' | 'leto' | 'skola' | null
-function prazdninyDuvod(at = Date.now()) {
+function prazdninyDuvod(at = Date.now(), ted = at) {
   const den = pragueDateString(at);
   if (state.prazdniny && state.prazdniny === den) return 'rucne';
   // Samy přicházejí jen v pracovní dny — víkend je víkend a zářijová sobota bez
@@ -9005,7 +9030,7 @@ function prazdninyDuvod(at = Date.now()) {
   if (denTydne === 0 || denTydne === 6) return null;
   const mesic = Number(den.slice(5, 7));
   if (mesic === 7 || mesic === 8) return 'leto';
-  if (prazdninyBezSkoly(den, at)) return 'skola';
+  if (prazdninyBezSkoly(den, ted)) return 'skola';
   return null;
 }
 function prazdninyPlati(at = Date.now()) {
@@ -9048,7 +9073,7 @@ function prazdninyPayload(at = Date.now()) {
     zitra: state.prazdniny === prazdninyZitra(at),
     dnes: prazdninyPlati(at),
     dnesDuvod: prazdninyDuvod(at),
-    zitraDuvod: prazdninyDuvod(at + 86400000)
+    zitraDuvod: prazdninyDuvod(at + 86400000, at)
   };
 }
 
@@ -9592,6 +9617,7 @@ async function actuateRelay(key, stateOn, reason) {
   const prev = state.devices[key] || {};
   state.devices[key] = { ...prev, online: true, isOn: stateOn, fetchedAt: new Date().toISOString() };
   noteCmd(key, stateOn ? 'on' : 'off');
+  if (typeof noteDuvod === 'function') noteDuvod(key, !!stateOn, reason || null, 'clovek');
   broadcast('device', { key, status: devicePayload(key) });
   setManualHold(key);   // časovač i asistent jsou tvoje rozhodnutí, ne automatika
   if (!jeSvetlo(key)) {
@@ -18683,6 +18709,7 @@ function storeSnapshot() {
     wbAuto: state.wbAuto,
     tempAuto: state.tempAuto,
     manualHold: state.manualHold,
+    duvody: state.duvody || {},
     // Kdy naposledy které relé dostalo povel — po nasazení podle toho poznáme,
     // jestli ho ještě drží jeho vlastní časovač (viz releBezi)
     lastCmd,
@@ -18903,6 +18930,17 @@ function storeApplyPrimo(p) {
       // Ruční zásah drží pár hodin; cokoli dál v budoucnu je poškozená záloha
       if (typeof k === 'string' && k.length <= 32 && Number.isFinite(v)
           && v > now && v <= now + 24 * 3600000) state.manualHold[k] = v;
+    }
+  }
+  // Proč relé běží: ze zálohy platí, dokud ho poller po startu neviděl v jiném stavu
+  if (p.duvody && typeof p.duvody === 'object') {
+    if (!state.duvody) state.duvody = {};
+    for (const [k, v] of Object.entries(p.duvody)) {
+      const ted = state.duvody[k];
+      if (!DEVICES[k] || !v || typeof v.on !== 'boolean' || !Number.isFinite(v.od) || v.od > now) continue;
+      if (ted && (ted.on !== v.on || !['mimo', 'nevim'].includes(ted.druh))) continue;
+      state.duvody[k] = { on: v.on, od: v.od, duvod: typeof v.duvod === 'string' ? v.duvod.slice(0, 120) : null,
+        druh: ['auto', 'clovek', 'mimo'].includes(v.druh) ? v.druh : 'mimo' };
     }
   }
   if (p.lastCmd && typeof p.lastCmd === 'object') {
@@ -19624,6 +19662,98 @@ function popelniceHlidej(now = Date.now()) {
   }
 }
 if (typeof scheduleEvery === 'function') scheduleEvery(() => popelniceHlidej(), 60000, 20000);
+
+// ---------- Co dům udělá (plán na dnešek a zítřek) ----------
+// Všechno, co má dům naplánované, na jednom místě: rozvrh žaluzií, program čerpadla, oběh,
+// televize dětí, časovače, sauna, nabíjení i5, cesta do práce, popelnice. Jen čte; počítá se
+// na dotaz appky (karta na Ovládání). `cca` = čas závisí na slunci, autě nebo přebytku.
+const PLAN_KROK = { up: 'vytáhnout', down: 'zatáhnout', tilt: h => `naklopit na ${h} %`, poloha: h => `sjet do ${h} %` };
+function planZaluzie(kroky) {
+  const skupiny = [];
+  for (const k of kroky) {
+    const s = PLAN_KROK[k.akce], text = typeof s === 'function' ? s(k.hodnota) : s;
+    const g = skupiny.find(x => x.text === text);
+    if (g) g.cile.push(k.cil); else skupiny.push({ text, cile: [k.cil] });
+  }
+  return skupiny.map(g => `${g.cile.join(', ')} ${g.text}`).join('; ');
+}
+function domPlan(zitra = false, now = Date.now()) {
+  const dnes = pragueDateString(now), D = 86400000;
+  const cast = den => den.split('-').map(Number);
+  const naMs = (den, min) => { const [y, m, d] = cast(den); return zonaNaMs(y, m, d, Math.floor(min / 60), min % 60, 'Europe/Prague'); };
+  const den = zitra ? pragueDateString(naMs(dnes, 720) + D) : dnes;
+  const poledne = naMs(den, 720), od = naMs(den, 0), konec = naMs(pragueDateString(poledne + D), 0);
+  const auto = autoRunning(), pryc = awayActive(now), jede = auto && !pryc;
+  const out = [];
+  const pridej = (t, druh, nazev, text, dalsi) => { if (t >= od && t < konec) out.push({ t, druh, nazev, text, ...(dalsi || {}) }); };
+
+  if (jede) {
+    const i = rozvrhDenIndex(poledne, now);
+    for (const p of blindRules) {
+      if (!p.zapnuto || i < 0 || !p.dny[i]) continue;
+      const m = rozvrhMinuta(p, poledne);
+      if (m === null) continue;
+      const t = naMs(den, m);
+      const kroky = p.kroky.filter(k => !(lozniceZavrenoPlati(t) && lozniceOtevira(k.cil, k.akce))
+        && !(k.jenSkola && diteZCile(k.cil) && diteMaSkolu(diteZCile(k.cil), den, now) === false));
+      if (kroky.length) pridej(t, 'zaluzie', 'Žaluzie', planZaluzie(kroky) + (p.odloz ? ' (při sauně až po ní)' : ''), p.kdy.typ === 'cas' ? null : { cca: true });
+    }
+    for (const [a, b] of OBEH_ROZVRH[obehPracovniDen(poledne) ? 'pracovni' : 'vikend']) {
+      pridej(naMs(den, naMinuty(a)), 'obeh', 'Oběhové čerpadlo', `do ${b.replace(/^0/, '')}`, { do: naMs(den, naMinuty(b)) });
+    }
+    const program = state.aquareaProgram, aq = aquareaPrvni();
+    if (program && program.zapnuto && aq) {
+      const z = aquareaZona(aq), pred = (rady, j) => rady[(j - 1 + rady.length) % rady.length];
+      if (z && z.on) program.topeni.forEach((r, j) => {
+        if (r.posun === pred(program.topeni, j).posun) return;
+        pridej(naMs(den, naMinuty(r.od)), 'topeni', 'Topení', `posun ${r.posun > 0 ? '+' : r.posun < 0 ? '−' : ''}${Math.abs(r.posun)} °C`);
+      });
+      program.voda.forEach((r, j) => {
+        const p = pred(program.voda, j);
+        if (r.teplota === p.teplota && !r.slunce) return;
+        pridej(naMs(den, naMinuty(r.od)), 'voda', 'Teplá voda', r.teplota === null ? 'ohřev vypnout'
+          : `na ${r.teplota} °C` + (r.slunce ? (r.jenSlunce ? `, jen když do ${r.slunce} zasvítí` : ` ze slunce, nejpozději v ${r.slunce}`) : ''), r.slunce ? { cca: true } : null);
+      });
+    }
+    if (!isWinter()) pridej(naMs(den, POOL_GUARANTEE_FROM_HOUR * 60), 'bazen', 'Bazén a Solinátor', 'nejpozději teď, když nestačilo slunce', { cca: true });
+  }
+  if (auto) {
+    const tyden = tvPrahaMinuta(poledne).den, tv = tvRozvrhData();
+    for (const d of TV_DETI) {
+      if (!DEVICES[d.rele]) continue;
+      for (const p of tv[d.klic] || []) {
+        if (!p.zap || !p.dny.includes(tyden) || (pryc && p.akce === 'on')) continue;
+        pridej(naMs(den, naMinuty(p.cas)), 'tv', 'Televize ' + d.jmeno, p.akce === 'on' ? 'zapnout' : 'vypnout');
+      }
+    }
+  }
+  // Jednorázové časovače nemají datum: platí nejbližší výskyt
+  const casovac = (seznam, druh, text) => { for (const t of seznam) pridej(timerNextRun(t.time, now), druh, t.name, text(t) + ' (časovač)'); };
+  const zapVyp = t => (t.action === 'on' ? 'zapnout' : 'vypnout');
+  casovac(relayTimers, 'rele', zapVyp);
+  casovac(airconTimers, 'klima', zapVyp);
+  casovac(blindTimers, 'zaluzie', t => (t.action === 'up' ? 'vytáhnout' : t.action === 'down' ? 'zatáhnout' : `naklopit na ${t.orientation} %`));
+  for (const t of saunaTimers) {
+    if (!t.zapnuto && t.zapneV) pridej(t.zapneV, 'sauna', 'Sauna', `zapnout na ${t.teplota} °C`, { cca: true });
+    pridej(t.jdu, 'sauna', 'Sauna', 'nahřátá');
+  }
+  const ev = wallboxEnabled ? evPayload(now) : null;
+  for (const v of (ev && ev.vyhled) || []) {
+    const a = Math.max(v.od, od);
+    if (v.do > a) pridej(a, 'auto', ev.auto, 'nabíjení', { do: Math.min(v.do, konec), cca: true });
+  }
+  for (const d of ((state.calendar && state.calendar.days) || [])) {
+    if (d.d === den) for (const u of d.udalosti || []) if (u.cesta) pridej(u.od, 'cesta', 'Cesta do práce', '');
+  }
+  const pop = popelniceNevyndane(naMs(den, POPELNICE_OKNO.push));
+  if (pop.length) pridej(naMs(den, POPELNICE_OKNO.push), 'popelnice', 'Popelnice', `připomene vyvézt ${pop.map(x => POPELNICE_NAZVY[x]).join(' a ')}, když nebudou vyndané`);
+  out.sort((a, b) => a.t - b.t);
+  return { den, zitra: !!zitra, od, do: konec, auto, pryc, volno: prazdninyDuvod(poledne, now), nt: HDO_NT, polozky: out };
+}
+if (typeof app !== 'undefined') app.get('/api/plan', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json(domPlan(req.query.den === 'zitra'));
+});
 
 // ---------- Záloha do souboru (data i aplikace) ----------
 // Tlačítkem na Log/Nastavení se stáhne jeden JSON: data (stejný snímek jako do Upstash

@@ -1271,6 +1271,36 @@
   .ted-dl div{min-width:0;}
   .ted-dl b{display:block;font-size:14px;}
   .ted-dl span{display:block;font-size:12px;color:var(--grey-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* Co dům udělá: časová osa dne a seznam pod ní */
+  .plan-hlava{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;width:100%;}
+  #planSeznam{width:100%;}
+  .plan-hlava .graph-title{margin:0;}
+  .plan-dny{display:flex;background:var(--bg);border-radius:12px;padding:3px;flex:none;}
+  .plan-dny button{border:0;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--grey-text);padding:7px 13px;border-radius:10px;cursor:pointer;}
+  .plan-dny button.on{background:var(--card);color:var(--navy);box-shadow:0 1px 3px rgba(0,0,0,0.12);}
+  .plan-osa{position:relative;height:34px;margin:0 0 8px;width:100%;}
+  .plan-tarif{position:absolute;left:0;right:0;top:13px;height:6px;border-radius:3px;overflow:hidden;background:var(--vt);}
+  .plan-tarif i{position:absolute;top:0;bottom:0;background:var(--nt);}
+  .plan-bod{position:absolute;top:10px;width:12px;height:12px;margin-left:-6px;border-radius:50%;border:2px solid var(--card);box-sizing:border-box;}
+  .plan-useek{position:absolute;top:4px;height:5px;border-radius:3px;min-width:4px;}
+  .plan-ted{position:absolute;top:0;height:24px;width:2px;margin-left:-1px;background:var(--navy);}
+  .plan-osa span{position:absolute;bottom:0;transform:translateX(-50%);font-size:10px;color:var(--grey-text);}
+  .plan-osa span:first-of-type{transform:none;}
+  .plan-osa span:last-of-type{transform:translateX(-100%);}
+  .plan-radek{display:grid;grid-template-columns:50px 10px minmax(0,1fr);gap:10px;padding:8px 0;border-top:1px solid rgba(44,62,80,0.08);align-items:start;}
+  .plan-radek time{font-size:14px;font-weight:700;color:var(--navy);font-variant-numeric:tabular-nums;text-align:right;}
+  .plan-radek i{width:10px;height:10px;border-radius:50%;margin-top:5px;}
+  .plan-radek b{font-size:14px;color:var(--navy);}
+  .plan-radek span{font-size:13px;color:var(--grey-text);line-height:1.35;}
+  .plan-radek.bylo{opacity:0.5;}
+  .plan-vic{display:block;width:100%;border:0;background:none;font-family:inherit;font-size:13px;font-weight:700;color:var(--grey-text);padding:11px 0 2px;border-top:1px solid rgba(44,62,80,0.08);cursor:pointer;}
+  .plan-prazdno{font-size:13px;color:var(--grey-text);padding:6px 0 2px;}
+  /* Podržení zařízení → proč běží */
+  .shelly-row{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+  .proc-duvod{font-size:15px;font-weight:600;color:var(--navy);text-align:center;margin-top:10px;line-height:1.4;}
+  .proc-log{margin-top:12px;border-top:1px solid rgba(44,62,80,0.1);padding-top:8px;}
+  .proc-log div{font-size:12px;color:var(--grey-text);line-height:1.4;padding:3px 0;}
+  .proc-log b{color:var(--navy);font-variant-numeric:tabular-nums;}
   .ted-dl.pozor{background:#fdeaea;}
   .ted-dl.pozor b,.ted-dl.pozor span{color:#b3322b;}
   /* Kam mizí proud v domě */
@@ -3605,6 +3635,14 @@
       </div>
       <!-- Teď doma: jen co zrovna běží nebo chce pozornost; jinak je karta schovaná -->
       <div class="card ted-doma jen-full" id="tedDoma" hidden></div>
+      <div class="card jen-full" id="planKarta" hidden>
+        <div class="plan-hlava">
+          <div class="graph-title">Co dům udělá</div>
+          <div class="plan-dny"><button type="button" id="planDnes">Dnes</button><button type="button" id="planZitra">Zítra</button></div>
+        </div>
+        <div class="plan-osa" id="planOsa"></div>
+        <div id="planSeznam"></div>
+      </div>
       <!-- Přepínač automatiky: řídí celý dům, proto nahoře na Ovládání (dřív na FVE) -->
       <div class="card lockable jen-full" id="autoCard">
         <div class="device-block last">
@@ -4799,6 +4837,16 @@
   </div>
 </div>
 
+<!-- Podržení zařízení: proč běží (nebo stojí) -->
+<div class="potvrz" id="procOkno" hidden>
+  <div class="potvrz-box">
+    <div class="potvrz-nadpis" id="procNadpis"></div>
+    <div class="potvrz-text" id="procStav"></div>
+    <div class="proc-duvod" id="procDuvod"></div>
+    <div class="proc-log" id="procLog"></div>
+    <div class="potvrz-btns jeden"><button class="potvrz-zpet" id="procZavri" type="button">Zavřít</button></div>
+  </div>
+</div>
 <!-- Termíny: Hotovo u oleje (kolik má najeto) nebo nové datum -->
 <div class="potvrz" id="termOkno" hidden>
   <div class="potvrz-box">
@@ -5522,7 +5570,7 @@ async function setDeviceState(device, turn) {
   try {
     const res = await fetch(device.setUrl, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken },
+      headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken, 'X-Kdo': rezimApky === 'full' ? rezimProfil : rezimApky },
       body: JSON.stringify({ turn })
     });
     const data = await res.json();
@@ -13418,6 +13466,144 @@ function renderTedDoma() {
   }));
 }
 setInterval(() => { if (!document.hidden) bezpecne(renderTedDoma); }, 15000);
+
+// ---------- Co dům udělá (karta na Ovládání) ----------
+// Plán počítá server (/api/plan); appka se ptá, jen když je karta vidět, nejvýš po 5 min.
+const PLAN_BARVY = { zaluzie: '#7d8fa1', obeh: '#5bb8c9', topeni: BARVY.topeni, voda: BARVY.voda, bazen: BARVY.bazen, tv: '#e0699a', rele: '#4d5b69',
+  klima: BARVY.klima, sauna: BARVY.sauna, auto: BARVY.bmw, cesta: '#1f3a5f', popelnice: '#8a6d4b' };
+let planZitra = null;            // null = ještě nevybráno
+let planData = null;
+let planKdy = 0;
+let planVse = false;
+let planVidet = false;
+const planCas = t => new Intl.DateTimeFormat('cs-CZ', { timeZone: 'Europe/Prague', hour: 'numeric', minute: '2-digit' }).format(t);
+async function planNacti() {
+  const chci = planZitra;
+  try {
+    const r = await fetch('/api/plan?den=' + (chci ? 'zitra' : 'dnes'));
+    const o = await r.json();
+    if (!r.ok || !Array.isArray(o.polozky) || chci !== planZitra) return;
+    planData = o; planKdy = Date.now();
+    renderPlan();
+  } catch {}
+}
+function planPrepni(zitra) { planZitra = zitra; planVse = false; planNacti(); renderPlan(); }
+function renderPlan(now = Date.now()) {
+  const karta = document.getElementById('planKarta'), osa = document.getElementById('planOsa'), seznam = document.getElementById('planSeznam');
+  if (!karta) return;
+  document.getElementById('planDnes').classList.toggle('on', !planZitra);
+  document.getElementById('planZitra').classList.toggle('on', !!planZitra);
+  const o = planData;
+  karta.hidden = !o;
+  if (!o || o.zitra !== !!planZitra) return;
+  const x = t => Math.max(0, Math.min(100, (t - o.od) / (o.do - o.od) * 100)) + '%', barva = p => PLAN_BARVY[p.druh] || '#7d8fa1';
+  const tarif = termEl('div', 'plan-tarif');
+  for (const [a, b] of o.nt || []) { const i = termEl('i'); i.style.left = a / 24 * 100 + '%'; i.style.width = (b - a) / 24 * 100 + '%'; tarif.appendChild(i); }
+  const deti = [tarif];
+  for (const p of o.polozky) if (p.do) { const i = termEl('div', 'plan-useek'); i.style.left = x(p.t); i.style.width = (Math.min(p.do, o.do) - p.t) / (o.do - o.od) * 100 + '%'; i.style.background = barva(p); deti.push(i); }
+  for (const p of o.polozky) if (!p.do) { const i = termEl('div', 'plan-bod'); i.style.left = x(p.t); i.style.background = barva(p); deti.push(i); }
+  if (now >= o.od && now < o.do) { const i = termEl('div', 'plan-ted'); i.style.left = x(now); deti.push(i); }
+  for (const h of [0, 6, 12, 18, 24]) { const i = termEl('span', '', h + ':00'); i.style.left = h / 24 * 100 + '%'; deti.push(i); }
+  osa.replaceChildren(...deti);
+  const bylo = p => (p.do || p.t) < now, pred = o.polozky.filter(bylo), dal = o.polozky.filter(p => !bylo(p));
+  const radek = p => {
+    const r = termEl('div', 'plan-radek' + (bylo(p) ? ' bylo' : ''));
+    r.appendChild(termEl('time', '', (p.cca ? '~' : '') + planCas(p.t)));
+    const i = termEl('i'); i.style.background = barva(p); r.appendChild(i);
+    const d = termEl('div');
+    d.appendChild(termEl('b', '', p.nazev));
+    const text = p.do && p.druh === 'auto' ? 'nabíjení do ' + planCas(p.do) : p.text;
+    if (text) d.appendChild(termEl('span', '', ' ' + text));
+    r.appendChild(d);
+    return r;
+  };
+  const out = [];
+  if (o.pryc) out.push(termEl('div', 'plan-prazdno', 'Jsme pryč: žaluzie, oběh ani čerpadlo se samy nehýbou.'));
+  else if (!o.auto) out.push(termEl('div', 'plan-prazdno', 'Automatika je vypnutá, jedou jen časovače.'));
+  else if (o.volno) out.push(termEl('div', 'plan-prazdno', 'Den bez školy: žaluzie jedou jako o víkendu.'));
+  if (planVse) out.push(...pred.map(radek));
+  out.push(...dal.map(radek));
+  if (!dal.length) out.push(termEl('div', 'plan-prazdno', planZitra ? 'Nic naplánovaného.' : 'Dnes už nic dalšího.'));
+  if (pred.length) {
+    const b = termEl('button', 'plan-vic', planVse ? 'Skrýt, co už proběhlo' : `Co už proběhlo (${pred.length})`);
+    b.type = 'button';
+    b.addEventListener('click', () => { planVse = !planVse; renderPlan(); });
+    out.push(b);
+  }
+  seznam.replaceChildren(...out);
+}
+document.getElementById('planDnes').addEventListener('click', () => planPrepni(false));
+document.getElementById('planZitra').addEventListener('click', () => planPrepni(true));
+function planHlidej() {
+  if (document.hidden || !planVidet || rezimApky !== 'full') return;
+  // Po osmé večer už je zajímavější zítřek
+  if (planZitra === null) planZitra = new Date().getHours() >= 20;
+  if (Date.now() - planKdy > 5 * 60000) planNacti(); else renderPlan();
+}
+// Hlídá se stránka, ne karta: ta je do prvního načtení schovaná
+if ('IntersectionObserver' in window) {
+  const io = new IntersectionObserver(z => { planVidet = z[z.length - 1].isIntersecting; planHlidej(); }, { threshold: 0.2 });
+  io.observe(document.getElementById('planKarta').closest('.slide'));
+}
+setInterval(() => bezpecne(planHlidej), 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) bezpecne(planHlidej); });
+
+// ---------- Proč to běží (podržení zařízení) ----------
+// Relé: důvod posílá server u každého zařízení (`proc`). Ostatní: co se ví z dat a z Logu.
+const PROC_LOG = { sauna: ['Sauna'], auto: ['Wallbox', 'BMW i5'], cerpadlo: ['Tepelné čerpadlo'], vysavac: ['Vysavač'], sekacka: ['Sekačka'] };
+function procCo(el) {
+  const svetlo = el.querySelector('.traffic-light');
+  for (const [k, d] of Object.entries(devices)) if (svetlo && d.light.includes(svetlo)) return k;
+  return svetlo ? { huumLight: 'sauna', saunaLight: 'sauna', autoLight: null, sekLight: 'sekacka', vysLight: 'vysavac' }[svetlo.id] || null : null;
+}
+function procText(co, now = Date.now()) {
+  const pred = t => { const m = Math.round((now - t) / 60000); return m < 1 ? 'právě teď' : m < 1440 ? tedMin(t, now) : Math.floor(m / 1440) + ' d ' + Math.floor(m % 1440 / 60) + ' h'; };
+  if (devices[co]) {
+    const d = deviceData[co], p = d && d.proc, nazev = devices[co].label;
+    if (!d || !deviceZname(d)) return { nazev, stav: 'Zařízení teď neodpovídá.', duvod: p && p.duvod ? 'Naposledy: ' + p.duvod : '' };
+    const stav = (d.isOn ? 'Zapnuto' : 'Vypnuto') + (p && p.on === d.isOn && p.od ? ` od ${fmtSolTime(p.od)} (${pred(p.od)})` : '');
+    let duvod = 'Kdy a proč se přepnulo, appka neví.';
+    if (p && p.on === d.isOn && p.druh !== 'nevim') {
+      duvod = p.druh === 'mimo' ? (d.isOn ? 'Zapnuto mimo appku (aplikace Shelly nebo vypínač).' : 'Vypnulo se samo časovačem v relé, nebo mimo appku.')
+        : p.druh === 'auto' ? 'Automatika: ' + (p.duvod || 'bez důvodu') : (p.duvod || 'ručně').replace(/^./, c => c.toUpperCase());
+    }
+    const drzi = Number(manualHoldData[co]) || 0;
+    if (drzi > now && ['shelly', 'pool', 'solinator'].includes(co)) duvod += `\nAutomatika převezme v ${fmtSolTime(drzi)}.`;
+    return { nazev, stav, duvod, log: [nazev, co === 'shelly' ? 'Bojler' : nazev] };
+  }
+  if (co === 'sauna') {
+    const h = huumData || {}, b = saunaNahrevData && saunaNahrevData.bezici;
+    const kdo = { appka: 'Zapnutá z appky.', casovac: 'Zapnul ji časovač.', odber: 'Zapnutá mimo appku (HUUM nebo panel na kamnech).' };
+    return { nazev: 'Sauna', stav: h.heating === true ? 'Topí' + (b ? ` od ${fmtSolTime(b.start)} (${pred(b.start)})` : '') : 'Netopí', duvod: h.heating === true && b ? kdo[b.duvod] || '' : '', log: PROC_LOG.sauna };
+  }
+  return { nazev: { sekacka: 'Sekačka', vysavac: 'Vysavač' }[co] || co, stav: '', duvod: '', log: PROC_LOG[co] || [] };
+}
+function procOtevri(co) {
+  const o = procText(co);
+  document.getElementById('procNadpis').textContent = o.nazev;
+  document.getElementById('procStav').textContent = o.stav;
+  const d = document.getElementById('procDuvod');
+  d.textContent = o.duvod; d.hidden = !o.duvod; d.style.whiteSpace = 'pre-line';
+  const zac = o.log || [], radky = logEntries.filter(e => typeof e.msg === 'string' && zac.some(z => e.msg.startsWith(z + ':'))).slice(-4).reverse();
+  const log = document.getElementById('procLog');
+  log.hidden = !radky.length;
+  log.replaceChildren(...radky.map(e => { const r = termEl('div'); r.appendChild(termEl('b', '', fmtSolTime(e.t))); r.appendChild(document.createTextNode(' ' + e.msg.replace(/^[^:]+: /, ''))); return r; }));
+  document.getElementById('procOkno').hidden = false;
+}
+document.getElementById('procZavri').addEventListener('click', () => { document.getElementById('procOkno').hidden = true; });
+document.getElementById('procOkno').addEventListener('click', e => { if (e.target.id === 'procOkno') e.target.hidden = true; });
+let procStisk = null;
+const procZrus = () => { if (procStisk) { clearTimeout(procStisk.timer); procStisk = null; } };
+document.addEventListener('pointerdown', e => {
+  procZrus();
+  const r = e.target.closest && e.target.closest('.shelly-row');
+  const co = r && procCo(r);
+  if (!co) return;
+  procStisk = { x: e.clientX, y: e.clientY, timer: setTimeout(() => { procStisk = null; bezpecne(() => procOtevri(co)); }, 500) };
+});
+document.addEventListener('pointermove', e => { if (procStisk && Math.hypot(e.clientX - procStisk.x, e.clientY - procStisk.y) > 10) procZrus(); });
+for (const u of ['pointerup', 'pointercancel']) document.addEventListener(u, procZrus);
+document.addEventListener('contextmenu', e => { if (e.target.closest && e.target.closest('.shelly-row')) e.preventDefault(); });
 
 // ---------- Kam mizí proud v domě (Spotřeba) ----------
 function renderDum(o) {

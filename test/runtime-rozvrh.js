@@ -92,6 +92,13 @@ function snapshot() {
     snap2.blindRules.map(p => p.nazev).join(' → '),
     'Děti ráno → Dopoledne → Ráno → Pokoje dopoledne → Víkend a prázdniny → Po západu → Ložnice po západu → Garáž');
 
+  nadpis('3) Co dům udělá');
+  for (const den of ['dnes', 'zitra']) {
+    const r = await spat('/api/plan?den=' + den), o = JSON.parse(r.body);
+    check(`plán na ${den}: garáž ve 23:00 a oběh večer`, r.status + ' ' + ['Garáž zatáhnout'].every(t => o.polozky.some(p => p.text === t)) + ' ' + o.polozky.some(p => p.druh === 'obeh'), '200 true true');
+    check('  jen ten den a v pořadí', o.polozky.every((p, i) => p.t >= o.od && p.t < o.do && (!i || p.t >= o.polozky[i - 1].t)), true);
+  }
+
   srv.kill();
   await pauza(200);
   konec();

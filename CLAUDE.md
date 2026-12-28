@@ -148,6 +148,10 @@
   Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
   **Čeká na nasazení (28. 12. 2026):** uživatel vybral návrh 10 „Obě auta v jednom“ z claude.ai/artifact/MnbjMrpqbfbbUoDczKbWvR (jeden široký obraz ~150 px
   rozdělený šikmo, čísla na fotkách, blesk při nabíjení, půlka auta, které není doma, zešedne). **Nejdřív pošle nové fotky aut** (SPZ zakrýt, WebP), pak nasadit.
+  Zaparkováno = místo zešednutí **jemné barevné světlo pod autem** (zelené stojí, červené ne, šedé nevíme): varianta 10 z claude.ai/artifact/FRxsKWb3taT5rErjVaH4oH, „jen méně výrazné“.
+- **Notifikace vedou na místo** (28. 12. 2026): každý `sendPushToAll` má `kam` = název stránky (`data-title`) nebo id prvku; `kamOtevri` v appce, hlídá `test/push.js`.
+- **Proč to běží** (`noteDuvod`, `state.duvody`, podržení řádku zařízení `procOtevri`): nový způsob přepnutí relé musí předat důvod.
+- **Co dům udělá** (`domPlan`, `/api/plan?den=dnes|zitra`, karta na Ovládání): každou novou plánovanou věc přidat i sem. Závlaha tam není (program má ovladač sám).
 - **Rychlé otevření appky** (23. 12. 2026): stav z minula je v Cache API `smg-stav` (`stavUloz` / `stavZMinula`, nejvýš den
   starý), ukáže se ztlumeně bez ovládání (`body.stav-z-minula`), živý snapshot ho přepíše; starý stav nic neposílá na
   `/restore`. Server: `Intl.DateTimeFormat` v `pragueTime` / `pragueDateString` se zakládá jen jednou (bylo to 26× pomalejší),
