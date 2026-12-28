@@ -11402,10 +11402,13 @@ function huumOdpocetText(zbyvaMs) {
   return min < 60 ? `za ${min} min` : `za ${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')} min`;
 }
 
+// Sauna je hotová už pár stupňů pod cílem (kolik, posílá server)
+const huumHotovoPod = m => (m && typeof m.hotovoPod === 'number' ? m.hotovoPod : 0);
+
 function huumSaunaNahrata() {
   const d = huumData || {};
   const cilC = typeof d.targetTemperature === 'number' ? d.targetTemperature : huumCil();
-  return huumTopiTed === true && huumTeplotaTed !== null && huumTeplotaTed >= cilC;
+  return huumTopiTed === true && huumTeplotaTed !== null && huumTeplotaTed >= cilC - huumHotovoPod(d.odhad && d.odhad.model);
 }
 
 // Barva stupnice pro teplotu (stejná jako oblouk a puntík na číselníku)
@@ -11419,7 +11422,7 @@ function huumBarvaTeploty(t) {
 //   T_max = a + b · venku,  t = rozjezd + τ · ln((T_max − start) / (T_max − cíl)) + dojezd
 function odhadNabehuJs(m, venkuC, tStartC, cilC, now = Date.now()) {
   if (!m || typeof venkuC !== 'number' || typeof tStartC !== 'number' || typeof cilC !== 'number') return null;
-  if (cilC <= tStartC) return { minut: 0, hotovoV: now, dosazitelne: true };
+  if (cilC - huumHotovoPod(m) <= tStartC) return { minut: 0, hotovoV: now, dosazitelne: true };
   const tMax = m.a + m.b * venkuC;
   if (cilC >= m.termostat || cilC >= tMax) return { minut: null, hotovoV: null, dosazitelne: false };
   const minut = (typeof m.rozjezd === 'number' ? m.rozjezd : 0) + m.tau * Math.log((tMax - tStartC) / (tMax - cilC))
@@ -12096,7 +12099,7 @@ function renderSaunaSouhrn() {
   if (nahrevTabObalEl) nahrevTabObalEl.hidden = false;
   const z = document.createElement('div');
   z.className = 'wbsrc-note nahrev-tab-pozn';
-  z.textContent = 'Náběh a sauna v minutách, kWh celkem a z toho ve VT.'
+  z.textContent = 'Náběh (do 2 °C pod cílem) a sauna v minutách, kWh celkem a z toho ve VT.'
     + (radky.some(s => s.zmenaCile) ? ' * během náběhu se měnil cíl.' : '');
   if (nahrevTabObalEl) nahrevTabObalEl.appendChild(z);
 }

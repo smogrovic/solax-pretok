@@ -591,13 +591,14 @@ nadpis('Model náběhu');
   const T = Date.UTC(2026, 8, 24, 16, 0, 0);
   const o = (v, s0, c) => h.api.odhadNabehu(v, s0, c, T);
   const blizko = (x, y) => x !== null && Math.abs(x - y) <= 0.5;
-  // Pevný vzorec (2. 12. 2026): rozjezd 7 + τ 108 · ln(…) + dojezd 12, T_max = 142,5 (venku nehraje roli)
-  check('venku 14,94, start 27, cíl 60 → ~55 min', blizko(o(14.94, 27, 60).minut, 55.3), 'true');
-  check('venku 14,94, start 27, cíl 80 → ~85 min', blizko(o(14.94, 27, 80).minut, 85.3), 'true');
-  check('venku −20, start 10, cíl 85 → ~109 min', blizko(o(-20, 10, 85).minut, 109.2), 'true');
-  check('venku −20, start −20, cíl 85 → ~131 min', blizko(o(-20, -20, 85).minut, 131.2), 'true');
-  check('venku 10, start 20, cíl 80 → 91,7 min', o(10, 20, 80).minut.toFixed(1), '91.7');
-  check('rozjezd i dojezd se připočítají (cíl těsně nad startem ≈ 7 + 12 min)', blizko(o(10, 20, 20.01).minut, 19.0), 'true');
+  // Pevný vzorec (2. 12. 2026): rozjezd 7 + τ 108 · ln(…) + dojezd 2 (hotovo = 2 °C pod cílem, 28. 12. 2026), T_max = 142,5 (venku nehraje roli)
+  check('venku 14,94, start 27, cíl 60 → ~45 min', blizko(o(14.94, 27, 60).minut, 45.3), 'true');
+  check('venku 14,94, start 27, cíl 80 → ~75 min', blizko(o(14.94, 27, 80).minut, 75.3), 'true');
+  check('venku −20, start 10, cíl 85 → ~99 min', blizko(o(-20, 10, 85).minut, 99.2), 'true');
+  check('venku −20, start −20, cíl 85 → ~121 min', blizko(o(-20, -20, 85).minut, 121.2), 'true');
+  check('venku 10, start 20, cíl 80 → 81,7 min', o(10, 20, 80).minut.toFixed(1), '81.7');
+  check('rozjezd i dojezd se připočítají (7 + 1,8 + 2 min)', blizko(o(10, 20, 22.01).minut, 10.8), 'true');
+  check('dva stupně pod cílem = hotovo', o(10, 78, 80).minut + ' ' + o(10, 78, 80).dosazitelne + ' ' + (o(10, 77, 80).minut > 0), '0 true true');
   check('cíl 90 (konec stupnice) je dosažitelný', o(10, 20, 90).dosazitelne, 'true');
   check('cíl 91 je nedosažitelný (strop)', JSON.stringify(o(10, 20, 91)), '{"minut":null,"hotovoV":null,"dosazitelne":false}');
   check('venkovní teplota odhad nemění (mráz kamna nezpomalí)', o(-20, 10, 80).minut === o(20, 10, 80).minut, 'true');
@@ -616,7 +617,7 @@ nadpis('Model náběhu');
     bezCile.api.saunaOdhad(bezCile.now).cile.map(c => c.c).join(','), '70,80,85');
   const netopi = build({ venku: 10, huum: { temperature: 20, heating: false, fetchedAt: new Date(h.now).toISOString() } });
   const n = netopi.api.saunaOdhad(netopi.now);
-  check('když netopí, jen vstupy a model', n.cile.length + ' ' + n.tStartC + ' ' + n.venkuC + ' ' + n.model.tau + ' ' + n.model.rozjezd + ' ' + n.model.dojezd, '0 20 10 108 7 12');
+  check('když netopí, jen vstupy a model', n.cile.length + ' ' + n.tStartC + ' ' + n.venkuC + ' ' + n.model.tau + ' ' + n.model.rozjezd + ' ' + n.model.dojezd, '0 20 10 108 7 2');
   // Kamna už hřejí: z rozjezdu zbývá jen to, co ještě neuběhlo
   const hreje = build({ venku: 10, huum: { temperature: 40, targetTemperature: 80, heating: true,
     fetchedAt: new Date(h.now).toISOString() } });

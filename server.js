@@ -3012,7 +3012,11 @@ const SAUNA_TMAX_A = saunaEnvNum('SAUNA_TMAX_A', 142.5);
 const SAUNA_TMAX_B = saunaEnvNum('SAUNA_TMAX_B', 0);
 // Strop odhadu: 91, ať cíl 90 (nejvyšší na stupnici) nehlásí „nad možnosti kamen"
 const SAUNA_TERMOSTAT = saunaEnvNum('SAUNA_TERMOSTAT', 91);
-const SAUNA_DOJEZD_MIN = saunaEnvNum('SAUNA_DOJEZD_MIN', 12);
+// Hotovo = 2 °C pod cílem (přání uživatele 28. 12. 2026): kamna tam uberou výkon a poslední
+// stupeň trvá 0–22 minut, nedá se odhadnout. Dojezd proto klesl z 12 na 2 min; na 25 nábězích
+// vyšla průměrná chyba do hotova asi 5 min (do plného cíle 6,7).
+const SAUNA_HOTOVO_POD_C = 2;
+const SAUNA_DOJEZD_MIN = saunaEnvNum('SAUNA_DOJEZD_MIN', 2);
 const SAUNA_ODHAD_PRAHY = [60, 70, 80, 85];
 const SAUNA_MODEL_VYCHOZI = Object.freeze({ rozjezd: SAUNA_ROZJEZD_MIN, tau: SAUNA_TAU_MIN, a: SAUNA_TMAX_A,
   b: SAUNA_TMAX_B, termostat: SAUNA_TERMOSTAT, dojezd: SAUNA_DOJEZD_MIN });
@@ -3036,7 +3040,7 @@ function odhadNabehu(venkuC, tStartC, cilC, now = Date.now(), rozjezdMin, m = sa
   if (typeof venkuC !== 'number' || typeof tStartC !== 'number' || typeof cilC !== 'number'
       || !Number.isFinite(venkuC) || !Number.isFinite(tStartC) || !Number.isFinite(cilC)) return null;
   const naMinutu = ms => Math.round(ms / 60000) * 60000;
-  if (cilC <= tStartC) return { minut: 0, hotovoV: naMinutu(now), dosazitelne: true };
+  if (cilC - SAUNA_HOTOVO_POD_C <= tStartC) return { minut: 0, hotovoV: naMinutu(now), dosazitelne: true };
   const t = saunaModelMin(m, venkuC, tStartC, cilC, typeof rozjezdMin === 'number' ? rozjezdMin : m.rozjezd);
   if (t === null) return { minut: null, hotovoV: null, dosazitelne: false };
   const minut = t + Math.max(0, m.dojezd);
@@ -3159,7 +3163,7 @@ function saunaFitChybaPrahu(m, useky) {
   return n ? soucet / n : null;
 }
 
-// Dojezd = průměr (skutečný čas do cíle − model bez dojezdu), jen měření bez změny cíle
+// Dojezd = průměr (skutečný čas do hotova, 2 °C pod cílem − model bez dojezdu), jen měření bez změny cíle
 function saunaFitDojezd(m, useky) {
   const rozdily = [];
   for (const u of useky) {
@@ -3167,7 +3171,8 @@ function saunaFitDojezd(m, useky) {
     if (!r.prahy || !r.prahy.cil || typeof r.prahy.cil.min !== 'number' || typeof r.cilC !== 'number') continue;
     if (Array.isArray(r.zmenyCile) && r.zmenyCile.length > 1) continue;
     const t = saunaModelMin(m, u.venkuC, u.odC, r.cilC);
-    if (t !== null) rozdily.push(r.prahy.cil.min - t);
+    const hotovo = r.body.find(b => b && typeof b.min === 'number' && typeof b.c === 'number' && b.c >= r.cilC - SAUNA_HOTOVO_POD_C);
+    if (t !== null) rozdily.push((hotovo ? Math.min(hotovo.min, r.prahy.cil.min) : r.prahy.cil.min) - t);
   }
   return rozdily.length ? rozdily.reduce((a, x) => a + x, 0) / rozdily.length : null;
 }
@@ -3255,7 +3260,8 @@ function saunaOdhad(now = Date.now()) {
   const vSaune = typeof h.temperature === 'number' && cerstve(h.fetchedAt) ? h.temperature : null;
   const tStartC = vSaune !== null ? vSaune : venkuC;
   const m = saunaModel();
-  const model = { rozjezd: m.rozjezd, tau: m.tau, a: m.a, b: m.b, termostat: m.termostat, dojezd: m.dojezd };
+  const model = { rozjezd: m.rozjezd, tau: m.tau, a: m.a, b: m.b, termostat: m.termostat, dojezd: m.dojezd,
+    hotovoPod: SAUNA_HOTOVO_POD_C };
   const out = { venkuC, tStartC, model, cile: [] };
   if (!h.heating) return out;
   const b = state.saunaNahrev && state.saunaNahrev.bezici;
@@ -3562,6 +3568,13 @@ function saunaSaunovani(skupina, cenik = CENIK, jeNizky = hdoNizky) {
     const dosazeno = Object.entries(r.prahy || {})
       .filter(([k, p]) => /^cil\d*$/.test(k) && p && typeof p.min === 'number')
       .map(([, p]) => p.min);
+    // Hotová je už 2 °C pod cílem, který platil ve chvíli měření
+    const hotovo = r.body.find(b => {
+      if (!b || typeof b.min !== 'number' || typeof b.c !== 'number') return false;
+      const cil = [b.cilC, r.cilStartC, r.cilC].find(x => typeof x === 'number');
+      return cil !== undefined && b.c >= cil - SAUNA_HOTOVO_POD_C;
+    });
+    if (hotovo) dosazeno.push(hotovo.min);
     if (dosazeno.length) { cilAt = r.start + Math.min(...dosazeno) * 60000; cilC = r.cilC; break; }
   }
   if (cilC === null && typeof posl.cilC === 'number') cilC = posl.cilC;
@@ -3644,7 +3657,7 @@ function saunaAnalyza(zaznamy = state.saunaNahrev && state.saunaNahrev.zaznamy) 
         rmseC: fit.rmseC, chybaPrahuMin: fit.chybaPrahuMin, referenceMin: fit.referenceMin, posunMin: fit.posunMin } : null,
       poznamka: 'saunovani = jedno saunování (měření navázaná do 15 min se sčítají). Časy v ms (UTC), minuty od zapnutí. '
         + 'Energie = Σ příkon × doba do dalšího bodu, VT/NT podle HDO v Praze, cena bez stálých plateb. '
-        + 'nabehMin = do dosažení cíle, saunovaniMin = od cíle do posledního topení. prumer jen z měřených saunování s dosaženým cílem. '
+        + 'nabehMin = do 2 °C pod cílem (= hotovo), saunovaniMin = od hotova do posledního topení. prumer jen z měřených saunování s dosaženým cílem. '
         + 'fit = kontrolní přefitování náběhu, appka s ním NEPOČÍTÁ (vychozi = pevný vzorec v appce; '
         + 'lepsi = fit by byl na prazích 60/70 °C přesnější aspoň o 1 min).'
     };
@@ -13370,9 +13383,8 @@ function saunaTimerBudik(now = Date.now()) {
   return nejdriv;
 }
 
-// Kolik stupňů pod cílem se považuje za „už tam skoro je". Pět proto, že
-// poslední stupně lezou nejpomaleji a než dojdeš, je dotopeno.
-const HUUM_NAHRATA_C = 5;
+// Kolik stupňů pod cílem je sauna hotová — stejně jako odhad (SAUNA_HOTOVO_POD_C)
+const HUUM_NAHRATA_C = 2;
 // null = po startu ještě nevíme. Kdyby se začínalo od `false`, restart serveru
 // nad rozpálenou saunou by rovnou poslal zprávu o něčem, co appka neviděla.
 let huumNahrataNahlaseno = null;

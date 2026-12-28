@@ -656,7 +656,7 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
   renderHuum();
   check('  i s rozjezdem kamen (cíl 60 → ~45 min)', Math.round(odhadNabehuJs(model, 14.94, 27, 60).minut), 45);
   // Nový model s dojezdem: konstantní minuty na konci se přičtou (shodně se serverem)
-  const model2 = { rozjezd: 5.3, tau: 109.4, a: 134.5, b: 0.3, termostat: 90, dojezd: 8 };
+  const model2 = { rozjezd: 5.3, tau: 109.4, a: 134.5, b: 0.3, termostat: 90, dojezd: 8, hotovoPod: 2 };
   check('  s dojezdem: z 20 °C na 80 °C při 10 °C venku 91,5 min', odhadNabehuJs(model2, 10, 20, 80).minut.toFixed(1), '91.5');
   check('  dojezd = rozdíl proti modelu bez něj', (odhadNabehuJs(model2, 10, 20, 80).minut - odhadNabehuJs({ ...model2, dojezd: 0 }, 10, 20, 80).minut).toFixed(1), '8.0');
   jezdec.value = '90'; jezdec.dispatchEvent(new Event('input'));
@@ -700,6 +700,11 @@ const MIN = 60000, H = 3600000, DEN = 24 * H;
     const ukazano = odhadEl.textContent.match(/(\d+) min/);
     check('změna cíle za běhu: odhad k novému cíli od teploty v sauně', Math.abs(Number((odhadEl.textContent.match(/za (\\d+) min/) || [])[1]) - cekam) <= 1, true);
   }
+  huumData.odhad.model.hotovoPod = 2;
+  topi(77, [{ c: 80, minut: 3, hotovoV: Date.now() + 3 * MIN - 5000, dosazitelne: true }]);
+  check('tři stupně pod cílem ještě ne', odhadEl.textContent, 'za 3 min');
+  topi(78, []);
+  check('dva stupně pod cílem → „Nahřáto“', odhadEl.textContent, 'Nahřáto');
   topi(81, []);
   check('cíl dosažený → „Nahřáto"', odhadEl.textContent, 'Nahřáto');
   topi(50, [{ c: 80, minut: null, hotovoV: null, dosazitelne: false }]);

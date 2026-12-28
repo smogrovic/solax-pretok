@@ -347,7 +347,7 @@ nadpis('11) Zpráva o nahřáté sauně');
       odpoved({ statusCode: stav, temperature: String(t), targetTemperature: String(cil) })) });
     await h.api.pollHuum();
   };
-  check('pět stupňů je ta hranice', h.api.HUUM_NAHRATA_C, 5);
+  check('dva stupně pod cílem je ta hranice', h.api.HUUM_NAHRATA_C, 2);
 
   // První vzorek po startu jen nastaví výchozí stav. Kdyby se začínalo od `false`,
   // restart serveru nad rozpálenou saunou by poslal zprávu o něčem, co nikdo neviděl.
@@ -363,28 +363,28 @@ nadpis('11) Zpráva o nahřáté sauně');
   };
   await kolo(30, 90);
   check('studená sauna mlčí', h.zpravicky.length, 0);
-  await kolo(84, 90);
-  check('šest pod cílem ještě ne', h.zpravicky.length, 0);
-  await kolo(85, 90);
-  check('pět pod cílem už je zpráva', h.zpravicky.length, 1);
-  check('  a řekne, kolik v ní je', h.zpravicky[0].telo, 'Je v ní 85 °C, cíl 90 °C.');
+  await kolo(87, 90);
+  check('tři pod cílem ještě ne', h.zpravicky.length, 0);
+  await kolo(88, 90);
+  check('dva pod cílem už je zpráva', h.zpravicky.length, 1);
+  check('  a řekne, kolik v ní je', h.zpravicky[0].telo, 'Je v ní 88 °C, cíl 90 °C.');
   check('  s nadpisem', h.zpravicky[0].nadpis, '🧖 Sauna je nahřátá');
-  check('  a je to i v logu', h.zapisy.some(t => /nahřátá na 85/.test(t)), true);
+  check('  a je to i v logu', h.zapisy.some(t => /nahřátá na 88/.test(t)), true);
 
   // Kolísání kolem cíle nesmí posílat zprávu každé dvě minuty
-  await kolo(88, 90);
+  await kolo(90, 90);
   check('další kola už mlčí', h.zpravicky.length, 1);
-  await kolo(86, 90);
+  await kolo(88, 90);
   check('  ani po poklesu v pásmu', h.zpravicky.length, 1);
-  await kolo(84, 90);
+  await kolo(87, 90);
   check('  ani těsně pod hranicí', h.zpravicky.length, 1);
   // A hlavně ani po návratu nahoru. Bez hystereze by stačilo klesnout o stupeň
   // pod hranici a zpráva by chodila při každém cyklu termostatu.
-  await kolo(86, 90);
+  await kolo(89, 90);
   check('  ani po návratu nahoru', h.zpravicky.length, 1);
   // Odjistí se až o dva stupně níž, pak smí přijít znovu
-  await kolo(82, 90);
-  await kolo(86, 90);
+  await kolo(85, 90);
+  await kolo(88, 90);
   check('po vychladnutí se ozve znovu', h.zpravicky.length, 2);
 }
 {
@@ -763,7 +763,7 @@ Date.now = puvodniNow17;
 
 nadpis('18) Tik: zapnutí o odhad dřív, přípravu v pevný čas už nedělá');
 const MINUTA = 60000;
-// Sauna 20 °C, venku 10 °C: model dá na 80 °C 5,3 + 107,8·ln((136,3−20)/(136,3−80)) + 12 ≈ 95,5 → 96 min
+// Sauna 20 °C, venku 10 °C: model dá na 80 °C 7 + 108·ln(122,5/62,5) + 2 → 82 min
 const stavKamen = (h, o = {}) => {
   h.state.weather = { tempC: 10 };
   h.state.huum = { temperature: 20, heating: false, fetchedAt: new Date().toISOString(), error: null, ...o };
@@ -776,7 +776,7 @@ const stavKamen = (h, o = {}) => {
   h.api.saunaTimerPridej('19:00', 80, od);
   const t = h.api.casovace()[0];
   const cekane = Math.ceil(h.api.odhadNabehu(10, 20, 80).minut);
-  check('model: z 20 °C na 80 °C při 10 °C venku', cekane, 92);
+  check('model: z 20 °C na 80 °C při 10 °C venku', cekane, 82);
   check('zapnutí = příchod − odhad', t.zapneV, jdu - cekane * MINUTA);
   // Kontrola 20 min předem: kamna netopí a v sauně je pořád 20 °C → čas se nemění
   h.odpovez = async () => ({ stav: 200, text: JSON.stringify(odpoved({ statusCode: 232, temperature: '20' })) });
@@ -786,7 +786,7 @@ const stavKamen = (h, o = {}) => {
   await h.api.saunaTimerTik(t.zapneV - 20 * MINUTA);
   check('20 min předem se načte čerstvý stav kamen', h.volani.map(v => v.adresa.split('/').pop()).join(), 'status');
   check('  čas zapnutí beze změny', t.zapneV, plan);
-  check('  a zapíše se do logu', h.zapisy.some(z => /kontrola 20 min před zapnutím \(časovač 19:00\) — v sauně 20 °C, venku 10 °C, náběh 92 min → zapnu v 17:28 \(beze změny\)/.test(z)), true);
+  check('  a zapíše se do logu', h.zapisy.some(z => /kontrola 20 min před zapnutím \(časovač 19:00\) — v sauně 20 °C, venku 10 °C, náběh 82 min → zapnu v 17:38 \(beze změny\)/.test(z)), true);
   await h.api.saunaTimerTik(t.zapneV - 10 * MINUTA);
   check('  kontroluje se jen jednou', h.volani.length, 1);
   h.volani.length = 0;

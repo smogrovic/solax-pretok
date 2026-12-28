@@ -33,6 +33,9 @@
   kde Elenka zatím není, a že v aplikaci Shelly je plán vypnutý (aktualizace firmwaru zůstává).
 - **Na sauně se nic samo nepřeučuje:** vzorec náběhu je pevný (`SAUNA_*` v `server.js`). Když
   analýza v appce napíše „pošli data k přefitování", přefituj ho tady z exportu a konstanty přepiš.
+- **Sauna je hotová 2 °C pod cílem** (přání uživatele 28. 12. 2026, `SAUNA_HOTOVO_POD_C` = `HUUM_NAHRATA_C`): odhad, časovač, „Nahřáto“, notifikace, oběhové
+  čerpadlo i náběh ve statistice; `prahy.cil` v datech je dál čas na plný cíl. Vzorec prověřen 28. 12. křížovou validací (pauzy kamen, venek, vítr, dojezd podle cíle):
+  nic nepomohlo, chybu dělá poslední stupeň pod cílem (0–22 min). Do hotova se plete průměrně o ~5 min.
 - **Artefakt „Nahřívání sauny“** (claude.ai/artifact/EKy3UCNLu9CqxSkTMoCg56): kdykoli uživatel pošle nová data, doplnit do něj nová saunování (pole `D` v HTML, u změny cíle první cíl) — přání uživatele 6. a 13. 12. 2026, 28. 12. na to upozornil znovu.
 - **Kamery a mobilní data:** zrychlovat obnovu kamer jen **doma po domácí síti** (appka jde
   přímo na NAS, `doma === true`). Přes internet (mobil venku, Render) obnovu nikdy nezrychlovat

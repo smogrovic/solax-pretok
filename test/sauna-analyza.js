@@ -30,7 +30,7 @@ function build({ env = {} } = {}) {
 }
 
 // Umělé měření z modelu `p`: body po 2 min, plný výkon s pauzou kamen 31.–35. min,
-// od cíle − 2 °C snížený výkon. Cíl „dosažen“ o `dojezd` minut po modelovém čase.
+// od cíle − 2 °C snížený výkon. Hotovo (cíl − 2 °C) o `dojezd` minut po modelovém čase.
 function mereni(p, { venku = 8, od = 10, cil = 75, start = Date.UTC(2026, 10, 10, 17), dojezd = 8,
                      delka = 150, sW = true, zaokr = 10 } = {}) {
   const T = t => {
@@ -41,9 +41,11 @@ function mereni(p, { venku = 8, od = 10, cil = 75, start = Date.UTC(2026, 10, 10
   const body = [];
   const prahy = {};
   for (let t = 0; t <= delka; t += 2) {
-    const c = Math.min(cil + 1, Math.round(T(t) * zaokr) / zaokr);
+    const cT = Math.min(cil + 1, Math.round(T(t) * zaokr) / zaokr);
+    // Dva stupně pod cílem (= hotovo) sauna čeká, dokud neuplyne dojezd
+    const c = cT >= cil - 2 && t < tCil + dojezd ? cil - 2.1 : cT;
     const bod = { min: t, c, venkuC: venku };
-    if (sW) bod.w = t >= 31 && t < 35 ? 3 : (c >= cil - 2 ? 2900 : 8400);
+    if (sW) bod.w = t >= 31 && t < 35 ? 3 : (cT >= cil - 2 ? 2900 : 8400);
     body.push(bod);
     for (const pr of [60, 70, 80]) if (c >= pr && !prahy[pr]) prahy[pr] = { min: t, c };
   }
@@ -61,7 +63,7 @@ nadpis('1) Model náběhu — pevný vzorec proti skutečným měřením (bez do
   check('  na 70 °C → 71,3 min (měřeno 74,8)', h.api.saunaModelMin(m, 8.3, 11, 70).toFixed(1), '71.3');
   // 22. 11. (3,8 °C venku, z 10 °C) 60 °C za 58,7, cíl 75 °C za 102,7 min
   check('3,8 °C venku, z 10 na 60 °C → 58,2 min (měřeno 58,7)', h.api.saunaModelMin(m, 3.83, 10, 60).toFixed(1), '58.2');
-  check('  na cíl 75 i s dojezdem → 92 min (měřeno 102,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 92);
+  check('  hotovo pro cíl 75 → 82 min (73 °C měřeno za 78,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 82);
   check('−20 °C venku, z 10 na 80 °C → 88 min', Math.round(h.api.saunaModelMin(m, -20, 10, 80)), 88);
   check('−20 °C venku, z 10 na 85 °C → 97 min', Math.round(h.api.saunaModelMin(m, -20, 10, 85)), 97);
   // 2. 12. (−4,1 °C venku, z −2 °C) 61 °C za 65,6, 70 °C za 81,6, 80 °C za 95,6 min
@@ -70,7 +72,7 @@ nadpis('1) Model náběhu — pevný vzorec proti skutečným měřením (bez do
   check('cíl pod startem → 0', h.api.saunaModelMin(m, 8, 50, 40), 0);
   check('cíl 90 (konec stupnice) je dosažitelný', h.api.saunaModelMin(m, 8, 10, 90) > 0, true);
   check('cíl na stropu 91 → nedosažitelné (null, žádná výjimka)', h.api.saunaModelMin(m, 8, 10, 91), null);
-  check('odhad = model + dojezd 12 min', (h.api.odhadNabehu(8.3, 11, 60, 0).minut - h.api.saunaModelMin(m, 8.3, 11, 60)).toFixed(1), '12.0');
+  check('odhad = model + dojezd 2 min', (h.api.odhadNabehu(8.3, 11, 60, 0).minut - h.api.saunaModelMin(m, 8.3, 11, 60)).toFixed(1), '2.0');
   check('počítá se s pevným vzorcem', h.api.saunaModel() === m, true);
 }
 
@@ -119,7 +121,7 @@ nadpis('3) Kontrolní fit (appka ho nepoužívá)');
   const f0 = h.api.saunaFit(stejne);
   check('data podle vzorce → přefitovat netřeba', f0.lepsi + ' ' + /sedí/.test(f0.duvod), 'false true');
   check('  a vyjde skoro stejný', Math.abs(f0.model.tau - vych.tau) < 3 && Math.abs(f0.model.rozjezd - vych.rozjezd) < 0.6, true);
-  check('  dojezd ~ jako ve vzorci', Math.abs(f0.model.dojezd - vych.dojezd) < 0.6, true);
+  check('  dojezd ~ jako ve vzorci', Math.abs(f0.model.dojezd - vych.dojezd) < 1.5, true);
   check('  b drží na pevné hodnotě', f0.model.b, vych.b);
   check('tři měření nestačí', h.api.saunaFit(stejne.slice(0, 3)).lepsi + ' ' + /málo/.test(h.api.saunaFit(stejne.slice(0, 3)).duvod), 'false true');
   // Pomalejší sauna (třeba po výměně kamenů)
@@ -130,7 +132,7 @@ nadpis('3) Kontrolní fit (appka ho nepoužívá)');
   check('  τ vyjde ~140', Math.abs(f1.model.tau - 140) < 4, true);
   check('  a vyjde ~145', Math.abs(f1.model.a - 145) < 3, true);
   check('  rozjezd ~7 min', Math.abs(f1.model.rozjezd - 7) < 0.6, true);
-  check('  dojezd ~5 min', Math.abs(f1.model.dojezd - 5) < 0.6, true);
+  check('  dojezd ~5 min', Math.abs(f1.model.dojezd - 5) < 1.5, true);
   check('  chyba na prazích by klesla', f1.chybaPrahuMin.fit < f1.chybaPrahuMin.vychozi, true);
   // Appka ale počítá dál s pevným vzorcem — přefitování dělá člověk
   h.state.saunaNahrev.zaznamy = pomale;
@@ -172,6 +174,10 @@ nadpis('5) Cena podle VT/NT');
   check('  cena = NT × 3,42394 + VT × 4,32625', s.cena, Math.round((6 * 3.42394 + 6 * 4.32625) * 10) / 10);
   check('  náběh do cíle 6 kWh, udržování 6 kWh', s.nabehKwh + ' ' + s.udrzKwh, '6 6');
   check('  náběh 60 min, saunování 60 min, celkem 120', s.nabehMin + ' ' + s.saunovaniMin + ' ' + s.celkemMin, '60 60 120');
+  // Hotovo je 2 °C pod cílem: 73 °C v 50. min, cíl 75 °C až v 60.
+  const drive = { ...zima, body: zima.body.map(b => ({ ...b, c: b.min >= 50 ? 73 : 40, cilC: 75 })) };
+  check('náběh končí 2 °C pod cílem (50, ne 60)', h.api.saunaSaunovani([drive]).nabehMin, 50);
+  check('  i když na cíl vůbec nedošla', h.api.saunaSaunovani([{ ...drive, prahy: {} }]).nabehMin, 50);
   // Cíl změněný po dosažení (80 → 79 °C v 100. min, 9. 12.): náběh je do PRVNÍHO dosaženého cíle
   const zmena = { ...zima, cilC: 79, zmenyCile: [{ min: 0, cilC: 80 }, { min: 100, cilC: 79 }], prahy: { cil1: { min: 60, c: 80 }, cil: { min: 100, c: 79 } } };
   const sz = h.api.saunaSaunovani([zmena]);

@@ -95,7 +95,7 @@ function build({ poZapadu = false, nuki = true, tahoma = true, klimy = [], svetl
     async () => { akce.push('rozvrh:obnova'); return { ok: 3, celkem: 3, chyby: [] }; },
     async () => { akce.push('obeh:rozvrh'); },
     async () => { akce.push('automatika'); },
-    5,
+    2,
     // Tepelné čerpadlo: v těchhle testech žádné není (vlastní testy v test/aquarea.js)
     () => null, () => ({ pred: null, kroky: [] }), () => [], async () => null, async () => {}, ''
   );
@@ -243,15 +243,15 @@ nadpis('2b) Příprava podle teploty v sauně');
 }
 
 {
-  // Nahřátá sauna (cíl −5 °C, jako notifikace) se zapíše — od ní se protáčí čerpadlo
+  // Nahřátá sauna (cíl −2 °C, jako notifikace) se zapíše — od ní se protáčí čerpadlo
   const h = build();
-  await h.api.saunaPripravaTik({ heating: true, temperature: 74, targetTemperature: 80, light: 0 }, 1000);
-  check('74 °C (cíl 80): ještě nenahřátá', h.state.saunaRelace.nahrataAt, undefined);
-  await h.api.saunaPripravaTik({ heating: true, temperature: 75, targetTemperature: 80, light: 0 }, 2000);
-  check('75 °C: nahřátá, zapíše se kdy', h.state.saunaRelace.nahrataAt, 2000);
+  await h.api.saunaPripravaTik({ heating: true, temperature: 77, targetTemperature: 80, light: 0 }, 1000);
+  check('77 °C (cíl 80): ještě nenahřátá', h.state.saunaRelace.nahrataAt, undefined);
+  await h.api.saunaPripravaTik({ heating: true, temperature: 78, targetTemperature: 80, light: 0 }, 2000);
+  check('78 °C: nahřátá, zapíše se kdy', h.state.saunaRelace.nahrataAt, 2000);
   await h.api.saunaPripravaTik({ heating: true, temperature: 79, targetTemperature: 80, light: 0 }, 3000);
   check('  a čas se už neposouvá', h.state.saunaRelace.nahrataAt, 2000);
-  check('  v Logu', h.logy.some(t => /nahřátá na 75 °C — oběhové čerpadlo se bude protáčet/.test(t)), true);
+  check('  v Logu', h.logy.some(t => /nahřátá na 78 °C — oběhové čerpadlo se bude protáčet/.test(t)), true);
 }
 
 {
