@@ -3292,7 +3292,13 @@
   [data-vzhled="obloha"] .blind-btn-spacer{width:42px;height:40px;}
   [data-vzhled="obloha"] #airconList .blind-btn-spacer{width:0;margin-left:-5px;}
   [data-vzhled="obloha"] .blinds-list:not(#airconList) .blind-meter-col{order:-1;}
-  [data-vzhled="obloha"] .blind-meter{width:44px;height:34px;border:2px solid rgba(255,255,255,.85);border-radius:4px;background:none;box-sizing:border-box;}
+  [data-vzhled="obloha"] .blind-meter{width:44px;height:34px;border:2px solid rgba(255,255,255,.85);border-radius:4px;box-sizing:border-box;}
+  [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room-title, body:not([data-rezim="full"]) .blind-nadpis{display:none;}
+  [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room{margin:0;padding:9px 0 7px;border-top:1px solid rgba(255,255,255,.14);} [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room:first-child{border-top:0;padding-top:0;}
+  [data-vzhled="obloha"] .blind-item + .blind-item{border-top:1px solid rgba(255,255,255,.14);padding-top:7px;} [data-vzhled="obloha"] .blind-item{border-bottom:0;}
+  [data-vzhled="obloha"] .blind-btn-slovo{width:auto;padding:0 13px;font-size:14px;font-weight:600;}
+  [data-vzhled="obloha"] #blindsListDole .blind-meter-col:not(.garage-ind){display:none;}
+  [data-vzhled="obloha"] .blind-meter{background:linear-gradient(#2c4b7e,#6f8fb8);}
   [data-vzhled="obloha"] .blind-meter-fill{border-radius:0;background:repeating-linear-gradient(rgba(255,255,255,.92) 0 3px,rgba(255,255,255,.45) 3px 5px);}
   [data-vzhled="obloha"] :is(.blind-meter-pct,.garage-state){font-size:11px;color:#fff;}
   /* Tlačítka a volby */
@@ -3411,7 +3417,7 @@
     [data-vzhled="obloha"] .page.ob-s-dolem > .lock-panel{grid-column:1 / -1;} [data-vzhled="obloha"] .page.ob-s-dolem > .ob-sl{grid-row:2;}
     .ob-dole{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:2fr 1fr 1fr;gap:11px;align-items:stretch;}
     [data-vzhled="obloha"] .ob-dole > .sbal-btn{height:100%;margin:0 !important;}
-    [data-vzhled="obloha"] #blindsListDole{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:center;}
+    [data-vzhled="obloha"] #blindsListDole{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 26px;align-items:center;}
     [data-vzhled="obloha"] #blindsListDole .blind-room{margin:0;} [data-vzhled="obloha"] #blindsListDole .blind-room-title{display:none;}
     /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma a kamery */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
@@ -7919,6 +7925,12 @@ async function blindCommand(deviceURL, action, value, btn, tilt) {
 // ji kreslí ukazatel pruhem a píše pod něj procenta, takže to byla tatáž informace
 // dvakrát — a na zataženou roletu je vidět z okna. Světlo ukazatel nemá, takže
 // tohle je jediné, z čeho se u něj stav pozná, a z postele vidět není.
+// „zataženo, naklopeno 25 %“ (vzhled Obloha)
+function blindStavText(c, naklon) {
+  if (typeof c !== 'number') return '';
+  if (c < 5) return 'vytaženo';
+  return (c > 95 ? 'zataženo' : 'zataženo na ' + Math.round(c) + ' %') + (typeof naklon === 'number' && naklon > 0 ? ', naklopeno ' + Math.round(naklon) + ' %' : '');
+}
 function blindSpinacText(b) {
   if (b.onState === true) return 'zapnuto';
   if (b.onState === false) return 'vypnuto';
@@ -8112,7 +8124,9 @@ function renderBlindRow(b) {
   label.textContent = b.label;
   info.appendChild(label);
   // U garáže stav nepíšeme — vpravo ho už ukazuje ikona vrat s popiskem
-  const pos = b.type === 'switch' && !isGarage ? blindSpinacText(b) : '';
+  const pos = b.type === 'switch' && !isGarage ? blindSpinacText(b) : OBLOHA && !isGarage && blindBox(blindSkupina(b)) !== 3 ? blindStavText(b.closure, b.hasOrientation ? b.orientation : null) : '';
+  // V boxech Oblohy nejsou nadpisy pokojů → pokoj patří do názvu, když v něm není
+  if (OBLOHA && blindBox(blindSkupina(b)) !== 3 && !normalizeName(b.label).includes(normalizeName(blindSkupina(b)))) label.textContent = blindSkupina(b) + ' ' + b.label;
   if (pos) {
     const posEl = document.createElement('span');
     posEl.className = 'blind-pos';
@@ -8166,16 +8180,18 @@ function renderBlindRow(b) {
         open ? 'Vrata se začnou otevírat.' : 'Vrata se začnou zavírat. Zkontroluj, že pod nimi nic není.', 15))) return;
       return fn(btn);
     };
-    btns.appendChild(makeBlindBtn('blind-btn', '▲', guard(true, btn => blindCommand(b.deviceURL, upCmd, tiltValue(), btn))));
+    // Vzhled Obloha: garáž a pergola mají tlačítka slovem
+    const slovy = OBLOHA && (isGarage || isPergola);
+    btns.appendChild(makeBlindBtn('blind-btn' + (slovy ? ' blind-btn-slovo' : ''), slovy ? 'Otevřít' : '▲', guard(true, btn => blindCommand(b.deviceURL, upCmd, tiltValue(), btn))));
     // Prostřední pozice: stop (jen io rolety), jinak mezera. Garáž ani pergola stop
     // nemají — ▲ tak zůstane v prvním sloupci a ▼ ve třetím, zarovnané pod ▼ / OFF
     // v řádcích nad nimi.
     if (b.hasStop && b.uiClass !== 'GarageDoor' && !isPergola) {
       btns.appendChild(makeBlindBtn('blind-btn', '■', btn => blindCommand(b.deviceURL, 'stop', tiltValue(), btn)));
-    } else {
+    } else if (!slovy) {
       btns.appendChild(spacer());
     }
-    btns.appendChild(makeBlindBtn('blind-btn', '▼', guard(false, btn => blindCommand(b.deviceURL, downCmd, tiltValue(), btn))));
+    btns.appendChild(makeBlindBtn('blind-btn' + (slovy ? ' blind-btn-slovo' : ''), slovy ? 'Zavřít' : '▼', guard(false, btn => blindCommand(b.deviceURL, downCmd, tiltValue(), btn))));
   }
 
   row.appendChild(info);
@@ -8349,6 +8365,12 @@ function renderBlindsVseBox(items) {
   const info = document.createElement('div');
   info.className = 'blind-info';
   // Bez popisku — nadpis boxu říká dost; prázdné místo drží zarovnání sloupců
+  if (OBLOHA) {
+    const prum = f => { const v = items.map(f).filter(x => typeof x === 'number'); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+    const stejne = f => new Set(items.map(f)).size === 1;
+    info.append(termEl('span', 'blind-label', 'Všechny'), termEl('span', 'blind-pos',
+      stejne(b => b.closure) ? blindStavText(items[0].closure, stejne(b => b.orientation) ? items[0].orientation : null) : 'v průměru na ' + Math.round(prum(b => b.closure) || 0) + ' %'));
+  }
   const btns = document.createElement('div');
   btns.className = 'blind-btns';
 
@@ -21558,6 +21580,7 @@ if (OBLOHA) {
     document.getElementById('blindsList2').closest('.card').after(k);
   }
   const karta = x => { const e = document.getElementById(x); return e && e.closest('.card'); };
+  BLIND_BOXY.forEach((n, i) => karta(['blindsList1', 'blindsList2', 'blindsList3'][i]).prepend(termEl('div', 'ob-nadpis blind-nadpis', n)));
   obZvetsitelna(karta('spGraf'), 'Spotřeba po měsících', 'cele');
   obZvetsitelna(karta('airconChart'), 'Teplota v pokojích', 'cele');
   obZvetsitelna(karta('wbChart'), 'Výkon a režimy', 'cele');
