@@ -3415,7 +3415,7 @@
     [data-vzhled="obloha"] :is(#pripominkySlide,#nakupSlide) .ob-sl0{flex:2 1 0;max-width:none;}
     [data-vzhled="obloha"] #pripSeznam{display:grid;grid-template-columns:1fr 1fr;column-gap:26px;}
     [data-vzhled="obloha"] #jidObsah{columns:2;column-gap:26px;width:100%;}
-    [data-vzhled="obloha"] #jidObsah .jid-recept{break-inside:avoid;} [data-vzhled="obloha"] #jidObsah .jid-sekce{break-after:avoid;}
+    [data-vzhled="obloha"] #jidObsah :is(.jid-recept,.jid-zacatek){break-inside:avoid;-webkit-column-break-inside:avoid;}
     /* Kamery: čtyři přes celou obrazovku */
     [data-vzhled="obloha"] #kamerySlide .page{max-width:1500px;}
     [data-vzhled="obloha"] #kamerySlide .page > .card{flex:1;min-height:0;background:none;border:0;padding:0;}
@@ -18727,14 +18727,17 @@ function renderJidelnicek() {
     const rec = j.recepty.map((r, index) => ({ r, index }))
       .filter(x => x.r.kategorie === kat && !x.r.nahradni && !(x.r.hotovo && Date.now() - x.r.hotovo > JID_HOTOVO_SKRYT_MS));
     if (!rec.length) continue;
-    jidEl('div', 'jid-sekce', obsah, nazev);
-    for (const { r, index } of rec) radek(r, index, obsah);
+    // Nadpis je v jednom bloku s prvním jídlem, ať na iPadu nezůstane sám dole v levém sloupci
+    const zac = jidEl('div', 'jid-zacatek', obsah);
+    jidEl('div', 'jid-sekce', zac, nazev);
+    rec.forEach(({ r, index }, i) => radek(r, index, i ? obsah : zac));
   }
   if (vyber) {
     const nahr = j.recepty.map((r, index) => ({ r, index })).filter(x => x.r.nahradni);
     if (nahr.length) {
-      jidEl('div', 'jid-sekce jid-sekce-nahradni', obsah, 'Náhradní jídla');
-      for (const { r, index } of nahr) radek(r, index, obsah);
+      const zac = jidEl('div', 'jid-zacatek', obsah);
+      jidEl('div', 'jid-sekce jid-sekce-nahradni', zac, 'Náhradní jídla');
+      nahr.forEach(({ r, index }, i) => radek(r, index, i ? obsah : zac));
     }
     // Počítají se jídla, na která je vybraná aspoň jedna surovina
     const pocet = j.recepty.filter(r => !r.nahradni && !r.hotovo && jidVybrane(r).length).length;
@@ -21370,7 +21373,9 @@ function obHistGraf(rady, vyber) {
 // Přehled spotřeby na stránce Spotřeba (přání uživatele 28. 12. 2026): Dny (posledních 7, klepnutím na sloupec
 // se vybere den) | 7 dní | 30 dní (součet i graf po dnech). Pod tím Celkem a čtyři části, od nejmenší.
 const OB_PREHLED = [['auta', 'Auta'], ['bs', 'Bazén + sauna'], ['tk', 'Topení + klima'], ['dum', 'Dům']];
-let obPrehledDny = null, obPrehledVolba = 'dny', obPrehledDen = 6, obPrehledKdy = 0;
+let obPrehledDny = null, obPrehledVolba = 'dny', obPrehledDen = 6, obPrehledKdy = 0, obPrehledOd = '';
+// Měří se teprve od `od` (rrrr-mm-dd): když okno sahá dřív, řekne se to v součtu
+const obOdText = (od, dnu) => (od && od > denKlic(dnu - 1) ? ' od ' + Number(od.slice(8)) + '. ' + Number(od.slice(5, 7)) + '.' : '');
 function obPrehledKresli() {
   const obal = document.getElementById('obPrehled');
   if (!obal) return;
@@ -21394,7 +21399,7 @@ function obPrehledKresli() {
     const okno = volba === 'dny' ? [dny[obPrehledDen]] : dny, texty = { prazdno: 'nic', prazdnoCelkem: 'zatím bez dat' };
     const c = OB_PREHLED.map(([k, nazev]) => [nazev, ...[0, 1, 2].map(j => okno.reduce((a, d) => a + ((d.x[k] || [])[j] || 0), 0))]).sort((a, b) => a[1] + a[3] - b[1] - b[3]);
     const celkem = [1, 2, 3].map(j => c.reduce((a, x) => a + x[j], 0));
-    casti.push(srcRadek(volba === 'dny' ? 'Celkem ' + okno[0].popis : 'Celkem', celkem[0], celkem[2], true, texty, celkem[1]), ...c.map(x => srcRadek(x[0], x[1], x[3], false, texty, x[2])));
+    casti.push(srcRadek('Celkem' + (volba === 'dny' ? ' ' + okno[0].popis : obOdText(obPrehledOd, n)), celkem[0], celkem[2], true, texty, celkem[1]), ...c.map(x => srcRadek(x[0], x[1], x[3], false, texty, x[2])));
   }
   hlava.append(termEl('b', '', 'Přehled spotřeby'), tl);
   obal.replaceChildren(hlava, ...casti);
@@ -21406,7 +21411,7 @@ async function obPrehledNacti() {
     const r = await fetch('/api/spotreba/historie?co=dum');
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json();
-    if (Array.isArray(j.dny)) obPrehledDny = j.dny;
+    if (Array.isArray(j.dny)) { obPrehledDny = j.dny; obPrehledOd = j.od || ''; }
   } catch { obPrehledKdy = 0; }
   bezpecne(obPrehledKresli);
 }
@@ -21432,7 +21437,7 @@ async function obHistorie(co, karta) {
     if (souhrn) {
       const w = termEl('div', 'ob-hist-celkem'), auta = s(x => x.bmw || 0) + s(x => x.vw || 0) > 0 ? [['BMW', s(x => x.bmw || 0)], ['VW', s(x => x.vw || 0)]].filter(y => y[1] >= 0.05) : [];
       w.append(termEl('b', '', kwh(celk)), termEl('span', '', kc(s(x => x.kc))), ...tarifPruh(s(x => x.pv) * 1000, s(x => x.nt) * 1000, s(x => x.vt) * 1000));
-      w.appendChild(termEl('div', 'ob-hist-pozn', ['ze slunce ' + Math.round(s(x => x.pv) / celk * 100) + ' %', 'průměr ' + kwh(celk / rady.length) + ' za den', ...auta.map(y => y[0] + ' ' + kwh(y[1]))].join(' · ')));
+      w.appendChild(termEl('div', 'ob-hist-pozn', ['ze slunce ' + Math.round(s(x => x.pv) / celk * 100) + ' %', 'průměr ' + kwh(celk / Math.max(1, rady.filter(x => x.mereno !== false).length)) + ' za den', ...auta.map(y => y[0] + ' ' + kwh(y[1]))].join(' · ')));
       c.appendChild(w);
     }
     if (!poDnech) return c;
@@ -21461,7 +21466,7 @@ async function obHistorie(co, karta) {
     for (let i = (volba === 'mesic' ? 30 : 7) - 1; i >= 0; i--) {
       const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - i);
       const x = podle.get(denKlic(i)) || { pv: 0, nt: 0, vt: 0 }, o = { popis: denNadpis(t.getTime()), kratce: String(t.getDate()) + '.', pv: x.pv / 1000, nt: x.nt / 1000, vt: x.vt / 1000, bmw: (x.bmw || 0) / 1000, vw: (x.vw || 0) / 1000, pozn: x.pozn };
-      dny.push({ ...o, kc: cena(o) });
+      dny.push({ ...o, kc: cena(o), mereno: !d.od || denKlic(i) >= d.od });
     }
     const tl = termEl('div', 'plan-dny');
     for (const [n, t] of [['dny', 'Dny'], ['tyden', '7 dní'], ['mesic', '30 dní']]) {
@@ -21471,7 +21476,7 @@ async function obHistorie(co, karta) {
       tl.appendChild(b);
     }
     const mes = d.mesice.slice(-24).map(x => ({ popis: mesicNadpis(x.m) + (x.neuplny ? ' (běží)' : ''), kratce: Number(x.m.slice(5)) + '/' + x.m.slice(2, 4), pv: x.fveKwh, nt: x.sitNtKwh, vt: x.sitVtKwh, kc: x.cenaKc, pozn: x.odhad ? 'dělení je odhad' : '' }));
-    obal.replaceChildren(cast(volba === 'dny' ? 'Po dnech' : volba === 'tyden' ? 'Za 7 dní' : 'Za 30 dní', dny, tl, volba !== 'dny', volba !== 'tyden'), cast('Po měsících', mes));
+    obal.replaceChildren(cast(volba === 'dny' ? 'Po dnech' : volba === 'tyden' ? 'Za 7 dní' : obOdText(d.od, 30) ? 'Měřeno' + obOdText(d.od, 30) : 'Za 30 dní', dny, tl, volba !== 'dny', volba !== 'tyden'), cast('Po měsících', mes));
   };
   kresli();
   try {

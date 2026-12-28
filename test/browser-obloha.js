@@ -194,6 +194,7 @@ setTimeout(async () => {
     check('  klepnutí na sloupec vybere den', radky().split(' | ')[0], 'Celkem včera–');
     tl(1); check('  7 dní: jen součet', radky().split(' | ')[0] + ' ' + !!o.querySelector('.ob-hist-graf'), 'Celkem15,0 kWh · 28 Kč false');
     tl(2); check('  30 dní: součet a graf po dnech', radky().split(' | ')[0] + ' ' + o.querySelectorAll('.ob-hist-graf > div').length, 'Celkem25,0 kWh · 58 Kč 30');
+    obPrehledOd = denKlic(3); obPrehledKresli(); check('  měří se kratší dobu než 30 dní → řekne se od kdy', / od \\d+\\. \\d+\\./.test(radky().split(' | ')[0]), true); obPrehledOd = '';
     tl(0); obPrehledDny = null; obPrehledKresli(); nabData = pred; }
 
   { const pred = parkData, sv = () => ['i5Karta', 'vwKarta'].map(k => id(k).querySelector('.ob-svetlo').className).join(' | ');

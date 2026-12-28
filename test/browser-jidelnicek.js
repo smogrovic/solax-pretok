@@ -36,6 +36,7 @@ setTimeout(async () => {
   check('bez jídelníčku skrytá', karta.hidden, true);
   jidelnicekData = VZOR; renderJidelnicek();
   check('s jídelníčkem vidět', vidi(karta), true);
+  check('nadpis sekce drží s prvním jídlem', [...karta.querySelectorAll('.jid-sekce')].every(e => e.nextElementSibling && e.nextElementSibling.matches('.jid-recept') && e.parentElement.matches('.jid-zacatek')), true);
   check('sekce bez dnů v týdnu', [...karta.querySelectorAll('.jid-sekce')].map(e => e.textContent).join(','), 'Večeře,Pečení,Snídaně');
   check('devět receptů', karta.querySelectorAll('details.jid-recept').length, 9);
   check('žlutý box: jen upozornění, nejvýš 3 krátké body', [...karta.querySelectorAll('.jid-pozor li')].map(e => e.textContent).join(' | '), 'Vegan má 24 g bílkovin. | Bez ryby. | Tortilly menší balení.');

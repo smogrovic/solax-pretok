@@ -208,5 +208,6 @@
   Okna Nabíjení auta, sauny a bazénu mají přepínač Dny (posledních 7 po dnech) / 7 dní (jen součet) / 30 dní (součet i po dnech; přání uživatele) a po měsících (`obHistorie`, `/api/spotreba/historie`). Klepnutí na auto otevře celou kartu; z kalendáře jako okno přes kalendář, stránka se nepřesouvá. Žaluzie (Miky i Elenka mají po dvou, celkem 4): tři boxy s velkým nadpisem a „Všechny“ na světlém skle (`blindBox`), dole pruh terasa + garáž, časovač, rozvrh.
   Přehled spotřeby (přání uživatele): Dny (graf 7 dní, klepnutí na sloupec = den) / 7 dní / 30 dní, řádky Celkem, Auta, Bazén + sauna, Topení + klima, Dům (i s teplou vodou);
   `obPrehledKresli`, server `historieDum` (`/api/spotreba/historie?co=dum`). Stará tabulka 24 h × 7 dní je jen v Původním vzhledu.
+  **Síť × slunce po hodinách se měří až od 13. 12. 2026** (`importW`); starší dny domu, sauny a bazénu se proto neukazují (`HISTORIE_OD`), chybějící `importW` nikdy nebrat jako 0. Denní řady domu a bazénu se drží 62 dní.
   FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, pod ní zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.

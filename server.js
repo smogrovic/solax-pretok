@@ -1115,9 +1115,9 @@ function snapshot() {
     pvDays: state.pvDays,
     wbDays: state.wbDays.slice(-DEN_MAX),
     wbNabijeni: nabijeniPayload(),
-    poolDays: state.poolDays,
+    poolDays: state.poolDays.slice(-DEN_MAX),
     bazen: typeof bazenPayload === 'function' ? bazenPayload() : null,
-    usageDays: state.usageDays,
+    usageDays: state.usageDays.slice(-DEN_MAX),
     saunaEnabled,
     sauna: saunaPayload(),
     huum: huumPayload(),
@@ -1899,8 +1899,9 @@ const DEN_MAX = 14;
 // Auto se drží déle: z jeho dnů se počítá cena nabíjení pro jiné appky (FVE/síť, VT/NT).
 // Do telefonu (snímek, živé zprávy) jde dál jen posledních DEN_MAX dní.
 const WB_DAYS_MAX = 400;
-const USAGE_DAYS_MAX = DEN_MAX;
-const denMax = pole => (pole === 'wbDays' ? WB_DAYS_MAX : DEN_MAX);
+// Dům a bazén se drží dva měsíce kvůli přehledu 30 dní (do 28. 12. 2026 jen 14 dní)
+const USAGE_DAYS_MAX = 62;
+const denMax = pole => (pole === 'wbDays' ? WB_DAYS_MAX : USAGE_DAYS_MAX);
 
 // Společné tělo pro auto, bazén i dům. Každý dostane, kolik importu na něj ještě
 // zbylo, a vezme si z toho nejvýš tolik, kolik sám bere.
@@ -5314,8 +5315,8 @@ function updateRuntimes() {
   broadcast('pvDays', { pvDays: state.pvDays });
   broadcast('wbDays', { wbDays: state.wbDays.slice(-DEN_MAX) });
   broadcast('wbNabijeni', nabijeniPayload());
-  broadcast('poolDays', { poolDays: state.poolDays });
-  broadcast('usageDays', { usageDays: state.usageDays });
+  broadcast('poolDays', { poolDays: state.poolDays.slice(-DEN_MAX) });
+  broadcast('usageDays', { usageDays: state.usageDays.slice(-DEN_MAX) });
   if (saunaEnabled) broadcast('saunaDays', { saunaDays: state.saunaDays });
   broadcast('months', { months: state.months });
   broadcast('spotreba', { spotreba: spotrebaPayload() });
@@ -19459,10 +19460,13 @@ function autoNabijeniOdpoved(req, res) {
 // Bazén a sauna mají dny z hodinových záznamů domu; síť se dělí stejně jako u denních řad: napřed auta, pak
 // bazén, sauna je v domě. Měsíce z ruční tabulky mají dělení odhadnuté (odhad: true).
 const HISTORIE_DNU = 31;
+// Odběr ze sítě se po hodinách ukládá od 13. 12. 2026 dopoledne. Starší hodiny ho nemají, takže se u nich síť × slunce
+// neví: nesmí se brát jako nula (vycházelo by všechno ze slunce) a dny před prvním celým dnem se vůbec neukazují.
+const HISTORIE_OD = '2026-12-14';
 function historieHodiny(co, od, doT) {
   const pole = co === 'bazen' ? 'bazenW' : 'saunaW', dny = new Map();
   for (const z of (state.topeni && state.topeni.zaznamy) || []) {
-    if (z.t < od || z.t >= doT || !(z[pole] > 0)) continue;
+    if (z.t < od || z.t >= doT || !(z[pole] > 0) || typeof z.importW !== 'number') continue;
     const auta = Math.max(0, z.wallboxW || 0) + Math.max(0, z.vwZasuvkaW || 0) + (co === 'sauna' ? Math.max(0, z.bazenW || 0) : 0);
     const w = z[pole], sit = Math.min(w, Math.max(0, (z.importW || 0) - auta)), d = pragueDateString(z.t);
     const r = dny.get(d) || { d, grid: 0, gridNt: 0, pv: 0 };
@@ -19482,7 +19486,7 @@ function historieDny(co, now = Date.now()) {
     if (!(r.wh > 0)) continue;
     dny.set(r.d, sum > 0 ? { d: r.d, grid: x.grid * r.wh / sum, gridNt: x.gridNt * r.wh / sum, pv: x.pv * r.wh / sum } : { d: r.d, grid: r.wh, gridNt: r.wh * (1 - HDO_VT_PODIL), pv: 0 });
   }
-  return [...dny.values()].filter(r => r.d >= od && r.grid + r.pv >= 50).sort((a, b) => a.d.localeCompare(b.d))
+  return [...dny.values()].filter(r => r.d >= od && r.d >= HISTORIE_OD && r.grid + r.pv >= 50).sort((a, b) => a.d.localeCompare(b.d))
     .map(r => ({ d: r.d, grid: Math.round(r.grid), gridNt: Math.round(Math.min(r.grid, r.gridNt)), pv: Math.round(r.pv) }));
 }
 function historieMesice(co, now = Date.now()) {
@@ -19518,7 +19522,7 @@ function historieDum(now = Date.now()) {
   const od = pragueDateString(now - (HISTORIE_DNU - 1) * 86400000), dnes = pragueDateString(now), hod = new Map();
   const zakladW = topeniZaklad().w, nula = () => [0, 0, 0];
   for (const z of (state.topeni && state.topeni.zaznamy) || []) {
-    if (z.t < now - (HISTORIE_DNU + 1) * 86400000 || typeof z.dumW !== 'number') continue;
+    if (z.t < now - (HISTORIE_DNU + 1) * 86400000 || typeof z.dumW !== 'number' || typeof z.importW !== 'number') continue;
     const d = pragueDateString(z.t), nt = hdoNizky(z.t), r = hod.get(d) || { n: 0, auta: nula(), bazen: nula(), dum: nula(), topi: nula() };
     let sit = Math.max(0, z.importW || 0);
     const pridej = (k, w) => { const g = Math.min(w, sit); sit -= g; r[k][0] += g; if (nt) r[k][1] += g; r[k][2] += w - g; return w > 0 ? g / w : 0; };
@@ -19541,7 +19545,9 @@ function historieDum(now = Date.now()) {
   };
   const out = [];
   for (const d of [...new Set([...hod.keys(), ...auta.keys(), ...bazen.keys(), ...dum.keys()])].sort()) {
-    if (d < od || d > dnes) continue;
+    if (d < od || d < HISTORIE_OD || d > dnes) continue;
+    // Bez spotřeby domu by den ukázal jen auta a vypadal jako celý
+    if (!dum.has(d) && !((hod.get(d) || {}).n >= (d === dnes ? 1 : 12))) continue;
     const h = hod.get(d) || { n: 0 }, a = den(auta.get(d), h.auta, h.n, d), b = den(bazen.get(d), h.bazen, h.n, d), vse = den(dum.get(d), h.dum, h.n, d);
     // Kus z domu: nesmí vzít víc ze sítě, z NT ani ze slunce, než v domě zbývá
     const odeber = (wh, pomer) => {
@@ -19562,10 +19568,10 @@ function historieDum(now = Date.now()) {
 }
 app.get('/api/spotreba/historie', (req, res) => {
   const co = String((req.query && req.query.co) || '');
-  if (co === 'dum') { res.setHeader('Cache-Control', 'no-store'); return res.json({ co, dny: historieDum() }); }
+  if (co === 'dum') { res.setHeader('Cache-Control', 'no-store'); return res.json({ co, od: HISTORIE_OD, dny: historieDum() }); }
   if (!['auto', 'bazen', 'sauna'].includes(co)) return res.status(400).json({ error: 'co = auto, bazen nebo sauna' });
   res.setHeader('Cache-Control', 'no-store');
-  if (co !== 'auto') return res.json({ co, dny: historieDny(co), mesice: historieMesice(co) });
+  if (co !== 'auto') return res.json({ co, od: HISTORIE_OD, dny: historieDny(co), mesice: historieMesice(co) });
   const od = Date.now() - (HISTORIE_DNU + 1) * 86400000;
   res.json({ co, dny: (state.wbDays || []).slice(-HISTORIE_DNU), nabijeni: nabijeniPayload(200).nabijeni.filter(n => n.do >= od),
     mesice: autoNabijeniMesice().map(m => ({ m: m.m, kwh: m.kwh, fveKwh: m.fveKwh, sitNtKwh: m.sitNtKwh, sitVtKwh: m.sitVtKwh, cenaKc: m.cenaKc,
