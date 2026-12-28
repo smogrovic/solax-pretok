@@ -143,12 +143,9 @@
 - **Odchozí data Renderu (Hobby 5 GB/měsíc):** 22. 12. 2026 už 3,5 GB (půl HTTP odpovědi, půl dotazy serveru ven a
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
   skutečné změně, data z BMW se ukládají po 5 min. Nové věci neposílat ani neukládat pravidelně beze změny.
-- **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW. Rámeček fotky = parkování z kamery
-  (zelený stojí, červený ne, šedý nevíme), při nabíjení ⚡ místo 🔋 (i5: auto nebo wallbox; VW: auto nebo zásuvka).
-  Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
-  **Čeká na nasazení (28. 12. 2026):** uživatel vybral návrh 10 „Obě auta v jednom“ z claude.ai/artifact/MnbjMrpqbfbbUoDczKbWvR (jeden široký obraz ~150 px
-  rozdělený šikmo, čísla na fotkách, blesk při nabíjení, půlka auta, které není doma, zešedne). **Nejdřív pošle nové fotky aut** (SPZ zakrýt, WebP), pak nasadit.
-  Zaparkováno = místo zešednutí **jemné barevné světlo pod autem** (zelené stojí, červené ne, šedé nevíme): varianta 10 z claude.ai/artifact/FRxsKWb3taT5rErjVaH4oH, „jen méně výrazné“.
+- **Auta v Kalendáři/WX (iPad, `renderKalAuta`)** (od 28. 12. 2026, výběr uživatele): BMW i5 a VW v jednom širokém obrazu se šikmým předělem, čísla na fotkách,
+  blesk při nabíjení (i5: auto nebo wallbox; VW: auto nebo zásuvka), pumpa = nádrž. Jemné světlo pod koly (síla A) = parkování z kamery: zelené stojí, červené ne, šedé nevíme.
+  Stav nikde nepsat slovy (doma/pryč) — přání uživatele. **Uživatel ještě pošle nové fotky aut** (3:2, BMW předkem doprava, VW doleva; i GS): zakrýt SPZ, WebP, doladit ořez a sílu světla.
 - **Notifikace vedou na místo** (28. 12. 2026): každý `sendPushToAll` má `kam` = název stránky (`data-title`) nebo id prvku; `kamOtevri` v appce, hlídá `test/push.js`.
 - **Proč to běží** (`noteDuvod`, `state.duvody`, podržení řádku zařízení `procOtevri`): nový způsob přepnutí relé musí předat důvod.
 - **Co dům udělá** (`domPlan`, `/api/plan?den=dnes|zitra`, karta na Ovládání): každou novou plánovanou věc přidat i sem. Závlaha tam není (program má ovladač sám).
