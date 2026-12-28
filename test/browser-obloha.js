@@ -148,6 +148,13 @@ setTimeout(async () => {
   id('i5Karta').click();
   check('termíny auta jsou v okně rovnou vidět', !id('i5Terminy').hidden && [...document.querySelectorAll('#obOkno .sbal-btn')].every(b => !b.offsetHeight), true);
   obOknoZavri();
+  { const T = Date.now(), k = id('airconChart').closest('.card'), H = 3600000, F = window.fetch;
+    airconHistory = Array.from({ length: 100 }, (_, i) => ({ t: T - (99 - i) * 600000, sens: { obyvak: 22 } }));
+    window.fetch = async (u, o) => (String(u) === '/api/pokoje/tyden' ? { ok: true, status: 200, json: async () => ({ body: Array.from({ length: 160 }, (_, i) => ({ t: T - (168 - i) * H, sens: { obyvak: 19 + i / 80 } })) }) } : F(u, o));
+    k.click(); await pauza(250);
+    check('  velké okno teplot je týden, i s rozsahem', id('airconChartLegend').textContent, 'Obývák 19,0–22,0°');
+    obOknoZavri(); await pauza(50); window.fetch = F;
+    check('  zavřené zase jen půl dne', id('airconChartLegend').textContent, 'Obývák'); }
   check('Teplota v pokojích a program čerpadla se nesbalují', ['klima', 'aqprogram'].map(k => document.querySelector('.sbal-btn[data-sbal="' + k + '"]').offsetHeight + '' + sbalStav(k)).join(' '), '0false 0false');
 
   try { localStorage.setItem(SBAL_KLIC + 'aqprogram', 'ano'); } catch {}

@@ -9283,8 +9283,20 @@ function airconChartSeries(pts) {
   })).filter(s => s.data.length);
 }
 
+// Velké okno grafu (vzhled Obloha) ukazuje týden: starší dny po hodinách ze serveru, poslední den podrobně
+let airconTyden = [], airconTydenKdy = 0;
+async function airconTydenNacti() {
+  if (Date.now() - airconTydenKdy < 10 * 60000) return;
+  try {
+    const r = await fetch('/api/pokoje/tyden', { cache: 'no-store' });
+    if (!r.ok) return;
+    airconTyden = (await r.json()).body || []; airconTydenKdy = airconTyden.length ? Date.now() : 0;
+    renderAirconChart();
+  } catch {}
+}
 function renderAirconChart() {
   if (!airconChartCanvas) return;
+  const tyden = !!airconChartCanvas.closest('#obOkno') && airconTyden.length > 1, HOD = 3600000;
   const ctx = airconChartCanvas.getContext('2d');
   const w = airconChartCanvas.clientWidth || 300;
   const h = airconChartCanvas.clientHeight || 160;
@@ -9295,11 +9307,12 @@ function renderAirconChart() {
   ctx.clearRect(0, 0, w, h);
 
   const now = Date.now();
-  const start = now - AIRCON_CHART_HOURS * 60 * 60 * 1000;
-  const pts = pruneAirconHistory(airconHistory);
+  const podrobne = pruneAirconHistory(airconHistory);
+  const start = now - (tyden ? 168 : AIRCON_CHART_HOURS) * HOD;
+  const pts = tyden ? [...airconTyden.filter(p => p.t >= start && (!podrobne.length || p.t < podrobne[0].t)), ...podrobne] : podrobne;
   const series = airconChartSeries(pts);
-  const grey = `rgba(${INK},0.4)`;
-  ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+  const grey = `rgba(${INK},${tyden ? 0.75 : 0.4})`;
+  ctx.font = (tyden ? 12 : 10) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
 
   if (airconChartLegendEl) {
     airconChartLegendEl.textContent = '';
@@ -9308,7 +9321,8 @@ function renderAirconChart() {
       const dot = document.createElement('i');
       dot.style.background = s.color;
       span.appendChild(dot);
-      span.appendChild(document.createTextNode(s.label));
+      const v = s.data.map(p => p.v), st = x => x.toFixed(1).replace('.', ',');
+      span.appendChild(document.createTextNode(s.label + (tyden ? ` ${st(Math.min(...v))}–${st(Math.max(...v))}°` : '')));
       airconChartLegendEl.appendChild(span);
     }
   }
@@ -9344,7 +9358,16 @@ function renderAirconChart() {
 
   ctx.textAlign = 'center';
   ctx.fillStyle = grey;
-  for (let i = 0; i <= 4; i++) {
+  if (tyden) {
+    // Čára o půlnoci, název dne pod jeho středem
+    const den = new Date(start); den.setHours(0, 0, 0, 0);
+    while (den.getTime() < now) {
+      const a = den.getTime(); den.setDate(den.getDate() + 1);
+      const od = Math.max(start, a), kon = Math.min(now, den.getTime());
+      if (a > start) { ctx.strokeStyle = `rgba(${INK},0.14)`; ctx.beginPath(); ctx.moveTo(x(a), padT); ctx.lineTo(x(a), h - padB); ctx.stroke(); }
+      if (kon - od > 7 * HOD) ctx.fillText(new Date(a).toLocaleDateString('cs-CZ', w < 600 ? { weekday: 'short' } : { weekday: 'short', day: 'numeric', month: 'numeric' }), x((od + kon) / 2), h - 5);
+    }
+  } else for (let i = 0; i <= 4; i++) {
     const t = start + i * (AIRCON_CHART_HOURS / 4) * 60 * 60 * 1000;
     ctx.fillText(new Date(t).getHours() + ':00', x(t), h - 5);
   }
@@ -9354,7 +9377,7 @@ function renderAirconChart() {
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    for (const seg of splitGaps(s.data, 25 * 60 * 1000)) {
+    for (const seg of splitGaps(s.data, tyden ? 4 * HOD : 25 * 60 * 1000)) {
       if (seg.length < 2) continue;
       drawSmoothPath(ctx, smoothSeries(seg, 2).map(p => ({ x: x(p.t), y: y(p.v) })));
       ctx.stroke();
@@ -21960,7 +21983,7 @@ if (OBLOHA) {
   const karta = x => { const e = document.getElementById(x); return e && e.closest('.card'); };
   BLIND_BOXY.forEach((n, i) => karta(['blindsList1', 'blindsList2', 'blindsList3'][i]).prepend(termEl('div', 'ob-nadpis blind-nadpis', n)));
   obZvetsitelna(karta('spGraf'), 'Spotřeba po měsících', 'cele');
-  obZvetsitelna(karta('airconChart'), 'Teplota v pokojích', 'cele');
+  obZvetsitelna(karta('airconChart'), 'Teplota v pokojích, 7 dní', 'cele', airconTydenNacti);
   obZvetsitelna(karta('wbChart'), 'Výkon a režimy', 'cele');
   obZvetsitelna(karta('nabKarta'), 'Nabíjení auta', 'cele', k => obHistorie('auto', k));
   obZvetsitelna(karta('poolSrcList'), 'Spotřeba bazénu', 'cele', k => obHistorie('bazen', k));

@@ -19707,6 +19707,16 @@ function historieDum(now = Date.now()) {
   }
   return out;
 }
+// Teploty v pokojích za 7 dní po hodinách (velké okno grafu na Klimě). Podrobné body posledních
+// 24 h má appka sama; `t` = střed hodiny.
+function pokojeTyden(now = Date.now()) {
+  return ((state.topeni && state.topeni.zaznamy) || []).filter(z => z.pokoje && z.t >= now - 7 * 86400000 - 3600000)
+    .map(z => ({ t: z.t + 1800000, sens: z.pokoje }));
+}
+app.get('/api/pokoje/tyden', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({ body: pokojeTyden() });
+});
 app.get('/api/spotreba/historie', (req, res) => {
   const co = String((req.query && req.query.co) || '');
   if (co === 'dum') { res.setHeader('Cache-Control', 'no-store'); return res.json({ co, od: HISTORIE_OD, dny: historieDum() }); }
