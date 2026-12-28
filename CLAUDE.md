@@ -33,6 +33,7 @@
   kde Elenka zatím není, a že v aplikaci Shelly je plán vypnutý (aktualizace firmwaru zůstává).
 - **Na sauně se nic samo nepřeučuje:** vzorec náběhu je pevný (`SAUNA_*` v `server.js`). Když
   analýza v appce napíše „pošli data k přefitování", přefituj ho tady z exportu a konstanty přepiš.
+- **Artefakt „Nahřívání sauny“** (claude.ai/artifact/EKy3UCNLu9CqxSkTMoCg56): kdykoli uživatel pošle nová data, doplnit do něj nová saunování (pole `D` v HTML, u změny cíle první cíl) — přání uživatele 6. a 13. 12. 2026, 28. 12. na to upozornil znovu.
 - **Kamery a mobilní data:** zrychlovat obnovu kamer jen **doma po domácí síti** (appka jde
   přímo na NAS, `doma === true`). Přes internet (mobil venku, Render) obnovu nikdy nezrychlovat
   ani nezvětšovat snímky — žere to data mobilu a paměť Renderu (mřížka 3 s, celá obrazovka 1 s,
