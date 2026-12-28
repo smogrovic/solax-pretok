@@ -21077,6 +21077,7 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
       obraz.className = 'kal-kamera-obraz';
       const img = document.createElement('img');
       img.alt = k.nazev;
+      if (poradi(k) === 0) img.style.objectPosition = '0 50%';   // Vchod: ořez ukazuje levou část záběru (přání uživatele)
       img.hidden = true;
       const z = document.createElement('div');
       z.className = 'kamera-zprava';
