@@ -200,3 +200,5 @@
   **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy (`OBLOHA`, `INK`, `BARVY`).
   **iPad: každá stránka se vejde bez posouvání** (přání uživatele 28. 12. 2026, iPad Air 1180×820): dlouhé sbalené části se otevírají v okně (`obOkno`; výjimky `SBAL_OTEVRENE`), sloupec se podle potřeby
   stáhne (`oblohaTesne`, stupně 1–3). Na iPhonu je na Auta/Wallbox první nastavení wallboxu, pak auta.
+  Přepínač „mléčné sklo“ (výběr uživatele) je **všude stejný** (56×32; `.power-buttons`, `.toggle-switch`, `.vw-spinac`), nový přepínač jiného vzhledu nedělat. Oběhové čerpadlo jde tady i vypnout; po ručním
+  vypnutí se běžící okno rozvrhu nedojede (`obehOknoPreskocit`).

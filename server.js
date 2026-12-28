@@ -5440,6 +5440,8 @@ function registerSetEndpoint(key) {
       // než kdyby tlačítko nefungovalo vůbec — OFF je novější rozhodnutí, tak override padá
       const zrusenoForce = key === 'pool' && turn === 'off' && poolForceActive();
       if (zrusenoForce) clearPoolForce();
+      // Vypnuté čerpadlo by připomínání ON v rozvrhu za chvíli zase rozjelo → běžící okno se nedojede
+      if (key === 'obeh' && turn === 'off') obehOknoPreskocit();
       if (!jeSvetlo(key)) {
         addLog(`${DEVICE_LABELS[key]}: ${turn === 'on' ? 'zapnuto' : 'vypnuto'} ručně`
           + (AUTOMATED_KEYS.includes(key) ? ` (automatika převezme v ${fmtPragueTime(state.manualHold[key])})` : '')

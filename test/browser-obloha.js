@@ -76,6 +76,13 @@ setTimeout(async () => {
   poslano.length = 0; tl[0].click(); await pauza(50);
   check('  a znovu zapnout se pošle', poslano.some(x => x.includes('"turn":"on"')), true);
 
+  renderDevice(devices.obeh, { online: true, isOn: true, fetchedAt: iso });
+  check('oběhové čerpadlo: stejný přepínač, zapnuté jde vypnout', stred(id('obehOnBtn').parentElement) === id('obehOffBtn'), true);
+  poslano.length = 0; id('obehOffBtn').click(); await pauza(50);
+  check('  a vypnutí se pošle', poslano.find(x => x.includes('/api/obeh/set')), '/api/obeh/set {"turn":"off"}');
+  const vel = [...document.querySelectorAll('.power-buttons, .toggle-switch, .vw-spinac')].filter(x => x.offsetWidth && !(x.closest('.light-cell') && x.querySelector('.active-state')) );
+  check('všechny přepínače jsou stejně velké', [...new Set(vel.map(x => x.offsetWidth + 'x' + x.offsetHeight))].join(' '), '56x32');
+
   R.push('\\nAutomatika a žaluzie');
   renderAutomation('on');
   const volba = i => document.querySelector('.mode-scale span[data-mode="' + i + '"]');
