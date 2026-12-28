@@ -17245,6 +17245,8 @@ function autaOtevri(kartaId) {
   const karta = document.getElementById(kartaId);
   const slide = karta && karta.closest('.slide');
   if (!slide) return;
+  // Vzhled Obloha: z kalendáře jen vyskočí okno auta, stránka zůstane (přání uživatele)
+  if (OBLOHA && rezimApky === 'full' && kalPanelEl && !kalPanelEl.hidden && karta.classList.contains('ob-auto')) { if (!karta.closest('#obOkno')) karta.click(); return; }
   if (kalPanelEl && !kalPanelEl.hidden) kalOtevri(false);
   const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
   const i = slides.indexOf(slide);
@@ -20392,7 +20394,7 @@ if (kalDiagBtn) {
 
 function kalOtevri(otevrit) {
   if (!kalPanelEl) return;
-  if (!otevrit) { kalDetailZavri(); kalWx = null; }
+  if (!otevrit) { kalDetailZavri(); kalWx = null; if (OBLOHA) obOknoZavri(); }
   const zmena = kalPanelEl.hidden === otevrit;
   kalPanelEl.hidden = !otevrit;
   if (otevrit && zmena) {
@@ -21401,7 +21403,8 @@ function obOknoOtevri({ nadpis, prvky, trida = '', poZavreni }) {
     return [m, el];
   });
   telo.append(...prvky);
-  box.append(hlava, telo); okno.append(box); slide.append(okno);
+  box.append(hlava, telo); okno.append(box);
+  (kalPanelEl && !kalPanelEl.hidden ? document.body : slide).append(okno);   // pod kalendářem jsou stránky schované
   obOknoZavreni = () => { for (const [m, el] of mista) m.replaceWith(el); okno.remove(); if (poZavreni) poZavreni(); };
   window.dispatchEvent(new Event('resize'));
 }

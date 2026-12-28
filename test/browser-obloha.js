@@ -164,6 +164,14 @@ setTimeout(async () => {
       check('  všechno rozbalovací vpravo', ['log', 'problemy', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].filter(k => kde(k) !== 'vpravo').join(','), '');
     } else check('Nastavení na telefonu: popis domu je za tlačítkem', l.hidden + ' ' + (getComputedStyle(document.querySelector('.sbal-btn[data-sbal="logika"]')).display !== 'none'), 'true true'); }
 
+  kalOtevri(true);
+  autaOtevri('i5Karta'); await pauza(60);
+  check('auto z kalendáře: okno přes kalendář, stránka se nepřesune', !kalPanelEl.hidden + ' ' + !!(id('obOkno') && id('obOkno').contains(id('i5Karta')) && id('i5Karta').offsetHeight > 100), 'true true');
+  obOknoZavri();
+  check('  po zavření je karta zpátky a kalendář zůstal', !kalPanelEl.hidden + ' ' + id('i5Karta').closest('.slide').dataset.title, 'true Auta/Wallbox');
+  autaOtevri('vwKarta'); kalOtevri(false);
+  check('  se zavřením kalendáře zmizí i okno', !id('obOkno') && !!id('vwKarta').closest('.slide'), true);
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');
