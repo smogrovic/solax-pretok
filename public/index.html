@@ -3199,6 +3199,9 @@
   [data-vzhled="obloha"] .node .icon-slot{display:none;}
   [data-vzhled="obloha"] .node-value{order:-1;font-size:29px;font-weight:300;letter-spacing:-.025em;line-height:1.1;color:#fff;margin:0;}
   [data-vzhled="obloha"] .node-label{font-size:14px;font-weight:400;}
+  /* Teď: výroba nahoře přes celou šířku, pod ní zbytek 2 × 3 (přání uživatele) */
+  [data-vzhled="obloha"] .node.full{grid-column:auto;} [data-vzhled="obloha"] .node:has(#fveValue){grid-column:1 / -1;align-items:center;text-align:center;}
+  [data-vzhled="obloha"] #fveValue{font-size:42px;font-weight:700;}
   [data-vzhled="obloha"] #fveValue{color:var(--slunce);} [data-vzhled="obloha"] #batteryValue{color:#7ff0ac;} [data-vzhled="obloha"] #feedinValue{color:var(--pretok-text);}
   [data-vzhled="obloha"] :is(.boiler-temp,.hp-temp,.sauna-power,.sek-baterie){font-size:29px;font-weight:300;letter-spacing:-.025em;}
   [data-vzhled="obloha"] .boiler-name{font-size:13.5px;}

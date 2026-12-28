@@ -206,4 +206,5 @@
   **Velká okna po klepnutí** (`obOknoOtevri`, `obZvetsitelna`; přání uživatele 28. 12. 2026, i na iPhonu): Po měsících (s legendou, klepnutí na sloupec = měsíc), Teplota v pokojích, Výkon a režimy, Nabíjení auta
   (na stránce poslední 4 dny), Vyúčtování, Tabulka spotřeby, úprava programu čerpadla a auta (na stránce jen fotka, % a dojezd). Pořád rozbalené (`SBAL_PORAD`): přehled spotřeby sauny a bazénu, teplota v pokojích, program čerpadla, termíny aut.
   Okna Nabíjení auta, sauny a bazénu mají přepínač Dny (posledních 7 po dnech) / 7 dní (jen součet) / 30 dní (součet i po dnech; přání uživatele) a po měsících (`obHistorie`, `/api/spotreba/historie`). Klepnutí na auto otevře celou kartu; z kalendáře jako okno přes kalendář, stránka se nepřesouvá. Žaluzie (Miky i Elenka mají po dvou, celkem 4): tři boxy s velkým nadpisem a „Všechny“ na světlém skle (`blindBox`), dole pruh terasa + garáž, časovač, rozvrh.
+  FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, pod ní zbytek 2 × 3.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.

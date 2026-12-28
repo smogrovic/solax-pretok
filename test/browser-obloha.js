@@ -172,6 +172,10 @@ setTimeout(async () => {
   autaOtevri('vwKarta'); kalOtevri(false);
   check('  se zavřením kalendáře zmizí i okno', !id('obOkno') && !!id('vwKarta').closest('.slide'), true);
 
+  { obOknoZavri(); if (!kalPanelEl.hidden) kalOtevri(false);
+    const n = [...document.querySelectorAll('.nodes > .node')].filter(e => e.offsetHeight).map(e => ({ y: e.offsetTop, fve: !!e.querySelector('#fveValue') })), rady = [...new Set(n.map(x => x.y))].sort((a, b) => a - b).map(y => n.filter(x => x.y === y));
+    check('FVE: výroba sama nahoře, zbytek 2 × 3', rady.map(r => r.length).join(',') + ' ' + rady[0][0].fve, '1,2,2,2 true'); }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');
