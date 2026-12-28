@@ -144,7 +144,7 @@
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
   skutečné změně, data z BMW se ukládají po 5 min. Nové věci neposílat ani neukládat pravidelně beze změny.
 - **Auta v Kalendáři/WX (iPad, `renderKalAuta`)** (od 28. 12. 2026, výběr uživatele): BMW i5 a VW v jednom širokém obrazu se šikmým předělem, čísla na fotkách,
-  blesk při nabíjení (i5: auto nebo wallbox; VW: auto nebo zásuvka), pumpa = nádrž. Jemné světlo pod koly (síla A) = parkování z kamery: zelené stojí, červené ne, šedé nevíme; stejné je na fotkách na Auta/Wallbox (`.ob-svetlo`).
+  blesk při nabíjení (i5: auto nebo wallbox; VW: auto nebo zásuvka), pumpa = nádrž. Jemné světlo pod koly (síla A) = parkování z kamery: zelené stojí, červené ne, šedé nevíme; stejné je na fotkách na Auta/Wallbox, ale níž, za spodním řádkem textu (`.ob-svetlo`), svislý pruh u boxu je zrušený. Kabel ve wallboxu = zelená zástrčka vedle nadpisu BMW i5 (`#wbKabel`), nic víc.
   Stav nikde nepsat slovy (doma/pryč) — přání uživatele. **Uživatel ještě pošle nové fotky aut** (3:2, BMW předkem doprava, VW doleva; i GS): zakrýt SPZ, WebP, doladit ořez a sílu světla.
 - **Notifikace vedou na místo** (28. 12. 2026): každý `sendPushToAll` má `kam` = název stránky (`data-title`) nebo id prvku; `kamOtevri` v appce, hlídá `test/push.js`.
 - **Proč to běží** (`noteDuvod`, `state.duvody`, podržení řádku zařízení `procOtevri`): nový způsob přepnutí relé musí předat důvod.
@@ -197,7 +197,7 @@
   - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.
 - **Vzhled Obloha** (28. 12. 2026, uživatel vybral z redesignů): přepínač v Log/Nastavení → Vzhled (`localStorage.vzhled`, na každém zařízení zvlášť, výchozí Původní; náhled `?vzhled=obloha`).
   Je to skutečná appka jinak poskládaná: barvy a CSS `[data-vzhled="obloha"]`, rozložení `OB_ROZLOZENI` + `oblohaRozloz` (iPad: jedna stránka ve třech sloupcích, sloupec 3 = celá šířka), hlavní věta
-  `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (Kalendář podle počasí). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
+  `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (sled den – úsvit – noc – sníh, posunutý tak, že Kalendář má zasněženou, kterou mívala FVE; při tažení se oblohy prolínají podle prstu, `nebeUkaz`; přání uživatele 28. 12. 2026). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
   **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy (`OBLOHA`, `INK`, `BARVY`).
   **iPad: každá stránka se vejde bez posouvání** (přání uživatele 28. 12. 2026, iPad Air 1180×820): dlouhé sbalené části se otevírají v okně (`obOkno`; výjimky `SBAL_OTEVRENE`), sloupec se podle potřeby
   stáhne (`oblohaTesne`, stupně 1–3). Na iPhonu je na Auta/Wallbox první nastavení wallboxu, pak auta. Log/Nastavení na iPadu (přání uživatele): vlevo „Jak dům funguje“ pořád rozbalené (dlouhé, posouvá se jen ten sloupec), všechno rozbalovací vpravo.

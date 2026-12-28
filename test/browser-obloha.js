@@ -203,6 +203,21 @@ setTimeout(async () => {
     check('  stará data = šedé', sv(), 'ob-svetlo | ob-svetlo');
     parkData = pred; renderDoma(); }
 
+  { const videt = () => [...document.querySelectorAll('.nebe-vrstva')].filter(v => Number(v.style.opacity) > 0).sort((x, y) => x.style.zIndex - y.style.zIndex).map(v => v.dataset.druh + ' ' + v.style.opacity).join(', ');
+    if (!kalPanelEl.hidden) kalOtevri(false);
+    await pauza(750);
+    const w = sirkaStranky(); sliderWrap.style.scrollBehavior = 'auto'; sliderWrap.style.scrollSnapType = 'none';
+    sliderWrap.scrollLeft = 0; renderNebe(); check('obloha: FVE modrá', videt(), 'den 1');
+    sliderWrap.scrollLeft = Math.round(w / 2); renderNebe(); check('  napůl tažená stránka = prolnutí dvou obloh', /^den 1, usvit 0\\.(49|5|51)$/.test(videt()), true);
+    sliderWrap.scrollLeft = w; renderNebe(); check('  Spotřeba', videt(), 'usvit 1');
+    kalOtevri(true); await pauza(750); check('  Kalendář jako dřív FVE', videt(), 'snih 1');
+    kalOtevri(false); sliderWrap.scrollLeft = 0; sliderWrap.style.scrollSnapType = ''; await pauza(750);
+    check('  každá stránka má oblohu', [...sliderWrap.querySelectorAll('.slide:not([hidden])')].map(x => x.dataset.title).filter(n => !NEBE_STRANKY[n]).join(), ''); }
+  { const pw = wallboxData, k = () => !id('wbKabel').hidden;
+    wallboxData = { status: 1 }; renderWallbox(); const ano = k(); wallboxData = { status: 0 }; renderWallbox();
+    check('zelená zástrčka u BMW jen s kabelem', ano + ' ' + k(), 'true false');
+    wallboxData = pw; renderWallbox(); }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');

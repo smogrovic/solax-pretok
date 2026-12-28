@@ -2639,6 +2639,7 @@
   .wb-pruhy-info{margin-top:6px;font-size:11px;color:var(--grey-text);text-align:center;}
   .wb-auto-nadpis{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:10px;font-size:19px;font-weight:700;color:var(--navy);}
   .wb-auto-nadpis.vw{padding-top:18px;border-top:1px solid rgba(var(--ink),.12);}
+  .wb-kabel{width:24px;height:24px;flex:none;fill:none;stroke:var(--green);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;} .wb-kabel[hidden]{display:none;}
   .wb-auto-nadpis .traffic-light{width:14px;height:14px;}
   /* Semafor je zároveň vypínač zásuvky — dotyková plocha 44 × 44 */
   .vw-spinac{width:44px;height:44px;margin:-10px -12px -10px -15px;padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;cursor:pointer;-webkit-tap-highlight-color:transparent;}
@@ -3124,8 +3125,7 @@
   html[data-vzhled="obloha"]{background:#2d4f78;color:#fff;}
   html[data-vzhled="obloha"] body{background:none;color:#fff;}
   html[data-vzhled="obloha"] #nebe{display:block;position:fixed;inset:0;z-index:-1;}
-  .nebe-vrstva{position:absolute;inset:0;animation:nebe-prolni .6s ease both;}
-  @keyframes nebe-prolni{from{opacity:0;}to{opacity:1;}}
+  .nebe-vrstva{position:absolute;inset:0;}
   #nebe svg{width:100%;height:100%;display:block;}
   [data-vzhled="obloha"] .page-tabs-bar{background:none;border-bottom-color:rgba(255,255,255,0.18);}
   [data-vzhled="obloha"] .page-tabs{background:none;}
@@ -3334,8 +3334,8 @@
   [data-vzhled="obloha"] .ob-auto{padding:0 15px 9px;}
   [data-vzhled="obloha"] .ob-auto .bmw-foto{aspect-ratio:900/507;}
   [data-vzhled="obloha"] .ob-auto:not(#obOkno *) > :not(.bmw-foto, .ob-foto, .ob-svetlo, .bmw-titulek){display:none !important;}
-  /* Světlo pod koly jako v kalendáři: zelené stojí doma, červené ne, šedé nevíme. V okně je místo něj semafor */
-  .ob-svetlo{--sv:169,180,190;position:absolute;left:2%;width:92%;top:64%;height:28.5%;mix-blend-mode:screen;pointer-events:none;
+  /* Světlo jako v kalendáři, tady až dole za řádkem s procenty a dojezdem (přání uživatele): zelené stojí doma, červené ne, šedé nevíme. V okně je místo něj semafor */
+  .ob-svetlo{--sv:169,180,190;position:absolute;left:-4%;width:108%;top:73%;height:31%;mix-blend-mode:screen;pointer-events:none;
     background:radial-gradient(closest-side,rgba(var(--sv),0.48),rgba(var(--sv),0.3) 45%,rgba(var(--sv),0));}
   #obOkno .ob-svetlo{display:none;}
   [data-vzhled="obloha"] .auto-cast::before{display:none;}   /* místo svislého pruhu je světlo pod koly */
@@ -4247,7 +4247,7 @@
       <div class="card lockable" data-emoji="⚡">
         <!-- Barevný okraj části = auto stojí doma podle kamery (zelený) / je pryč (červený) / neví se (žádný) -->
         <div class="auto-cast" data-doma-okraj="bmw">
-        <div class="wb-auto-nadpis">BMW i5</div>
+        <div class="wb-auto-nadpis">BMW i5<svg class="wb-kabel" id="wbKabel" viewBox="0 0 24 24" role="img" aria-label="Kabel připojen" hidden><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v4"/></svg></div>
         <div class="wb-stats">
           <div class="wb-stat">
             <div class="wb-stat-label">Výkon</div>
@@ -10882,6 +10882,8 @@ function renderWallbox() {
   const vw = wbJeVw();
   wbPowerEl.textContent = kw !== null && !vw ? kw.toFixed(1).replace('.', ',') + ' kW' : '–';
   wbStatusValEl.textContent = vw ? 'Na wallboxu VW' : (typeof w.status === 'number' && WB_STATUS_LABELS_UI[w.status]) || '–';
+  // Kabel wallboxu v i5 (stejně jako pruh v grafu): připraveno, nabíjí, dokončeno
+  document.getElementById('wbKabel').hidden = vw || ![1, 2, 3].includes(w.status);
   bezpecne(renderVwZas);
   wbHintEl.textContent = '';    // chyby jsou v Logu problémů
   // Zvýraznění aktuálního režimu na ručních tlačítkách. Nabíječka svůj režim hlásí
@@ -15461,7 +15463,7 @@ function applySnapshot(snap) {
   if ('aquareaProgramStav' in snap) aqProgramStav = snap.aquareaProgramStav || null;
   if (snap.aquareaProgram) bezpecne(() => { aqProgramData = snap.aquareaProgram; renderAqProgram(); });
   if (snap.pocasiPoloha && Number.isFinite(snap.pocasiPoloha.lat)) bezpecne(() => { pocasiPoloha = snap.pocasiPoloha; });
-  if ('pocasiDnes' in snap) bezpecne(() => { pocasiDnesData = snap.pocasiDnes || null; renderNebe(); renderKalDen(); });
+  if ('pocasiDnes' in snap) bezpecne(() => { pocasiDnesData = snap.pocasiDnes || null; renderKalDen(); });
   bezpecne(() => renderAutomation(snap.autoMode || (snap.autoEnabled === false ? 'off' : 'on')));
   maybeRestoreAutoMode();
   bezpecne(() => renderStore(snap.store));
@@ -15884,7 +15886,7 @@ function connectStream() {
   });
   es.addEventListener('pocasiDnes', e => {
     const p = JSON.parse(e.data).pocasiDnes || null;
-    bezpecne(() => { pocasiDnesData = p; renderNebe(); renderKalDen(); });
+    bezpecne(() => { pocasiDnesData = p; renderKalDen(); });
   });
   es.addEventListener('assistantLog', e => {
     renderAssistantLog(JSON.parse(e.data).log || []);
@@ -19520,41 +19522,53 @@ function pocasiIkona(kod, noc) {
 
 // Vzhled Obloha: nebe za celou appkou podle počasí a slunce. Nic se nehýbe (iPad svítí 24/7).
 const NEBE = { snih: 'linear-gradient(#4b6582,#738ba4 60%,#8a9dae)', den: 'linear-gradient(#1f5fa8,#3f86c8 55%,#6fa3cc)', usvit: 'linear-gradient(#232a5c,#6b4275 50%,#b85f4e 88%,#c9784f)',
-  noc: 'linear-gradient(#050a18,#101b38 55%,#1d2d50)', mraky: 'linear-gradient(#40607f,#5c7d9b 58%,#6f8ba3)', dest: 'linear-gradient(#333f4f,#4c5c6d 58%,#5f6f7f)' };
-// Každá stránka má svou oblohu (návrh, který uživatel vybral); Kalendář/WX ukazuje skutečné počasí a denní dobu
-const NEBE_STRANKY = { 'FVE': 'snih', 'Spotřeba': 'den', 'Klima': 'usvit', 'Žaluzie': 'noc', 'Ovládání': 'snih', 'Auta/Wallbox': 'den', 'Bazén': 'usvit', 'Sauna': 'noc',
-  'Závlaha': 'snih', 'Kamery': 'den', 'Připomínky': 'usvit', 'Recepty/Nákup': 'snih', 'Log/Nastavení': 'den' };
-function nebeDruh(p, now = Date.now()) {
-  const v = p && p.vychodMs, z = p && p.zapadMs, KRAJ = 45 * 60000, h = new Date(now).getHours(), k = Number(p && p.ted && p.ted.kod);
-  if (v && z) {
-    if (Math.abs(now - v) < KRAJ || Math.abs(now - z) < KRAJ) return 'usvit';
-    if (now < v || now > z) return 'noc';
-  } else if (h < 7 || h >= 19) return 'noc';
-  if (k >= 600 && k < 700) return 'snih';
-  if (k >= 200 && k < 600) return 'dest';
-  return k >= 700 && k !== 800 && k !== 801 && k !== 802 ? 'mraky' : 'den';
-}
-let nebeKlic = '';
-function renderNebe() {
-  const el = document.getElementById('nebe');
-  if (!OBLOHA || !el) return;
-  const kal = kalPanelEl && !kalPanelEl.hidden, tab = !kal && pageTabsEl && pageTabsEl.querySelector('.page-tab.active:not(.page-tab-kal)');
-  const d = (tab && NEBE_STRANKY[tab.textContent]) || nebeDruh(pocasiDnesData);
-  if (d === nebeKlic) return;
-  nebeKlic = d;
-  document.querySelector('meta[name="theme-color"]').content = NEBE[d].match(/#\w{6}/)[0];
+  noc: 'linear-gradient(#050a18,#101b38 55%,#1d2d50)' };
+// Každá stránka má svou oblohu; sled je posunutý tak, aby na Kalendář vyšla zasněžená (přání uživatele 28. 12. 2026).
+// Při tažení mezi stránkami se obě oblohy prolínají podle prstu.
+const NEBE_STRANKY = { 'FVE': 'den', 'Spotřeba': 'usvit', 'Klima': 'noc', 'Žaluzie': 'snih', 'Ovládání': 'den', 'Auta/Wallbox': 'usvit', 'Bazén': 'noc', 'Sauna': 'snih',
+  'Závlaha': 'den', 'Kamery': 'usvit', 'Připomínky': 'noc', 'Kalendář': 'snih', 'Recepty/Nákup': 'den', 'Log/Nastavení': 'usvit' };
+let nebeKlic = '', nebeUklid = null;
+const nebeVrstvy = {};
+function nebeVrstva(d) {
+  if (nebeVrstvy[d]) return nebeVrstvy[d];
   const tecky = (n, vyska, r, a) => Array.from({ length: n }, (_, i) => `<circle cx="${i * 37 % 100}%" cy="${i * 53 % vyska}%" r="${r + i % 3 * r * 0.5}" fill="#fff" opacity="${a + i % 4 * 0.1}"/>`).join('');
-  // Nová obloha se prolne přes starou
   const v = termEl('div', 'nebe-vrstva');
-  v.style.background = NEBE[d];
+  v.style.background = NEBE[d]; v.style.opacity = 0; v.dataset.druh = d;
   v.innerHTML = d === 'snih' ? '<svg>' + tecky(50, 100, 1.6, 0.35) + '</svg>' : d === 'noc' ? '<svg>' + tecky(60, 70, 0.7, 0.35) + '</svg>'
     : d === 'den' ? '<svg><circle cx="88%" cy="6%" r="190" fill="#fff" opacity=".10"/><circle cx="88%" cy="6%" r="95" fill="#ffe9a8" opacity=".35"/></svg>' : '';
-  const stare = [...el.children];
-  el.appendChild(v);
-  setTimeout(() => stare.forEach(x => x.remove()), 700);
+  document.getElementById('nebe').appendChild(v);
+  return nebeVrstvy[d] = v;
+}
+// Spodní obloha `a` je plná, přes ni `b` podle toho, jak daleko je stránka tažená (0–1).
+// Skok (kalendář překrývá pás stránek) = nová se přes starou rozsvítí za 0,6 s.
+function nebeUkaz(a, b, podil, skok) {
+  clearTimeout(nebeUklid);
+  const va = nebeVrstva(a), vb = nebeVrstva(b), zhasni = () => { for (const v of Object.values(nebeVrstvy)) if (v !== va && v !== vb) v.style.opacity = 0; };
+  for (const v of Object.values(nebeVrstvy)) { v.style.transition = 'none'; v.style.zIndex = 0; }
+  if (skok) {
+    va.style.zIndex = 2;
+    if (Number(va.style.opacity) < 1) void va.offsetWidth;
+    va.style.transition = 'opacity .6s ease'; va.style.opacity = 1;
+    nebeUklid = setTimeout(() => nebeUkaz(a, a, 0), 650);
+    return;
+  }
+  va.style.zIndex = 1; va.style.opacity = 1;
+  if (vb !== va) { vb.style.zIndex = 2; vb.style.opacity = podil; }
+  zhasni();
+}
+function renderNebe() {
+  if (!OBLOHA || !document.getElementById('nebe')) return;
+  const kal = kalPanelEl && !kalPanelEl.hidden, w = kal ? 0 : sirkaStranky();
+  const nazvy = [...sliderWrap.querySelectorAll('.slide:not([hidden])')].map(x => x.dataset.title), druh = i => NEBE_STRANKY[nazvy[Math.max(0, Math.min(nazvy.length - 1, i))]] || 'den';
+  const kde = w > 1 ? Math.max(0, sliderWrap.scrollLeft / w) : 0, i = Math.floor(kde + 0.002), podil = Math.max(0, Math.round((kde - i) * 100) / 100);
+  const a = kal ? NEBE_STRANKY['Kalendář'] : druh(i), b = kal ? a : druh(i + 1), klic = (kal ? 'kal' : 'str') + a + b + podil;
+  if (klic === nebeKlic) return;
+  const skok = !!nebeKlic && nebeKlic.slice(0, 3) !== klic.slice(0, 3);
+  nebeKlic = klic;
+  document.querySelector('meta[name="theme-color"]').content = NEBE[podil > 0.5 ? b : a].match(/#\w{6}/)[0];
+  nebeUkaz(a, b, podil, skok);
 }
 bezpecne(renderNebe);
-setInterval(() => bezpecne(renderNebe), 5 * 60000);
 for (const b of document.querySelectorAll('[data-vzhled-volba]')) {
   const obloha = b.dataset.vzhledVolba === 'obloha';
   b.classList.toggle('aktivni', obloha === OBLOHA);
