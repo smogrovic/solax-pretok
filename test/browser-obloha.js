@@ -172,6 +172,15 @@ setTimeout(async () => {
     } else check('Nastavení na telefonu: popis domu je za tlačítkem', l.hidden + ' ' + (getComputedStyle(document.querySelector('.sbal-btn[data-sbal="logika"]')).display !== 'none'), 'true true'); }
 
   kalOtevri(true);
+  { const ps = lastSolaxData, ph = huumData, is = new Date().toISOString(), kr = i => document.querySelectorAll('#kalKruhy .kruh')[i].textContent;
+    lastSolaxData = { fveKw: 3.42, yieldToday: 11.84, fetchedAt: is }; huumData = { enabled: true, heating: true, temperature: 62, targetTemperature: 80, fetchedAt: is }; tedDomaKlic = ''; renderTedDoma();
+    check('kroužky: FVE a zapnutá sauna', kr(0) + ' | ' + kr(1), 'Výroba FVE3,4kWdnes 11,8 kWh | Sauna62°Czapnutá, cíl 80');
+    check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
+    kalWx = true; renderKalDen(); check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
+    huumData = { ...huumData, heating: false, temperature: 16 }; lastSolaxData = { ...lastSolaxData, fveKw: 0.01 }; renderTedDoma();
+    check('  v noci a vypnutá', kr(0).slice(0, 13) + ' | ' + kr(1), 'Výroba FVE0kW | Sauna16°Cvypnutá');
+    huumData = { ...huumData, fetchedAt: '2020-01-01' }; renderTedDoma(); check('  stará data = offline', kr(1), 'Sauna–°Coffline');
+    lastSolaxData = ps; huumData = ph; kalWx = null; renderKalDen(); renderTedDoma(); }
   autaOtevri('i5Karta'); await pauza(60);
   check('auto z kalendáře: okno přes kalendář, stránka se nepřesune', !kalPanelEl.hidden + ' ' + !!(id('obOkno') && id('obOkno').contains(id('i5Karta')) && id('i5Karta').offsetHeight > 100), 'true true');
   obOknoZavri();

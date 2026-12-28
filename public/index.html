@@ -366,6 +366,14 @@
   /* Pod počasím pruh se 4 kamerami (jen rodiče; doma z NASu), pod ním auta na šířku */
   .kal-kamery{grid-column:3;grid-row:2;margin:10px 0 0 10px;min-width:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;}
   .kal-kamery[hidden]{display:none;}
+  #kalKruhy{display:none;}   /* jen iPad ve vzhledu Obloha */
+  .kruh{display:flex;flex-direction:column;align-items:center;min-width:0;border:1px solid rgba(255,255,255,.16);border-radius:16px;background:var(--card);color:#fff;font:inherit;padding:11px 8px 10px;cursor:pointer;}
+  .kruh h4{margin:0;font-size:14px;font-weight:600;}
+  .kruh > div{position:relative;flex:1;min-height:0;width:100%;}
+  .kruh svg{position:absolute;inset:6px 0 0;width:100%;height:calc(100% - 6px);display:block;}
+  .kruh b{position:absolute;inset:8px 0 0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:400;letter-spacing:-.02em;}
+  .kruh small{font-size:14px;font-weight:500;letter-spacing:0;margin:9px 0 0 3px;}
+  .kruh span{font-size:13px;opacity:.9;white-space:nowrap;} .kruh span.topi{color:#ffb088;font-weight:600;opacity:1;}
   .kal-kamera{border:0;padding:0;margin:0;min-width:0;background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer;
     box-shadow:0 1px 4px rgba(0,0,0,0.08);font-family:inherit;display:flex;flex-direction:column;}
   .kal-kamera-obraz{position:relative;aspect-ratio:4/3;background:#000;}
@@ -3467,7 +3475,7 @@
     [data-vzhled="obloha"] #blindsListDole .blind-room{display:contents;} [data-vzhled="obloha"] #blindsListDole .blind-room-title{display:none;}
     [data-vzhled="obloha"] #blindsListDole .blind-item{border:0;padding:0;flex:0 1 auto;} [data-vzhled="obloha"] .ob-dole > .card{padding:8px 15px;justify-content:center;}
     [data-vzhled="obloha"] #blindsListDole .blind-row{padding:0;gap:9px;} [data-vzhled="obloha"] #blindsListDole .garage-state{display:none;} [data-vzhled="obloha"] #blindsListDole .garage-ind{width:auto;}
-    /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma a kamery */
+    /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma, kamery Vchod a Parkování a kroužky FVE a sauna */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);column-gap:11px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
     [data-vzhled="obloha"] .kal-wx .kal-pocasi{grid-column:1 / 3;grid-row:1;margin:0 0 9px;padding-right:calc(16px + min(var(--prip-sirka, 0px), 34%));}
@@ -3477,6 +3485,7 @@
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
     [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){display:grid;order:1;padding:11px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);}
+    [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera{position:relative;border-radius:16px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-obraz{aspect-ratio:auto;flex:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-nazev{position:absolute;left:0;right:0;bottom:0;text-align:left;padding:14px 11px 6px;background:linear-gradient(transparent,rgba(0,0,0,.6));}
@@ -5813,6 +5822,7 @@ function renderSolax(data) {
   if (!data) return;
   lastSolaxData = data;
   renderProduction();
+  if (obPripraveno) bezpecne(renderKruhy);
   // Přetok a spotřeba domu zůstávají ze Solaxu (Infigy je neumí spolehlivě)
   feedinEl.textContent = formatKw(data.feedinKw);
   houseEl.textContent = formatKw(data.houseKw);
@@ -14035,7 +14045,40 @@ async function kamZUlozeneho() {
   } catch {}
 }
 let tedDomaKlic = '';
+// Kroužky v kalendáři iPadu: výroba FVE (plný = 10 kW) a sauna (plný = 110 °C, oranžový = zapnutá)
+const KRUH_FVE_KW = 10, KRUH_SAUNA_C = 110;
+let kruhyKlic = '';
+function kruhyData(now = Date.now()) {
+  const cerstva = (d, ms) => !!(d && d.fetchedAt) && now - new Date(d.fetchedAt).getTime() <= ms, je = x => typeof x === 'number', des = x => x.toFixed(1).replace('.', ',');
+  const s = cerstva(lastSolaxData, 20 * 60000) ? lastSolaxData : {}, h = huumData && huumData.enabled && cerstva(huumData, DEVICE_STALE_MS) ? huumData : null;
+  const topi = !!h && h.heating === true, t = h && je(h.temperature) ? Math.round(h.temperature) : null, cil = h && je(h.targetTemperature) ? Math.round(h.targetTemperature) : null;
+  return [
+    { nazev: 'Výroba FVE', kam: 'FVE', cislo: je(s.fveKw) ? (s.fveKw < 0.05 ? '0' : des(s.fveKw)) : '–', jedn: 'kW', podil: je(s.fveKw) ? s.fveKw / KRUH_FVE_KW : 0,
+      barva: '#ffc433', text: je(s.yieldToday) ? 'dnes ' + des(s.yieldToday) + ' kWh' : 'offline' },
+    { nazev: 'Sauna', kam: 'Sauna', cislo: t === null ? '–' : String(t), jedn: '°C', podil: t === null ? 0 : t / KRUH_SAUNA_C, barva: topi ? '#ff8a4c' : '#8fa3b8', topi,
+      text: !h ? 'offline' : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
+  ];
+}
+function renderKruhy() {
+  const el = document.getElementById('kalKruhy');
+  if (!el) return;
+  const d = kruhyData(), klic = JSON.stringify(d);
+  if (klic === kruhyKlic) return;
+  kruhyKlic = klic;
+  const L = 2 * Math.PI * 46 * 0.75, oblouk = (delka, barva) => `<circle cx="55" cy="55" r="46" fill="none" stroke="${barva}" stroke-width="9" stroke-linecap="round" stroke-dasharray="${delka.toFixed(1)} 400" transform="rotate(135 55 55)"/>`;
+  el.replaceChildren(...d.map(x => {
+    const b = termEl('button', 'kruh'), stred = termEl('div'), cislo = termEl('b', '', x.cislo);
+    b.type = 'button';
+    stred.innerHTML = `<svg viewBox="0 0 110 98" aria-hidden="true">${oblouk(L, 'rgba(255,255,255,.17)')}${x.podil > 0.004 ? oblouk(L * Math.min(1, x.podil), x.barva) : ''}</svg>`;
+    cislo.appendChild(termEl('small', '', x.jedn));
+    stred.appendChild(cislo);
+    b.append(termEl('h4', '', x.nazev), stred, termEl('span', x.topi ? 'topi' : '', x.text));
+    b.addEventListener('click', () => strankaOtevri(x.kam));
+    return b;
+  }));
+}
 function renderTedDoma() {
+  if (OBLOHA) bezpecne(renderKruhy);
   const v = tedDoma(), klic = JSON.stringify(v);
   if (klic === tedDomaKlic) return;
   tedDomaKlic = klic;
@@ -14043,8 +14086,10 @@ function renderTedDoma() {
   for (const id of ['tedDoma', 'kalTed']) {
   const el = document.getElementById(id);
   if (!el) continue;
-  el.hidden = !v.length;
-  el.replaceChildren(...v.map(x => {
+  // V kalendáři iPadu má sauna vlastní kroužek
+  const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna') : v;
+  el.hidden = !w.length;
+  el.replaceChildren(...w.map(x => {
     const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : ''));
     b.type = 'button';
     b.appendChild(termEl('i', '', x.ikona));
@@ -21270,7 +21315,9 @@ if ('IntersectionObserver' in window) {
     for (const d of pruhDlazdice.values()) zahod(d);
     pruhDlazdice.clear();
     pruhEl.textContent = '';
-    for (const k of kamery.slice(0, 4)) {
+    // Obloha na iPadu: jen Vchod a Parkování, místo ostatních jsou kroužky FVE a sauny (přání uživatele 28. 12. 2026)
+    const dve = kamery.filter(k => poradi(k) < 2);
+    for (const k of OBLOHA ? (dve.length ? dve : kamery.slice(0, 2)) : kamery.slice(0, 4)) {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'kal-kamera';
@@ -21927,6 +21974,7 @@ if (OBLOHA) {
   pravo.id = 'kalPravo';
   document.getElementById('kalDenTelo').append(pravo);
   pravo.append(termEl('div', 'card ted-doma'), document.getElementById('kalKamery'), document.getElementById('kalAuta'));
+  const kruhy = termEl('div'); kruhy.id = 'kalKruhy'; pravo.append(kruhy);
   pravo.firstChild.id = 'kalTed'; pravo.firstChild.hidden = true;
   // Režim automatiky tlačítkem: stejná cesta jako posunutí jezdce
   autoModeScaleEls.forEach(el => {
