@@ -3316,6 +3316,9 @@
   .ob-hist-graf i{display:block;width:80%;flex:0 1 auto;} .ob-hist-graf b{font-size:11px;font-weight:600;flex:none;} .ob-hist-graf span{position:absolute;bottom:-17px;font-size:10.5px;white-space:nowrap;opacity:.9;}
   .ob-hist-soucet{font-size:15px;font-weight:600;margin:10px 0 4px;}
   .ob-hist-cast{min-width:0;}
+  .ob-prehled > :not(#obPrehled){display:none !important;}
+  #obPrehled{width:100%;} #obPrehled .ob-hist-hlava{flex-wrap:wrap;} #obPrehled .plan-dny button{font-size:14px;padding:8px 12px;}
+  #obPrehled .ob-hist-graf{height:150px;margin-bottom:10px;} .ob-hist-graf > [role=button]{cursor:pointer;opacity:.5;} .ob-hist-graf > .vybrany{opacity:1;} .ob-hist-graf > .vybrany span{font-weight:700;}
   .logic-card .ob-nadpis{display:none;}
   .ob-hist-celkem{margin:14px 0 18px;} .ob-hist-celkem > b{font-size:38px;font-weight:300;letter-spacing:-.025em;margin-right:12px;} .ob-hist-celkem > span{font-size:19px;} .ob-hist-pozn{font-size:14px;margin-top:8px;}
   @media (max-width:600px){.ob-hist .plan-dny button{padding:8px 10px;} .ob-hist-hlava{flex-wrap:wrap;}}
@@ -14132,7 +14135,7 @@ async function nactiDum() {
 }
 // Stahuje se, až když je stránka Spotřeba vidět (nejvýš jednou za hodinu)
 if ('IntersectionObserver' in window) {
-  new IntersectionObserver(z => { if (z.some(x => x.isIntersecting)) nactiDum(); }).observe(document.getElementById('spotrebaSlide'));
+  new IntersectionObserver(z => { if (z.some(x => x.isIntersecting)) { nactiDum(); obPrehledNacti(); } }).observe(document.getElementById('spotrebaSlide'));
 }
 
 // ---------- Měsíční shrnutí (Spotřeba) ----------
@@ -21321,6 +21324,66 @@ function obZvetsitelna(karta, nadpis, trida, priOtevreni) {
   });
 }
 
+// Sloupce po dnech / měsících. Řada: { popis, kratce, pv, nt, vt } v kWh; `vyber` = { ktery, klik } jde klepnout na sloupec
+const obHistKwh = v => (v >= 100 ? Math.round(v).toLocaleString('cs-CZ') : v.toFixed(1).replace('.', ',')) + ' kWh';
+function obHistGraf(rady, vyber) {
+  const g = termEl('div', 'ob-hist-graf'), max = Math.max(0.1, ...rady.map(x => x.pv + x.nt + x.vt));
+  rady.forEach((x, i) => {
+    const s = termEl('div', vyber && vyber.ktery === i ? 'vybrany' : ''), celk = x.pv + x.nt + x.vt;
+    s.appendChild(termEl('b', '', celk >= 0.05 && rady.length <= 16 ? (celk >= 10 ? String(Math.round(celk)) : celk.toFixed(1).replace('.', ',')) : ''));
+    for (const [v, t] of [[x.vt, 'wbsrc-grid'], [x.nt, 'wbsrc-nt'], [x.pv, 'wbsrc-pv']]) if (v > 0) { const e = termEl('i', t); e.style.height = v / max * 100 + '%'; s.appendChild(e); }
+    s.appendChild(termEl('span', '', rady.length <= 16 || i % 5 === 0 ? x.kratce : ''));
+    s.title = x.popis + ': ' + obHistKwh(celk);
+    if (vyber) { s.setAttribute('role', 'button'); s.addEventListener('click', () => vyber.klik(i)); }
+    g.appendChild(s);
+  });
+  return g;
+}
+
+// Přehled spotřeby na stránce Spotřeba (přání uživatele 28. 12. 2026): Dny (posledních 7, klepnutím na sloupec
+// se vybere den) | 7 dní | 30 dní (součet i graf po dnech). Pod tím Celkem a čtyři části, od nejmenší.
+const OB_PREHLED = [['auta', 'Auta'], ['bs', 'Bazén + sauna'], ['tk', 'Topení + klima'], ['dum', 'Dům']];
+let obPrehledDny = null, obPrehledVolba = 'dny', obPrehledDen = 6, obPrehledKdy = 0;
+function obPrehledKresli() {
+  const obal = document.getElementById('obPrehled');
+  if (!obal) return;
+  const tl = termEl('div', 'plan-dny'), hlava = termEl('div', 'ob-hist-hlava'), volba = obPrehledVolba;
+  for (const [k, t] of [['dny', 'Dny'], ['tyden', '7 dní'], ['mesic', '30 dní']]) {
+    const b = termEl('button', k === volba ? 'on' : '', t);
+    b.type = 'button';
+    b.addEventListener('click', () => { obPrehledVolba = k; obPrehledKresli(); });
+    tl.appendChild(b);
+  }
+  const casti = [];
+  if (!obPrehledDny) casti.push(termEl('div', 'wbsrc-empty', 'Načítá se…'));
+  else {
+    const podle = new Map(obPrehledDny.map(x => [x.d, x])), n = volba === 'mesic' ? 30 : 7, dny = [];
+    for (let i = n - 1; i >= 0; i--) {
+      const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - i);
+      const x = podle.get(denKlic(i)) || {}, s = k => OB_PREHLED.reduce((a, [c]) => a + ((x[c] || [])[k] || 0), 0);
+      dny.push({ x, popis: denNadpis(t.getTime()), kratce: t.getDate() + '.', vt: (s(0) - s(1)) / 1000, nt: s(1) / 1000, pv: s(2) / 1000 });
+    }
+    if (volba !== 'tyden') casti.push(obHistGraf(dny, volba === 'dny' ? { ktery: obPrehledDen, klik: i => { obPrehledDen = i; obPrehledKresli(); } } : null));
+    const okno = volba === 'dny' ? [dny[obPrehledDen]] : dny, texty = { prazdno: 'nic', prazdnoCelkem: 'zatím bez dat' };
+    const c = OB_PREHLED.map(([k, nazev]) => [nazev, ...[0, 1, 2].map(j => okno.reduce((a, d) => a + ((d.x[k] || [])[j] || 0), 0))]).sort((a, b) => a[1] + a[3] - b[1] - b[3]);
+    const celkem = [1, 2, 3].map(j => c.reduce((a, x) => a + x[j], 0));
+    casti.push(srcRadek(volba === 'dny' ? 'Celkem ' + okno[0].popis : 'Celkem', celkem[0], celkem[2], true, texty, celkem[1]), ...c.map(x => srcRadek(x[0], x[1], x[3], false, texty, x[2])));
+  }
+  hlava.append(termEl('b', '', 'Přehled spotřeby'), tl);
+  obal.replaceChildren(hlava, ...casti);
+}
+async function obPrehledNacti() {
+  if (!document.getElementById('obPrehled') || Date.now() - obPrehledKdy < 5 * 60000) return;
+  obPrehledKdy = Date.now();
+  try {
+    const r = await fetch('/api/spotreba/historie?co=dum');
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const j = await r.json();
+    if (Array.isArray(j.dny)) obPrehledDny = j.dny;
+  } catch { obPrehledKdy = 0; }
+  bezpecne(obPrehledKresli);
+}
+
 // Historie auta, bazénu a sauny ve velkém okně: vlevo Dny (posledních 7 po dnech) | 7 dní (součet) | 30 dní (součet i po dnech), vpravo měsíce.
 // Data dá server až po otevření (`/api/spotreba/historie`), na stránce zůstává krátký přehled.
 const obHistorieData = {};
@@ -21331,20 +21394,7 @@ async function obHistorie(co, karta) {
   const puvodni = obOknoZavreni;
   obOknoZavreni = () => { karta.classList.remove('ma-hist'); obal.remove(); puvodni(); };
   let volba = 'dny';
-  const kc = v => Math.round(v).toLocaleString('cs-CZ') + ' Kč', kwh = v => (v >= 100 ? Math.round(v).toLocaleString('cs-CZ') : v.toFixed(1).replace('.', ',')) + ' kWh';
-  // Řada: { popis, kratce, pv, nt, vt, kc, pozn } v kWh
-  const graf = rady => {
-    const g = termEl('div', 'ob-hist-graf'), max = Math.max(0.1, ...rady.map(x => x.pv + x.nt + x.vt));
-    rady.forEach((x, i) => {
-      const s = termEl('div'), celk = x.pv + x.nt + x.vt;
-      s.appendChild(termEl('b', '', celk >= 0.05 && rady.length <= 16 ? (celk >= 10 ? String(Math.round(celk)) : celk.toFixed(1).replace('.', ',')) : ''));
-      for (const [v, t] of [[x.vt, 'wbsrc-grid'], [x.nt, 'wbsrc-nt'], [x.pv, 'wbsrc-pv']]) if (v > 0) { const e = termEl('i', t); e.style.height = v / max * 100 + '%'; s.appendChild(e); }
-      s.appendChild(termEl('span', '', rady.length <= 16 || i % 5 === 0 ? x.kratce : ''));
-      s.title = x.popis + ': ' + kwh(celk);
-      g.appendChild(s);
-    });
-    return g;
-  };
+  const kc = v => Math.round(v).toLocaleString('cs-CZ') + ' Kč', kwh = obHistKwh;
   const cast = (nadpis, rady, tlacitka, souhrn, poDnech = true) => {
     const c = termEl('div', 'ob-hist-cast'), h = termEl('div', 'ob-hist-hlava');
     h.appendChild(termEl('b', '', nadpis));
@@ -21359,7 +21409,7 @@ async function obHistorie(co, karta) {
       c.appendChild(w);
     }
     if (!poDnech) return c;
-    c.appendChild(graf(rady));
+    c.appendChild(obHistGraf(rady));
     if (!souhrn) c.appendChild(termEl('div', 'ob-hist-soucet', `${kwh(celk)} · ${kc(s(x => x.kc))} · ze slunce ${Math.round(s(x => x.pv) / celk * 100)} %`));
     const l = termEl('div', 'ob-hist-seznam');
     for (const x of [...rady].reverse()) {
@@ -21594,6 +21644,12 @@ if (OBLOHA) {
     sbalNastav(klic, false);
     b.classList.add('ob-bez');
     if (klic.startsWith('auto-')) b.after(termEl('div', 'ob-nadpis ob-terminy', 'Termíny a údaje'));
+  }
+  // Přehled spotřeby: Dny / 7 dní / 30 dní a čtyři části místo tabulky 24 h × 7 dní
+  {
+    const k = document.getElementById('prehledKarta'), o = termEl('div');
+    o.id = 'obPrehled'; k.classList.add('ob-prehled'); k.appendChild(o);
+    obPrehledKresli();
   }
   // Žaluzie: tři boxy podle pokojů a zvlášť terasa s garáží
   for (const idB of ['blindsList3', 'blindsListDole']) {

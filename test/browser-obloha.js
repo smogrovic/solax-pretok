@@ -184,6 +184,18 @@ setTimeout(async () => {
     check('  bez měření pomlčky', id('poolValue').textContent + ' | ' + id('wallboxValue').textContent, '– kW | – kW');
     [saunaData, vwZasData, wbPowerKw] = st; }
 
+  { const pred = nabData; nabData = { cenik: { vt: 4, nt: 3 }, nabijeni: [] }; obPrehledVolba = 'dny'; obPrehledDen = 6;
+    obPrehledDny = [{ d: denKlic(0), auta: [4000, 4000, 0], bs: [0, 0, 1000], tk: [2000, 1000, 0], dum: [3000, 3000, 5000] }, { d: denKlic(20), auta: [10000, 10000, 0], bs: [0, 0, 0], tk: [0, 0, 0], dum: [0, 0, 0] }];
+    obPrehledKresli();
+    const o = id('obPrehled'), radky = () => [...o.querySelectorAll('.wbsrc-head')].map(e => e.textContent).join(' | '), tl = i => o.querySelectorAll('.plan-dny button')[i].click();
+    check('Přehled spotřeby: tlačítka a jen 5 řádků', [...o.querySelectorAll('.plan-dny button')].map(b => b.textContent).join() + ' ' + [...id('prehledKarta').children].filter(e => e.offsetHeight).length, 'Dny,7 dní,30 dní 1');
+    check('  dnes', radky(), 'Celkem dnes15,0 kWh · 28 Kč | Bazén + sauna1,0 kWh · 0 Kč | Topení + klima2,0 kWh · 7 Kč | Auta4,0 kWh · 12 Kč | Dům8,0 kWh · 9 Kč');
+    o.querySelectorAll('.ob-hist-graf > div')[5].click();
+    check('  klepnutí na sloupec vybere den', radky().split(' | ')[0], 'Celkem včera–');
+    tl(1); check('  7 dní: jen součet', radky().split(' | ')[0] + ' ' + !!o.querySelector('.ob-hist-graf'), 'Celkem15,0 kWh · 28 Kč false');
+    tl(2); check('  30 dní: součet a graf po dnech', radky().split(' | ')[0] + ' ' + o.querySelectorAll('.ob-hist-graf > div').length, 'Celkem25,0 kWh · 58 Kč 30');
+    tl(0); obPrehledDny = null; obPrehledKresli(); nabData = pred; }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');

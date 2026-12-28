@@ -19510,8 +19510,59 @@ function historieMesice(co, now = Date.now()) {
     return o;
   });
 }
+// Celý dům po dnech ve čtyřech částech pro Přehled spotřeby: auta, bs = bazén + sauna, tk = topení + klimatizace,
+// dum = zbytek (i teplá voda a bojlery). Každá část [ze sítě, z toho NT, z FVE] ve Wh. Denní řady drží jen 14 dní,
+// starší dny jsou z hodinových záznamů (chybějící hodiny průměrem). Topení a klima mají z Comfort Cloudu jen
+// denní součet; síť × slunce se jim dělí podle hodin, kdy čerpadlo topilo.
+function historieDum(now = Date.now()) {
+  const od = pragueDateString(now - (HISTORIE_DNU - 1) * 86400000), dnes = pragueDateString(now), hod = new Map();
+  const zakladW = topeniZaklad().w, nula = () => [0, 0, 0];
+  for (const z of (state.topeni && state.topeni.zaznamy) || []) {
+    if (z.t < now - (HISTORIE_DNU + 1) * 86400000 || typeof z.dumW !== 'number') continue;
+    const d = pragueDateString(z.t), nt = hdoNizky(z.t), r = hod.get(d) || { n: 0, auta: nula(), bazen: nula(), dum: nula(), topi: nula() };
+    let sit = Math.max(0, z.importW || 0);
+    const pridej = (k, w) => { const g = Math.min(w, sit); sit -= g; r[k][0] += g; if (nt) r[k][1] += g; r[k][2] += w - g; return w > 0 ? g / w : 0; };
+    pridej('auta', Math.max(0, z.wallboxW || 0) + Math.max(0, z.vwZasuvkaW || 0));
+    pridej('bazen', Math.max(0, z.bazenW || 0));
+    const podil = pridej('dum', Math.max(0, z.dumW)), t = Math.max(0, topeniHodinaW(z, zakladW) || 0);
+    r.topi[0] += t * podil; if (nt) r.topi[1] += t * podil; r.topi[2] += t * (1 - podil);
+    r.n++;
+    hod.set(d, r);
+  }
+  const denni = pole => new Map((state[pole] || []).map(x => [x.d, x]));
+  const auta = denni('wbDays'), bazen = denni('poolDays'), dum = denni('usageDays'), sauna = new Map(historieDny('sauna', now).map(x => [x.d, x]));
+  const tc = new Map(topeniTcDny().map(x => [x.d, x])), klima = new Map(state.klimaSpotreba ? klimaDny().map(x => [x.d, x.kwh]) : []);
+  const mez = (v, a, b) => Math.min(b, Math.max(a, v));
+  // Den z denní řady, jinak z hodin; nízký tarif podle hodin, jinak podle doby NT
+  const den = (rec, h, n, d) => {
+    const ntPodil = h && h[0] > 0 ? h[1] / h[0] : 1 - HDO_VT_PODIL, k = h && d < dnes && n >= 12 ? 24 / n : 1;
+    if (!rec) return h ? h.map(v => v * k) : nula();
+    return [rec.grid, Math.min(rec.grid, typeof rec.gridNt === 'number' ? rec.gridNt : rec.grid * ntPodil), rec.pv];
+  };
+  const out = [];
+  for (const d of [...new Set([...hod.keys(), ...auta.keys(), ...bazen.keys(), ...dum.keys()])].sort()) {
+    if (d < od || d > dnes) continue;
+    const h = hod.get(d) || { n: 0 }, a = den(auta.get(d), h.auta, h.n, d), b = den(bazen.get(d), h.bazen, h.n, d), vse = den(dum.get(d), h.dum, h.n, d);
+    // Kus z domu: nesmí vzít víc ze sítě, z NT ani ze slunce, než v domě zbývá
+    const odeber = (wh, pomer) => {
+      wh = mez(wh, 0, vse[0] + vse[2]);
+      const s = pomer[0] + pomer[2], g = mez(s > 0 ? wh * pomer[0] / s : 0, wh - vse[2], Math.min(wh, vse[0]));
+      const nt = mez(pomer[0] > 0 ? g * pomer[1] / pomer[0] : 0, g - (vse[0] - vse[1]), Math.min(g, vse[1])), kus = [g, nt, wh - g];
+      kus.forEach((v, i) => { vse[i] = Math.max(0, vse[i] - v); });
+      return kus;
+    };
+    const sa = sauna.get(d), t = tc.get(d), topi = h.topi || nula();
+    const s = sa ? odeber(sa.grid + sa.pv, [sa.grid, sa.gridNt, sa.pv]) : nula();
+    const topeniWh = t && typeof t.topeniKwh === 'number' ? (t.topeniKwh + (t.chlazeniKwh || 0)) * 1000 : topi[0] + topi[2];
+    const tk = odeber(topeniWh + (klima.get(d) || 0) * 1000, topi[0] + topi[2] > 0 ? topi : [...vse]);
+    const cela = x => x.map(v => Math.round(v));
+    out.push({ d, auta: cela(a), bs: cela(b.map((v, i) => v + s[i])), tk: cela(tk), dum: cela(vse) });
+  }
+  return out;
+}
 app.get('/api/spotreba/historie', (req, res) => {
   const co = String((req.query && req.query.co) || '');
+  if (co === 'dum') { res.setHeader('Cache-Control', 'no-store'); return res.json({ co, dny: historieDum() }); }
   if (!['auto', 'bazen', 'sauna'].includes(co)) return res.status(400).json({ error: 'co = auto, bazen nebo sauna' });
   res.setHeader('Cache-Control', 'no-store');
   if (co !== 'auto') return res.json({ co, dny: historieDny(co), mesice: historieMesice(co) });

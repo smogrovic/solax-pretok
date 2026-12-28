@@ -28,4 +28,29 @@ check('tabulka i měřené měsíce', m.map(x => x.m + ' ' + x.kwh).join(), '202
 check('ruční měsíc: podíl sítě domu, označený odhad', [m[0].fveKwh, m[0].sitNtKwh, m[0].sitVtKwh, m[0].cenaKc, m[0].odhad].join(' '), '40 45 15 195 true');
 check('měsíc pokrytý hodinami: poměr z nich', [m[1].fveKwh, m[1].sitNtKwh, m[1].sitVtKwh, m[1].odhad, m[1].neuplny].join(' '), '3 6 3  true');
 check('bazén: změřené dělení', api.historieMesice('bazen', now).find(x => x.m === '2026-12').fveKwh, 0.9);
+nadpis('Celý dům ve čtyřech částech');
+{
+  const st = { topeni: { zaznamy: [] }, wbDays: [], poolDays: [], usageDays: [], saunaDays: [], months: [], klimaSpotreba: {} };
+  const D = '2026-12-20', z0 = Date.UTC(2026, 11, 20, 0);
+  // 24 hodin: dům 2 kW, z toho topení 1 kW; síť 1 kW v noci (12 h), ve dne ze slunce; auto 5 kW v 0–2 h ze sítě
+  for (let i = 0; i < 24; i++) st.topeni.zaznamy.push({ t: z0 + i * H, dumW: 2000, topeniW: 1000, wallboxW: i < 2 ? 5000 : 0, bazenW: 0, importW: i < 2 ? 6000 : i < 12 ? 1000 : 0 });
+  let tcDny = [{ d: D, topeniKwh: 20 }], klima = [{ d: D, kwh: 4 }];
+  const mk = () => new Function('state', 'pragueDateString', 'hdoNizky', 'SPOTREBA_HISTORIE', 'CENIK', 'HDO_VT_PODIL', 'topeniZaklad', 'topeniHodinaW', 'topeniTcDny', 'klimaDny', KOD + '\n; return historieDum;')(
+    st, t => den(t === undefined ? now : t), t => new Date(t).getUTCHours() !== 5, [], { vt: 4, nt: 3 }, 0.25, () => ({ w: 400 }), z => z.topeniW, () => tcDny, () => klima)(now);
+  let x = mk()[0];
+  const suma = o => ['auta', 'bs', 'tk', 'dum'].reduce((a, k) => a + o[k][0] + o[k][2], 0);
+  check('auta ze sítě', x.auta.join(), '10000,10000,0');
+  check('součet částí = celý den', suma(x), 58000);
+  check('topení + klima = 24 kWh z cloudu, dělení podle hodin topení', x.tk[0] + x.tk[2] + ' ' + x.tk[0], '24000 6000');
+  check('dům je zbytek', x.dum[0] + x.dum[2], 24000);
+  check('NT nikdy víc než síť', ['auta', 'bs', 'tk', 'dum'].every(k => x[k][1] <= x[k][0] && x[k].every(v => v >= 0)), true);
+  tcDny = [{ d: D, topeniKwh: 90 }]; x = mk()[0];
+  check('topení nikdy víc než celý dům', x.tk[0] + x.tk[2] + ' ' + (x.dum[0] + x.dum[2]) + ' ' + suma(x), '48000 0 58000');
+  tcDny = []; klima = []; x = mk()[0];
+  check('bez cloudu odhad topení z hodin', x.tk[0] + x.tk[2], 24000);
+  st.saunaDays = [{ d: D, wh: 8000 }]; st.poolDays = [{ d: D, grid: 500, gridNt: 400, pv: 1500 }]; x = mk()[0];
+  check('bazén + sauna; sauna ubere z domu', x.bs[0] + x.bs[2] + ' ' + (x.dum[0] + x.dum[2]), '10000 16000');
+  st.topeni.zaznamy.splice(12, 4); st.saunaDays = []; x = mk()[0];
+  check('chybějící hodiny průměrem', x.dum[0] + x.dum[2] + x.tk[0] + x.tk[2], 48000);
+}
 konec();
