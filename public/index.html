@@ -3297,6 +3297,11 @@
   [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room-title, body:not([data-rezim="full"]) .blind-nadpis{display:none;}
   [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room{margin:0;padding:9px 0 7px;border-top:1px solid rgba(255,255,255,.14);} [data-vzhled="obloha"] :is(#blindsList1,#blindsList2,#blindsList3) .blind-room:first-child{border-top:0;padding-top:0;}
   [data-vzhled="obloha"] .blind-item + .blind-item{border-top:1px solid rgba(255,255,255,.14);padding-top:7px;} [data-vzhled="obloha"] .blind-item{border-bottom:0;}
+  /* Nadpis boxu velký, „Všechny" na světlém skle s bílými tlačítky (výběr uživatele) */
+  [data-vzhled="obloha"] .card:has(> :is(#blindsList1,#blindsList2,#blindsList3)) .blind-nadpis{font-size:23px !important;font-weight:400 !important;letter-spacing:-.02em;margin-bottom:10px !important;}
+  [data-vzhled="obloha"] .card:has(> :is(#blindsList1,#blindsList2,#blindsList3)) .blind-room-vse{background:rgba(255,255,255,.2) !important;border:1px solid rgba(255,255,255,.3) !important;border-radius:18px !important;margin:0 -5px 8px !important;padding:10px 9px 8px !important;}
+  [data-vzhled="obloha"] .card:has(> :is(#blindsList1,#blindsList2,#blindsList3)) .blind-room-vse .blind-btn{background:rgba(255,255,255,.92);color:#1c3048;}
+  [data-vzhled="obloha"] .card:has(> :is(#blindsList1,#blindsList2,#blindsList3)) .blind-room-vse + .blind-room{border-top:0;}
   [data-vzhled="obloha"] .blind-btn-slovo{width:auto;padding:0 13px;font-size:14px;font-weight:600;}
   [data-vzhled="obloha"] #blindsListDole .blind-meter-col:not(.garage-ind){display:none;}
   [data-vzhled="obloha"] .blind-meter{background:linear-gradient(#2c4b7e,#6f8fb8);}

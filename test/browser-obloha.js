@@ -151,6 +151,11 @@ setTimeout(async () => {
   try { localStorage.setItem(SBAL_KLIC + 'aqprogram', 'ano'); } catch {}
   check('  ani když je uložené sbalené', sbalStav('aqprogram'), false);
 
+  { const drive = blinds, f = (l, r) => ({ deviceURL: 'x' + l, label: l, room: r, type: 'cover', uiClass: 'x', hasOrientation: true, hasClosure: true, hasStop: true, closure: 100, orientation: 50 });
+    blinds = [f('Miky 1', 'Miky'), f('Miky 2', 'Miky'), f('Elenka 1', 'Elenka'), f('Elenka 2', 'Elenka')]; renderBlinds();
+    check('dětské pokoje: „Všechny“ a všechny čtyři žaluzie', [...document.querySelectorAll('#blindsList2 .blind-label')].map(e => e.textContent).join(', '), 'Všechny, Miky 1, Miky 2, Elenka 1, Elenka 2');
+    blinds = drive; renderBlinds(); }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');
