@@ -355,8 +355,8 @@
   .kal-auto-svetlo{--sv:169,180,190;position:absolute;z-index:1;top:68.7%;height:30.7%;left:1%;width:49%;mix-blend-mode:screen;
     background:radial-gradient(closest-side,rgba(var(--sv),0.48),rgba(var(--sv),0.3) 45%,rgba(var(--sv),0));}
   .kal-auto + .kal-auto .kal-auto-svetlo{left:50%;width:51%;}
-  .kal-auto-svetlo.stoji{--sv:63,208,90;}
-  .kal-auto-svetlo.nestoji{--sv:255,90,79;}
+  .kal-auto-svetlo.stoji, .ob-svetlo.stoji{--sv:63,208,90;}
+  .kal-auto-svetlo.nestoji, .ob-svetlo.nestoji{--sv:255,90,79;}
   .kal-auto-cislo{position:absolute;z-index:2;left:3%;bottom:7%;color:#fff;white-space:nowrap;line-height:1.2;font-size:3.2cqw;font-weight:600;}
   .kal-auto + .kal-auto .kal-auto-cislo{left:auto;right:3%;}
   .kal-auto-cislo b{font-size:5.4cqw;font-weight:700;margin-right:1.7cqw;}
@@ -3333,7 +3333,11 @@
   /* Auta: jen celá fotka s logem, procenta a dojezd; zbytek je v okně */
   [data-vzhled="obloha"] .ob-auto{padding:0 15px 9px;}
   [data-vzhled="obloha"] .ob-auto .bmw-foto{aspect-ratio:900/507;}
-  [data-vzhled="obloha"] .ob-auto:not(#obOkno *) > :not(.bmw-foto, .ob-foto, .bmw-titulek){display:none !important;}
+  [data-vzhled="obloha"] .ob-auto:not(#obOkno *) > :not(.bmw-foto, .ob-foto, .ob-svetlo, .bmw-titulek){display:none !important;}
+  /* Světlo pod koly jako v kalendáři: zelené stojí doma, červené ne, šedé nevíme. V okně je místo něj semafor */
+  .ob-svetlo{--sv:169,180,190;position:absolute;left:2%;width:92%;top:64%;height:28.5%;mix-blend-mode:screen;pointer-events:none;
+    background:radial-gradient(closest-side,rgba(var(--sv),0.48),rgba(var(--sv),0.3) 45%,rgba(var(--sv),0));}
+  #obOkno .ob-svetlo{display:none;}
   [data-vzhled="obloha"] .ob-auto:not(#obOkno *){position:relative;padding:0;display:block;}
   [data-vzhled="obloha"] .ob-auto:not(#obOkno *) .bmw-foto{width:100%;margin:0;-webkit-mask-image:none;mask-image:none;}
   [data-vzhled="obloha"] .ob-auto:not(#obOkno *) :is(.ob-foto, .bmw-titulek){position:absolute;left:16px;right:16px;bottom:9px;margin:0;}
@@ -11107,6 +11111,14 @@ function renderDoma() {
     el.querySelector('.auto-doma-text').textContent = typeof v !== 'boolean' ? 'Parkování: nevím'
       : (v ? 'Zaparkované doma' : 'Není doma')
         + (od ? ' od ' + (logDenKlic(od) === logDenKlic(now) ? '' : denNadpis(od) + ' ') + logCas(od) : '');
+  }
+  if (OBLOHA) for (const [id, m] of [['i5Karta', 'bmw'], ['vwKarta', 'vw']]) {
+    const k = document.getElementById(id), foto = k && k.querySelector('.bmw-foto');
+    if (!foto) continue;
+    let sv = k.querySelector('.ob-svetlo');
+    if (!sv) { sv = termEl('div', 'ob-svetlo'); foto.after(sv); }
+    const v = parkStoji(m, now);
+    sv.className = 'ob-svetlo' + (v === true ? ' stoji' : v === false ? ' nestoji' : '');
   }
   for (const el of document.querySelectorAll('[data-doma-okraj]')) {
     const v = parkStoji(el.dataset.domaOkraj, now);
@@ -21672,6 +21684,7 @@ if (OBLOHA) {
     let za = document.getElementById('blindsList1').closest('.card');
     for (const x of ['blindsList2', 'blindsList3', 'blindsListDole']) { const k = document.getElementById(x).closest('.card'); za.after(k); za = k; }
   }
+  bezpecne(renderDoma);
   bezpecne(renderBlindTimerDevices);
   if (blinds.length) bezpecne(renderBlinds); else zobrazBlindsSlide2(false);
   if (airconData) bezpecne(renderAircon);

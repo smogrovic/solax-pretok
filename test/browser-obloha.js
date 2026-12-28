@@ -196,6 +196,13 @@ setTimeout(async () => {
     tl(2); check('  30 dní: součet a graf po dnech', radky().split(' | ')[0] + ' ' + o.querySelectorAll('.ob-hist-graf > div').length, 'Celkem25,0 kWh · 58 Kč 30');
     tl(0); obPrehledDny = null; obPrehledKresli(); nabData = pred; }
 
+  { const pred = parkData, sv = () => ['i5Karta', 'vwKarta'].map(k => id(k).querySelector('.ob-svetlo').className).join(' | ');
+    parkData = { vw: true, bmw: false, kdy: Date.now(), kamera: true }; renderDoma();
+    check('Auta: světlo pod koly podle parkování', sv() + ' ' + getComputedStyle(id('i5Karta').querySelector('.ob-svetlo')).display, 'ob-svetlo nestoji | ob-svetlo stoji block');
+    parkData.kdy -= 30 * 60000; renderDoma();
+    check('  stará data = šedé', sv(), 'ob-svetlo | ob-svetlo');
+    parkData = pred; renderDoma(); }
+
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');
