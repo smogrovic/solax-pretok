@@ -55,8 +55,8 @@ nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře')
   const label = 'Noční světlo koupelna s hodně dlouhým názvem (relé)';
   const h = build();
   h.addLog(label + ': neodpovídá', 'error');
-  const spust = bad => new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'problemOk', 'addLog', CS + '; checkSources();')(
-    0, 1000, () => [{ key: 'x', label, on: true, badSince: bad }], {}, () => {}, false, h.problemOk, () => ({}));
+  const spust = bad => new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'problemOk', 'addLog', 'state', CS + '; checkSources();')(
+    0, 1000, () => [{ key: 'x', label, on: true, badSince: bad }], {}, () => {}, false, h.problemOk, () => ({}), h.state);
   spust(Date.now() - 5000);
   check('dokud neodpovídá, trvá', !!h.state.problemy[0].vyreseno, false);
   spust(0);
@@ -68,8 +68,8 @@ nadpis('4b) Bazén v zimě: jen log, žádná notifikace');
   const push = [], log = [];
   let zima = true;
   const T = Date.now() - 5000, z = [{ key: 'pm_a', label: 'Měřák bazén 1', on: true, rele: true, badSince: T }];
-  const kolo = new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'addLog', 'isWinter', 'sendPushToAll',
-    CS + '; return checkSources;')(0, 1000, () => z, {}, () => {}, true, (t, u) => { log.push(u + ' ' + t); return {}; }, () => zima, (n, t) => push.push(t));
+  const kolo = new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'addLog', 'isWinter', 'sendPushToAll', 'state',
+    CS + '; return checkSources;')(0, 1000, () => z, {}, () => {}, true, (t, u) => { log.push(u + ' ' + t); return {}; }, () => zima, (n, t) => push.push(t), {});
   kolo(); kolo();
   check('zapíše se, na telefon nic', log.join() + ' | ' + push.length, 'error Měřák bazén 1: neodpovídá | 0');
   z.push({ key: 'solax', label: 'Solax', on: true, badSince: T });
@@ -77,6 +77,26 @@ nadpis('4b) Bazén v zimě: jen log, žádná notifikace');
   check('  jiný výpadek přijde, bez bazénu', push.length + ' ' + /^Solax\./.test(push[0]), '1 true');
   zima = false; kolo(); kolo();
   check('  po zimě se trvající výpadek bazénu ohlásí jednou', push.length + ' ' + /^Měřák bazén 1\./.test(push[1]), '2 true');
+}
+nadpis('4c) Každý výpadek přijde jen jednou');
+{
+  const CS = between('const ztlumeneVypadky', '// ---------- Udržovací ON'), H = 3600000, push = [], z = { key: 'rele_x', label: 'Zahrada', on: true, rele: true, badSince: 0 };
+  let T = 1e12, state = {};
+  // start = nové nasazení: paměť procesu je prázdná, `state` se vrátí ze zálohy
+  const start = () => { state = JSON.parse(JSON.stringify(state)); const od = T; T += H / 2;
+    return new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'addLog', 'isWinter', 'sendPushToAll', 'state', 'Date',
+      CS + '; return checkSources;')(od, 900000, () => [z], {}, () => {}, true, () => ({}), () => false, (n, t) => push.push(t), state, { now: () => T }); };
+  let kolo = start(); kolo();
+  z.badSince = T; T += H; kolo(); kolo();
+  check('nový výpadek se ohlásí', push.length, 1);
+  kolo = start(); kolo(); kolo = start(); kolo();
+  check('  po dvou nasazeních znovu ne', push.length, 1);
+  z.badSince = 0; T += H; kolo(); T += H; kolo(); z.badSince = T; T += H; kolo();
+  check('  krátce naskočí a zase spadne: ne', push.length, 1);
+  z.badSince = 0; T += H; kolo(); T += 7 * H; kolo(); z.badSince = T; T += H; kolo();
+  check('  po delším bezvadném běhu je to nový výpadek', push.length, 2);
+  state = { problemy: [{ klic: 'log:Zahrada', od: T - 50 * H }] }; push.length = 0; kolo = start(); kolo();
+  check('co trvalo už před touhle verzí, se neopakuje', push.length, 0);
 }
 nadpis('5) Hlášky z karet jdou do logu');
 {

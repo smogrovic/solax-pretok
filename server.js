@@ -6688,13 +6688,32 @@ function outageSources() {
 // 26. 12. 2026). Co mlčí i po konci zimního režimu, se ohlásí hned, jak skončí (`ztlumeneVypadky`).
 const ztlumeneVypadky = new Set();
 const bazenTicho = klic => /^(pm_|(rele_)?(pool|solinator|lightBazen)$)/.test(klic) && isWinter();
+// Každý výpadek jde na telefon jen jednou (přání uživatele 28. 12. 2026): co už je ohlášené, přežije
+// nasazení (`state.vypadkyHlasene`, klíč → { t, okOd }) a znovu se smí ohlásit, až když zdroj jede
+// VYPADEK_ZNOVU_MS v kuse — jinak by zařízení se slabou Wi-Fi psalo pořád dokola.
+const VYPADEK_ZNOVU_MS = 6 * 3600000;
 function checkSources() {
   const now = Date.now();
   // Po startu dáme integracím čas naběhnout, ať nehlásíme planý poplach
   if (now - SERVER_START_TS < OUTAGE_MS) return;
-  const nove = [];
-  for (const s of outageSources()) {
+  const nove = [], zdroje = outageSources();
+  if (!state.vypadkyHlasene) {
+    // Poprvé s touhle verzí: co podle Logu problémů trvalo už před startem, je dávno ohlášené
+    state.vypadkyHlasene = {};
+    for (const s of zdroje) {
+      const p = (state.problemy || []).find(x => x.klic === ('log:' + s.label).slice(0, 44));
+      if (p && !p.vyreseno && p.od < SERVER_START_TS && !bazenTicho(s.key)) state.vypadkyHlasene[s.key] = { t: p.od, okOd: 0 };
+    }
+  }
+  const hlasene = state.vypadkyHlasene;
+  for (const s of zdroje) {
     if (!s.on) continue;
+    const h = hlasene[s.key];
+    if (h) {
+      if (s.badSince) h.okOd = 0;
+      else if (!h.okOd) h.okOd = now;
+      else if (now - h.okOd >= VYPADEK_ZNOVU_MS) delete hlasene[s.key];
+    }
     const mimo = s.badSince > 0 && now - s.badSince >= OUTAGE_MS;
     // Zdroj zase odpovídá → vyřešit i v logu problémů. Nezávisle na outageLog, ten
     // restart serveru nepřežije a řádek by tam svítil „trvá" napořád.
@@ -6720,6 +6739,8 @@ function checkSources() {
       }
       if (ztlumeneVypadky.has(s.key) && !bazenTicho(s.key)) {
         ztlumeneVypadky.delete(s.key);
+        if (hlasene[s.key]) continue;
+        hlasene[s.key] = { t: now, okOd: 0 };
         nove.push(s.note ? `${s.label} — ${s.note}` : s.label);
       }
     } else if (outageLog[s.key]) {
@@ -6732,6 +6753,7 @@ function checkSources() {
     }
   }
   // Návrat zdroje push neposílá — v appce je vidět hned a nemá cenu z toho dělat spam
+  if (nove.length && typeof storeUlozBrzy === 'function') storeUlozBrzy();
   if (nove.length && pushEnabled) {
     const mins = Math.round(OUTAGE_MS / 60000);
     sendPushToAll(
@@ -18885,6 +18907,7 @@ function storeSnapshot() {
     problemy: state.problemy || [],
     cestySmazane: state.cestySmazane || {},
     ticheRano: state.ticheRano || null,
+    vypadkyHlasene: state.vypadkyHlasene || null,
     nocniRana: state.nocniRana || [],
     domaRecepty: state.domaRecepty || null,
     evSocRef: state.evSocRef || null,
@@ -19030,6 +19053,9 @@ function storeApplyPrimo(p) {
       && ['nic', 'obe', 'vw', 'bmw'].includes(v.stitek) && typeof v.vw === 'boolean' && typeof v.bmw === 'boolean');
   }
   if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
+  if (p.vypadkyHlasene && typeof p.vypadkyHlasene === 'object') {
+    state.vypadkyHlasene = { ...Object.fromEntries(Object.entries(p.vypadkyHlasene).filter(([, v]) => v && Number.isFinite(v.t))), ...(state.vypadkyHlasene || {}) };
+  }
   if (p.ticheRano && typeof p.ticheRano.uid === 'string' && !state.ticheRano) state.ticheRano = p.ticheRano;
   if (Array.isArray(p.nocniRana) && !(state.nocniRana || []).length) {
     state.nocniRana = p.nocniRana.filter(x => x && typeof x.d === 'string' && Number.isFinite(x.m)).slice(-NOCNI_RANA_MAX);
