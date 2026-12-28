@@ -249,6 +249,26 @@ def cc_otevri(nastaveni):
     return posledni
 
 
+def duvod_prihlaseni(e):
+    """Proč neprošlo přihlášení k portálu EU Data Act → česká věta pro appku, None = jiná chyba.
+    Text výjimky appce neposílá (může v něm být adresa s číslem účtu), jen rozpoznaný důvod."""
+    jmena = [t.__name__ for t in type(e).__mro__]
+    if 'AuthError' not in jmena:
+        return None
+    t = str(e).lower()
+    if 'consent' in t:
+        return 'VW čeká na odpověď na souhlas — přihlas se jednou v prohlížeči na portál VW EU Data Act a odpověz (stačí „Teď ne“).'
+    if 'terms' in t:
+        return 'VW chce potvrdit nové podmínky — přihlas se jednou v prohlížeči na portál VW EU Data Act.'
+    if 'unavailable' in t:
+        return 'Přihlašovací služba VW má výpadek, most to zkouší dál.'
+    if 'LoginFlowError' in jmena or 'unexpected location' in t or 'redirect' in t or 'could not parse' in t:
+        return 'VW změnil přihlašovací stránku — na NASu aktualizuj knihovnu (pip install --upgrade, viz AUTA.md).'
+    if 'password' in t or 'email' in t:
+        return 'VW odmítl přihlášení — zkontroluj heslo, případně aktualizuj knihovnu na NASu (viz AUTA.md).'
+    return 'Přihlášení k VW neprošlo — důvod je v auto-most.log na NASu.'
+
+
 def kolo(nastaveni, cc):
     """Jedno přečtení a ohlášení. → True, když se povedlo."""
     from carconnectivity import errors
@@ -277,7 +297,7 @@ def kolo(nastaveni, cc):
             ohlas_bezpecne(nastaveni, {'chyba': CEKA_NA_DATA})
             zapis('portál zatím nemá data, zkusím později')
             return False
-        telo = {'chyba': f'Čtení z cloudu VW selhalo ({e.__class__.__name__}).'}
+        telo = {'chyba': duvod_prihlaseni(e) or f'Čtení z cloudu VW selhalo ({e.__class__.__name__}).'}
         zapis(f'kolo spadlo: {e.__class__.__name__}: {str(e)[:200]}')
         ok = False
     try:

@@ -165,4 +165,19 @@ print(json.dumps([m.ceka_na_data(Exception('GET /proxy_api/euda-apim/datadeliver
   check('404 na seznamu dodávek = portál čeká na první data', out.join(','), 'true,false,false');
 }
 
+{
+  // Důvod nepovedeného přihlášení česky a bez textu výjimky (může nést číslo účtu)
+  const out = py(`
+class ApiError(Exception): pass
+class AuthError(ApiError): pass
+class LoginFlowError(AuthError): pass
+d = m.duvod_prihlaseni
+print(json.dumps([d(AuthError('asks this account consent questions UCET-1')), d(AuthError('requires accepting updated terms and conditions')),
+  d(AuthError('VW identity service unavailable during login callback (HTTP 503)')), d(LoginFlowError('Login did not complete')),
+  d(AuthError('Login failed - check password')), d(AuthError('jine UCET-1')), d(ApiError('GET /x -> HTTP 500'))]))`);
+  check('důvod přihlášení: souhlas, podmínky, výpadek, změna stránky, heslo, jiné', [/souhlas/, /podmínky/, /výpadek/, /knihovnu/, /heslo/, /auto-most\.log/].map((r, i) => r.test(out[i])).join(','), 'true,true,true,true,true,true');
+  check('  jiná chyba než přihlášení se tak nehlásí', out[6], null);
+  check('  text výjimky ven nejde a věta se appce vejde', /UCET/.test(JSON.stringify(out)) + ' ' + out.every(x => !x || x.length <= 190), 'false true');
+}
+
 konec();

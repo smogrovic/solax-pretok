@@ -83,7 +83,7 @@ python3 -m pip --version
 mkdir -p /volume1/family/scripts/auto
 cd /volume1/family/scripts/auto
 python3 -m pip install --upgrade pip
-python3 -m pip install --upgrade carconnectivity carconnectivity-connector-volkswagen
+python3 -m pip install --upgrade carconnectivity carconnectivity-connector-vw-eu-data-act
 ```
 Trvá to pár minut. Červené *WARNING* nevadí, *ERROR* na konci ano — pak výstup pošli Claudovi.
 
@@ -126,6 +126,16 @@ skript**:
 
 Do 15 minut se karta VW na Auta/Wallbox naplní (najeto, zámek, ruční brzda, servis a olej; nádrž a dojezd, až je portál začne posílat). Když ne:
 `tail -n 30 /volume1/family/scripts/auto/auto-most.log` a výstup (bez VIN a e-mailu) Claudovi.
+
+### Když čtení z VW přestane jít (přihlášení, AuthError)
+VW v prosinci 2026 měnil přihlašování. Na NASu jako root:
+```
+/var/packages/Python3.9/target/usr/bin/python3.9 -m pip install --upgrade carconnectivity carconnectivity-connector-vw-eu-data-act
+curl -o /volume1/family/scripts/auto/auto-most.py https://solax-pretok.onrender.com/nas/auto-most.py
+pkill -f auto-most.py
+```
+Hlídač most do 5 minut spustí. Když to nepomůže, přihlásit se v prohlížeči na portál VW EU Data Act a odpovědět na otázky o souhlasu.
+Důvod je v appce v Logu problémů a v `auto-most.log`.
 
 ### 9. Odhlásit se z NASu
 `exit` (ze správce) a ještě jednou `exit`. SSH můžeš v DSM zase vypnout, most běží dál.
