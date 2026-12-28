@@ -146,6 +146,8 @@
 - **Auta v Kalendáři/WX (iPad, `renderKalAuta`):** BMW i5 a VW. Rámeček fotky = parkování z kamery
   (zelený stojí, červený ne, šedý nevíme), při nabíjení ⚡ místo 🔋 (i5: auto nebo wallbox; VW: auto nebo zásuvka).
   Stav nikde nepsat slovy (doma/pryč) — přání uživatele.
+  **Čeká na nasazení (28. 12. 2026):** uživatel vybral návrh 10 „Obě auta v jednom“ z claude.ai/artifact/MnbjMrpqbfbbUoDczKbWvR (jeden široký obraz ~150 px
+  rozdělený šikmo, čísla na fotkách, blesk při nabíjení, půlka auta, které není doma, zešedne). **Nejdřív pošle nové fotky aut** (SPZ zakrýt, WebP), pak nasadit.
 - **Rychlé otevření appky** (23. 12. 2026): stav z minula je v Cache API `smg-stav` (`stavUloz` / `stavZMinula`, nejvýš den
   starý), ukáže se ztlumeně bez ovládání (`body.stav-z-minula`), živý snapshot ho přepíše; starý stav nic neposílá na
   `/restore`. Server: `Intl.DateTimeFormat` v `pragueTime` / `pragueDateString` se zakládá jen jednou (bylo to 26× pomalejší),
