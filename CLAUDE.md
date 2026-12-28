@@ -197,10 +197,11 @@
   - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.
 - **Vzhled Obloha** (28. 12. 2026, uživatel vybral z redesignů): přepínač v Log/Nastavení → Vzhled (`localStorage.vzhled`, na každém zařízení zvlášť, výchozí Původní; náhled `?vzhled=obloha`).
   Je to skutečná appka jinak poskládaná: barvy a CSS `[data-vzhled="obloha"]`, rozložení `OB_ROZLOZENI` + `oblohaRozloz` (iPad: jedna stránka ve třech sloupcích, sloupec 3 = celá šířka), hlavní věta
-  `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (sled den – úsvit – noc – sníh, posunutý tak, že Kalendář má zasněženou, kterou mívala FVE; při tažení se oblohy prolínají podle prstu, `nebeUkaz`; přání uživatele 28. 12. 2026). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
+  `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (stránky dohromady dělají jeden den: den – podvečer – západ – noc – sníh – den, sousední jsou si podobné, ať je přechod plynulý; Kalendář je zasněžený, slunce na obloze není; při tažení se oblohy prolínají podle prstu, `nebeUkaz`; přání uživatele 28. 12. 2026). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
   **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy (`OBLOHA`, `INK`, `BARVY`).
   **iPad: každá stránka se vejde bez posouvání** (přání uživatele 28. 12. 2026, iPad Air 1180×820): dlouhé sbalené části se otevírají v okně (`obOkno`; výjimky `SBAL_OTEVRENE`), sloupec se podle potřeby
   stáhne (`oblohaTesne`, stupně 1–3). Na iPhonu je na Auta/Wallbox první nastavení wallboxu, pak auta. Log/Nastavení na iPadu (přání uživatele): vlevo „Jak dům funguje“ pořád rozbalené (dlouhé, posouvá se jen ten sloupec), všechno rozbalovací vpravo.
+  Okna (`#obOkno`) začínají pod záložkami a přechod na jinou stránku je zavře (`obOknoHlidej`).
   Přepínač „mléčné sklo“ (výběr uživatele) je **všude stejný** (56×32; `.power-buttons`, `.toggle-switch`, `.vw-spinac`), nový přepínač jiného vzhledu nedělat. Oběhové čerpadlo jde tady i vypnout; po ručním
   vypnutí se běžící okno rozvrhu nedojede (`obehOknoPreskocit`).
   **Velká okna po klepnutí** (`obOknoOtevri`, `obZvetsitelna`; přání uživatele 28. 12. 2026, i na iPhonu): Po měsících (s legendou, klepnutí na sloupec = měsíc), Teplota v pokojích, Výkon a režimy, Nabíjení auta
@@ -211,3 +212,11 @@
   **Síť × slunce po hodinách se měří až od 13. 12. 2026** (`importW`); starší dny domu, sauny a bazénu se proto neukazují (`HISTORIE_OD`), chybějící `importW` nikdy nebrat jako 0. Denní řady domu a bazénu se drží 62 dní.
   FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, pod ní zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.
+- **Novinky 28. 12. 2026** (uživatel vybral z návrhů):
+  - *Ráno podle služeb* (`nocniPrilet`, `cestaObeh`, `ticheRanoTik`, test/rano.js): po příletu mezi 0:00 a 5:00 se ložnice ráno neotevře; 30 min před Cestou do práce jede oběh i mimo rozvrh;
+    45 min před brzkou cestou se rozsvítí noční světla a po odjezdu i5 (kamera, nejpozději 30 min) zhasnou, jen když je to dřív, než se ráno rozsvěcují normálně
+    (`nocniNormalne`: medián naučených rán `state.nocniRana`, do 3 rán 6:15).
+  - *Pohyb na kamerách* (`pohybSnimek`, test/pohyb.js): jen při Nejsme doma, server čte snímky po 8 s, hlásí shluk políček, který se hýbe ve dvou snímcích; nejvýš 1 push na kameru za 5 min.
+    Snímky jen v paměti (20 událostí, nasazení je smaže), jen pro přihlášeného rodiče. Když uživatel napíše o planých poplaších: `POHYB_PRAH`, `POHYB_SHLUK`.
+  - *Co je doma* (`domaHledej`, `/api/doma/recepty`, test/doma.js): recepty ze zbytků přes `ANTHROPIC_API_KEY`, vyhledávání jen na `JIDELNICEK_WEBY`; odkaz jen ten, který vyhledávání vrátilo.
+  - *Zdraví zařízení* (`zdraviZarizeni`, `/api/zdravi`, Log/Nastavení): nové zařízení nebo most přidat i sem.

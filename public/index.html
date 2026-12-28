@@ -2891,6 +2891,30 @@
   .problemy-pocet{display:inline-block;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:#fff;font-size:12px;line-height:20px;text-align:center;}
   .problemy-pocet:empty{display:none;}
   .problemy-seznam{width:100%;display:flex;flex-direction:column;gap:8px;}
+  #zdraviObsah{width:100%;}
+  .zdravi-h{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--grey-text);margin:14px 0 2px;}
+  .zdravi-h:first-child{margin-top:0;}
+  .zdravi-r{display:flex;align-items:center;gap:9px;padding:6px 0;border-top:1px solid rgba(var(--ink),.08);font-size:14px;color:var(--navy);}
+  .zdravi-r i{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:#8b97a3;}
+  .zdravi-r.ok i{background:#33b864;} .zdravi-r.pozor i{background:#f0a020;} .zdravi-r.offline i{background:#e0483a;}
+  .zdravi-r b{flex:1;min-width:0;font-weight:600;}
+  .zdravi-r span{flex:0 0 auto;font-size:12.5px;color:var(--grey-text);white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .zdravi-r span.zle{color:var(--red);font-weight:700;}
+  .zdravi-r svg{width:17px;height:13px;vertical-align:-1px;margin-right:4px;fill:currentColor;}
+  .doma-stav{font-size:13px;color:var(--grey-text);margin-top:10px;}
+  .doma-akce{display:flex;gap:8px;margin:4px 0 8px;}
+  #domaSeznam .jid-recept:first-child{margin-top:8px;}
+  .jid-suroviny .jid-chybi{font-weight:700;}
+  .jid-suroviny .jid-chybi::after{content:' · koupit';font-weight:600;color:var(--orange);}
+  .pohyb-seznam{width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px;}
+  .pohyb-dl{border:0;padding:0;background:#000;border-radius:12px;overflow:hidden;position:relative;aspect-ratio:16/10;cursor:pointer;}
+  .pohyb-dl img{width:100%;height:100%;object-fit:cover;display:block;}
+  .pohyb-dl span{position:absolute;left:0;right:0;bottom:0;padding:12px 6px 4px;font:600 11px/1.2 inherit;font-size:11px;color:#fff;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.7));}
+  .pohyb-lista{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px calc(env(safe-area-inset-bottom) + 12px);}
+  .pohyb-lista button:disabled{opacity:.3;}
+  .pohyb-body{display:flex;gap:6px;}
+  .pohyb-body button{border:0;border-radius:14px;padding:6px 12px;font:inherit;font-size:13px;background:rgba(255,255,255,.15);color:#fff;}
+  .pohyb-body button.on{background:#fff;color:#111;}
   .problem{border-left:4px solid var(--red);padding:6px 8px;background:rgba(192,57,43,.06);border-radius:6px;font-size:13px;overflow-wrap:anywhere;}
   .problem.vyreseno{border-left-color:var(--green);background:rgba(38,121,58,.06);}
   .problem-hlava{display:flex;justify-content:space-between;gap:8px;align-items:baseline;}
@@ -3122,10 +3146,10 @@
     --bg:rgba(255,255,255,0.13); --card:rgba(9,24,48,0.36); --navy:#ffffff; --ink:255,255,255; --grey-text:rgba(255,255,255,0.86);
     --orange:#ffb45e; --orange-dark:#ffc98a; --green:#3ecb74; --red:#ff6f63; --list:#24364f; --tlac:rgba(255,255,255,0.2);
     --slunce:#ffc433; --slunce-text:#ffd878; --pretok-text:#c6e86b; --nt:#8cc8ff; --nt-text:#b5dcff; --vt:#ff7468; color-scheme:dark;}
-  html[data-vzhled="obloha"]{background:#2d4f78;color:#fff;}
+  html[data-vzhled="obloha"]{background:#6fa3cc;color:#fff;transition:background-color .5s ease;}
   html[data-vzhled="obloha"] body{background:none;color:#fff;}
   html[data-vzhled="obloha"] #nebe{display:block;position:fixed;inset:0;z-index:-1;}
-  .nebe-vrstva{position:absolute;inset:0;}
+  .nebe-vrstva{position:absolute;inset:0;will-change:opacity;} .nebe-vrstva[style*="opacity: 0;"]{will-change:auto;}
   #nebe svg{width:100%;height:100%;display:block;}
   [data-vzhled="obloha"] .page-tabs-bar{background:none;border-bottom-color:rgba(255,255,255,0.18);}
   [data-vzhled="obloha"] .page-tabs{background:none;}
@@ -3346,7 +3370,7 @@
   [data-vzhled="obloha"] #obOkno .ob-auto{overflow:visible;}
   [data-vzhled="obloha"] #nabKarta:not(#obOkno *) .wbsrc-row:nth-child(n+5){display:none;}
   /* Okno pro rozbalené části a velké grafy */
-  #obOkno{position:fixed;inset:0;z-index:70;background:rgba(4,10,24,.55);display:flex;align-items:center;justify-content:center;padding:max(50px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));}
+  #obOkno{position:fixed;inset:0;z-index:70;background:rgba(4,10,24,.55);display:flex;align-items:center;justify-content:center;padding:12px 10px max(12px, env(safe-area-inset-bottom));}
   .ob-okno-box{width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--list);border:1px solid rgba(255,255,255,.18);border-radius:26px;overflow:hidden;}
   .ob-okno-box.siroke, .ob-okno-box.cele{width:1140px;} .ob-okno-box.cele{height:100%;}
   .ob-okno-hlava{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 20px;font-size:18px;}
@@ -3418,7 +3442,8 @@
     [data-vzhled="obloha"] #jidObsah :is(.jid-recept,.jid-zacatek){break-inside:avoid;-webkit-column-break-inside:avoid;}
     /* Kamery: čtyři přes celou obrazovku */
     [data-vzhled="obloha"] #kamerySlide .page{max-width:1500px;}
-    [data-vzhled="obloha"] #kamerySlide .page > .card{flex:1;min-height:0;background:none;border:0;padding:0;}
+    [data-vzhled="obloha"] #kamerySlide .page > #pohybKarta{flex:0 0 auto;} [data-vzhled="obloha"] #pohybSeznam{grid-template-columns:repeat(6,1fr);} [data-vzhled="obloha"] .pohyb-dl{aspect-ratio:auto;height:84px;}
+    [data-vzhled="obloha"] #kamerySlide .page > .card:not(#pohybKarta){flex:1;min-height:0;background:none;border:0;padding:0;}
     [data-vzhled="obloha"] #kameryMrizka{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:11px;}
     [data-vzhled="obloha"] #kameryMrizka .kamera-dlazdice{aspect-ratio:auto;min-height:0;height:100%;border-radius:20px;}
     [data-vzhled="obloha"] #kameryMrizka img{width:100%;height:100%;object-fit:cover;}
@@ -4647,6 +4672,11 @@
         <!-- Odkud jdou snímky (domácí síť / internet) — pod poslední kamerou -->
         <div class="kamery-stav" id="kameryStav">Načítám…</div>
       </div>
+      <!-- Pohyb zachycený při „Nejsme doma" (notifikace vede sem); bez událostí je karta schovaná -->
+      <div class="card" id="pohybKarta" hidden>
+        <div class="graph-title">Pohyb, když jsme byli pryč</div>
+        <div class="pohyb-seznam" id="pohybSeznam"></div>
+      </div>
     </div>
   </div>
 
@@ -4699,6 +4729,16 @@
         <div id="jidObsah"></div>
         <div class="rezim-hint" id="jidZprava"></div>
       </div>
+      <!-- Co je doma: napíše se, co spotřebovat, a přijdou tři recepty (POST /api/doma/recepty) -->
+      <div class="card nakup-karta jen-full" id="domaKarta">
+        <div class="graph-title">🥕 Co je doma</div>
+        <form class="nakup-pridat" id="domaForm">
+          <input class="pin-input" id="domaVstup" type="text" maxlength="300" placeholder="Co spotřebovat: cuketa, šunka…" autocomplete="off" enterkeyhint="search">
+          <button type="submit" id="domaHledat">Recepty</button>
+        </form>
+        <div class="doma-stav" id="domaStav" hidden></div>
+        <div id="domaSeznam"></div>
+      </div>
       <div class="card nakup-karta">
         <div class="graph-title">🛒 Nákupní seznam</div>
         <form class="nakup-pridat" id="nakupForm">
@@ -4747,6 +4787,10 @@
       <textarea class="diag-zaloha jen-full" id="diagZaloha" readonly hidden></textarea>
 
       <div class="ne-zuzka store-note jen-full" data-sbal-obsah="log" id="storeNote"></div>
+
+      <!-- Zdraví zařízení: co je online, Wi-Fi, baterie, kdy se naposledy ozvalo (GET /api/zdravi) -->
+      <button class="ne-zuzka sbal-btn jen-full" data-sbal="zdravi" id="zdraviBtn" type="button" aria-expanded="false">Zdraví zařízení <span class="problemy-pocet" id="zdraviPocet"></span><i>▾</i></button>
+      <div class="ne-zuzka card jen-full" id="zdraviKarta" data-sbal-obsah="zdravi"><div id="zdraviObsah">Načítám…</div></div>
 
       <!-- Log problémů: co nejde (Tuya, Shelly, vysavač, chyby z logu) i s API voláním,
            HTTP stavem a odpovědí — zkopírovat a poslat Claudovi. Tajné hodnoty server vyčistí. -->
@@ -4932,6 +4976,7 @@
           <div class="logic-h">Nejsme doma</div>
           <ul class="logic-list">
             <li><b>15 min</b> po zaškrtnutí zamkne, zatáhne žaluzie, vypne klimu a drží vypnutá <b>světla</b> (i noční), <b>saunu</b> a <b>čerpadlo</b>.</li>
+            <li>Kamery hlídají <b>pohyb</b>: notifikace a po klepnutí snímek z té chvíle, každá nejvýš jednou za 5 min.</li>
             <li>Bojler se nezapíná, <b>pokyny ze zkratek iPhonu</b> se ignorují.</li>
             <li><b>Tepelné čerpadlo</b>: vypne ohřev vody; když topí, sníží posun křivky na <b>−5 °C</b>, jinak zůstane vypnuté.</li>
             <li>Po návratu: <b>žaluzie podle rozvrhu</b>, klima a relé do automatiky, topení jak bylo, <b>voda zapnutá na 43 °C</b>.</li>
@@ -4981,6 +5026,15 @@
             <span class="zapad-label">Ložnice a zahrada po sauně</span>
             <select class="timer-select" id="saunaPo"></select>
           </div>
+        </div>
+
+        <div class="logic-sec" data-rezim="full">
+          <div class="logic-h">Ráno podle služeb</div>
+          <ul class="logic-list">
+            <li><b>Noční přílet</b> (po půlnoci): ložnice se ráno sama neotevře, do 12:00.</li>
+            <li><b>Před cestou do práce</b> jede 30 min oběhové čerpadlo, i mimo rozvrh.</li>
+            <li><b>Brzká cesta:</b> 45 min předem se rozsvítí noční světla a po odjezdu i5 zhasnou. Jen když je to dřív, než se ráno rozsvěcují normálně.</li>
+          </ul>
         </div>
 
         <div class="logic-sec" data-rezim="full">
@@ -5328,6 +5382,23 @@
     <button type="button" class="oznameni-zavrit" id="oznameniZavrit">Zavřít, nechat na iPadu</button>
   </div>
 </div>
+<!-- Snímky z pohybu na kameře, když jsme byli pryč -->
+<div class="kamera-cela" id="pohybOkno" hidden role="dialog" aria-labelledby="pohybNazev">
+  <div class="kamera-cela-hlava">
+    <span id="pohybNazev"></span>
+    <button class="kamera-cela-zavrit" id="pohybZavrit" type="button">Zavřít</button>
+  </div>
+  <div class="kamera-cela-obraz">
+    <img id="pohybImg" alt="" hidden>
+    <div class="kamera-zprava" id="pohybZprava" hidden></div>
+  </div>
+  <div class="pohyb-lista">
+    <button class="kamera-cela-zavrit" id="pohybStarsi" type="button">‹ Starší</button>
+    <div class="pohyb-body" id="pohybBody"></div>
+    <button class="kamera-cela-zavrit" id="pohybNovejsi" type="button">Novější ›</button>
+  </div>
+</div>
+
 <!-- Kamera přes celou obrazovku (stránka Kamery) -->
 <div class="kamera-cela" id="kameraCela" hidden role="dialog" aria-labelledby="kameraCelaNazev">
   <div class="kamera-cela-hlava">
@@ -13926,6 +13997,8 @@ function kamOtevri(kam) {
   const stranka = [...sliderWrap.querySelectorAll('.slide')].some(x => x.dataset.title === kam);
   if (!stranka && !document.getElementById(kam)) return;
   kamOtevrenoAt = Date.now();
+  // Pohyb na kameře: stránka Kamery a rovnou poslední snímek (karta může být ještě schovaná)
+  if (kam === 'pohybKarta') { strankaOtevri('Kamery'); pohybNacti(true); return; }
   if (stranka) strankaOtevri(kam); else autaOtevri(kam);
 }
 // Cíl, který uložil service worker, když byla appka uspaná (platí minutu)
@@ -15543,6 +15616,8 @@ function applySnapshot(snap) {
   rohlikData = snap.rohlik || null;
   nakupData = Array.isArray(snap.nakup) ? snap.nakup : [];
   jidelnicekData = snap.jidelnicek || null;
+  domaData = snap.domaRecepty || null;
+  bezpecne(renderDomaRecepty);
   bezpecne(renderJidelnicek);
   nakupOblibeneData = Array.isArray(snap.nakupOblibene) ? snap.nakupOblibene : [];
   bezpecne(renderOblibeneNastaveni);
@@ -16075,6 +16150,11 @@ function connectStream() {
     jidelnicekData = JSON.parse(e.data).jidelnicek || null;
     bezpecne(renderJidelnicek);
   });
+  es.addEventListener('domaRecepty', e => {
+    domaData = JSON.parse(e.data).domaRecepty || null;
+    bezpecne(renderDomaRecepty);
+  });
+  es.addEventListener('pohyb', () => { if (pohybVidet) pohybNacti(); });
   es.addEventListener('nakup', e => {
     nakupData = JSON.parse(e.data).nakup || [];
     bezpecne(renderNakup);
@@ -16428,8 +16508,19 @@ function stranaNaStred(i) {
   return prvni * sirkaStranky();
 }
 
+// Okno patří ke své stránce: odchod na jinou ho zavře (i přejetím prstem)
+function obOknoHlidej() {
+  const okno = document.getElementById('obOkno'), slide = okno && okno.closest('.slide');
+  if (!slide || !sliderWrap.clientWidth) return;
+  const i = [...sliderWrap.querySelectorAll('.slide:not([hidden])')].indexOf(slide);
+  // Zavírá se, až když na stránce už bylo: notifikace okno otevře ještě při dojíždění na ni
+  if (Math.abs(sliderWrap.scrollLeft / sirkaStranky() - i) < 0.5) okno.dataset.byl = '1';
+  else if (okno.dataset.byl) obOknoZavri();
+}
+if (pageTabsEl) pageTabsEl.addEventListener('click', e => { if (e.target.closest('.page-tab')) bezpecne(obOknoZavri); }, true);
 function updateDots() {
   if (!pageTabsEl) return;
+  if (obPripraveno) bezpecne(obOknoHlidej);
   // Kalendář zakrývá pás stránek (ten má pak nulovou šířku) — svítí jen jeho záložka
   if (kalPanelEl && !kalPanelEl.hidden) {
     pageTabsEl.querySelectorAll('.page-tab:not(.page-tab-kal)').forEach(t => t.classList.remove('active'));
@@ -17366,6 +17457,50 @@ async function problemyNacti() {
   catch (e) { document.getElementById('problemyHint').textContent = e.message; }
 }
 document.getElementById('problemyBtn').addEventListener('click', () => { problemyNacti(); });
+
+// ---------- Zdraví zařízení ----------
+const ZDRAVI_WIFI = '<svg viewBox="0 0 24 18" aria-hidden="true"><path d="M12 18l3.6-4.4a5.6 5.6 0 0 0-7.2 0zM12 9.2c2.6 0 5 .9 6.9 2.5l2-2.5a14 14 0 0 0-17.8 0l2 2.5A10.8 10.8 0 0 1 12 9.2zM12 3.3c4 0 7.7 1.4 10.6 3.7L24 5.2A19 19 0 0 0 0 5.2L1.4 7A16.8 16.8 0 0 1 12 3.3z"/></svg>';
+function zdraviKdy(t, now) {
+  if (!t) return 'od nasazení se neozvalo';
+  const min = Math.round((now - t) / 60000);
+  return min < 6 ? 'teď' : min < 60 ? `před ${min} min` : min < 1440 ? `před ${Math.round(min / 60)} h` : new Date(t).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
+}
+function renderZdravi(z) {
+  const obsah = document.getElementById('zdraviObsah'), out = [];
+  let zle = 0;
+  for (const s of z.skupiny) {
+    out.push(termEl('div', 'zdravi-h', s.nazev));
+    for (const p of s.polozky) {
+      const r = termEl('div', 'zdravi-r ' + p.stav);
+      if (p.stav === 'offline' || p.stav === 'pozor') zle++;
+      r.append(termEl('i'), termEl('b', '', p.nazev));
+      if (typeof p.rssi === 'number' && p.stav !== 'offline') {
+        const w = termEl('span', p.rssi < -80 ? 'zle' : '');
+        w.innerHTML = ZDRAVI_WIFI;
+        w.append((p.rssi < -80 ? 'slabá ' : p.rssi < -70 ? 'střední ' : 'dobrá ') + p.rssi);
+        w.title = 'Síla Wi-Fi v dBm: blíž nule je lepší';
+        r.appendChild(w);
+      }
+      if (typeof p.baterie === 'number') r.appendChild(termEl('span', p.baterie <= 15 ? 'zle' : '', '🔋 ' + Math.round(p.baterie) + ' %'));
+      const kdy = p.kdy || p.stav === 'nevim' ? zdraviKdy(p.kdy, z.t) : '';
+      if (p.stav === 'offline') r.appendChild(termEl('span', 'zle', p.kdy ? 'offline, ' + kdy : 'offline'));
+      else if (kdy) r.appendChild(termEl('span', '', kdy));
+      out.push(r);
+    }
+  }
+  document.getElementById('zdraviPocet').textContent = zle ? String(zle) : '';
+  obsah.replaceChildren(...out);
+}
+async function zdraviNacti() {
+  try {
+    const r = await fetch('/api/zdravi', { headers: { 'X-Auth-Token': authToken }, cache: 'no-store' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 401 ? 'Odemkni ovládání (PIN) a zkus to znovu.' : j.error || 'Nejde načíst.');
+    renderZdravi(j);
+  } catch (e) { document.getElementById('zdraviObsah').textContent = e.message; }
+}
+document.getElementById('zdraviBtn').addEventListener('click', () => { zdraviNacti(); });
+if (!sbalStav('zdravi')) setTimeout(() => { if (authToken) zdraviNacti(); }, 5000);
 // Zkontroluje, co ještě nejde, a vyřešené řádky zmizí
 document.getElementById('problemyAktualizovat').addEventListener('click', async e => {
   const b = e.currentTarget, pred = problemyData.length;
@@ -18461,7 +18596,7 @@ function jidReceptDetail(r, rodic) {
   if (meta) jidEl('div', 'jid-meta', rodic, meta);
   if (r.upraveno) jidEl('div', 'jid-meta', rodic, r.upraveno);
   const ul = jidEl('ul', 'jid-suroviny', rodic);
-  for (const s of r.suroviny) jidEl('li', '', ul, [jidMnozstvi(s), s.nazev].filter(Boolean).join(' ') + (s.poznamka ? ' (' + s.poznamka + ')' : ''));
+  for (const s of r.suroviny) jidEl('li', s.mam === false ? 'jid-chybi' : '', ul, [jidMnozstvi(s), s.nazev].filter(Boolean).join(' ') + (s.poznamka ? ' (' + s.poznamka + ')' : ''));
   const ol = jidEl('ol', 'jid-postup', rodic);
   for (const k of r.postup) jidEl('li', '', ol, k);
   for (const [n, t] of [['Předem', r.predem], ['Skladování', r.skladovani], ['Ohřev', r.ohrev]]) if (t) jidEl('div', 'jid-meta', rodic, n + ': ' + t);
@@ -18480,17 +18615,26 @@ const JID_HOTOVO_SKRYT_MS = 12 * 3600000;
 // Recept přes celou obrazovku (iPad), s fotkou z webu receptu, když ji appka našla
 const jidReceptOknoEl = document.getElementById('jidReceptOkno');
 let jidReceptIndex = null;
+let jidReceptDoma = null;      // recept ze zbytků otevřený přes celou obrazovku, jinak null
+function jidReceptDomaOtevri(r) {
+  if (!jidReceptOknoEl) return;
+  jidReceptIndex = null; jidReceptDoma = r;
+  renderJidReceptOkno();
+  jidReceptOknoEl.hidden = false;
+  jidReceptOknoEl.scrollTop = 0;
+}
 function jidReceptOtevri(index) {
   if (!jidReceptOknoEl || !jidelnicekData || !jidelnicekData.recepty[index]) return;
-  jidReceptIndex = index;
+  jidReceptIndex = index; jidReceptDoma = null;
   renderJidReceptOkno();
   jidReceptOknoEl.hidden = false;
   jidReceptOknoEl.scrollTop = 0;
 }
 function renderJidReceptOkno() {
-  const r = jidelnicekData && jidelnicekData.recepty[jidReceptIndex];
+  const r = jidReceptDoma || (jidelnicekData && jidelnicekData.recepty[jidReceptIndex]);
   if (!r) { jidReceptOknoEl.hidden = true; return; }
   document.getElementById('jidReceptNadpis').textContent = r.nazev;
+  document.getElementById('jidReceptHotovo').hidden = !!jidReceptDoma;
   document.getElementById('jidReceptHotovo').textContent = r.hotovo ? 'Vrátit' : 'Uvařeno ✓';
   jidReceptOknoEl.classList.toggle('hotovo', !!r.hotovo);
   const papir = document.getElementById('jidReceptPapir');
@@ -18772,7 +18916,7 @@ function ipadDrzi() {
 }
 
 if (jidKartaEl) {
-  document.getElementById('jidReceptZavrit').addEventListener('click', () => { jidReceptOknoEl.hidden = true; jidReceptIndex = null; });
+  document.getElementById('jidReceptZavrit').addEventListener('click', () => { jidReceptOknoEl.hidden = true; jidReceptIndex = jidReceptDoma = null; });
   document.getElementById('jidReceptHotovo').addEventListener('click', () => {
     const r = jidelnicekData && jidelnicekData.recepty[jidReceptIndex];
     if (r) jidHotovo(jidReceptIndex, !r.hotovo);
@@ -18780,6 +18924,62 @@ if (jidKartaEl) {
   // Odškrtnutá jídla mizí po 12 h i bez zásahu
   setInterval(() => bezpecne(renderJidelnicek), 5 * 60000);
 }
+
+// ---------- Co je doma: recepty ze zbytků ----------
+let domaData = null;
+async function domaPosli(url, telo) {
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify(telo) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(res.status === 401 ? 'Odemkni ovládání (PIN) a zkus to znovu.' : j.error || 'Nejde to, zkus to za chvíli.');
+  return j;
+}
+function domaStav(text) { const e = document.getElementById('domaStav'); e.textContent = text || ''; e.hidden = !text; }
+function renderDomaRecepty() {
+  const seznam = document.getElementById('domaSeznam'), d = domaData, hleda = !!d && d.stav === 'hleda' && Date.now() - d.t < 4 * 60000;
+  const vstup = document.getElementById('domaVstup'), btn = document.getElementById('domaHledat');
+  btn.disabled = hleda;
+  btn.textContent = hleda ? 'Hledám…' : 'Recepty';
+  if (d && document.activeElement !== vstup && !vstup.value) vstup.value = d.text;
+  domaStav(hleda ? 'Hledám recepty, trvá to asi minutu…' : d && d.stav === 'chyba' ? d.chyba : d && d.stav === 'hleda' ? 'Hledání nedoběhlo, zkus to znovu.' : '');
+  const otevrene = new Set([...seznam.querySelectorAll('details[open]')].map(x => x.dataset.nazev));
+  seznam.textContent = '';
+  if (!d || d.stav !== 'hotovo') return;
+  d.recepty.forEach((r, index) => {
+    const det = jidEl('details', 'jid-recept', seznam);
+    det.dataset.nazev = r.nazev;
+    det.open = otevrene.has(r.nazev);
+    const sum = jidEl('summary', '', det), hlava = jidEl('span', 'jid-hlava', sum), chybi = r.suroviny.filter(s => !s.mam);
+    sum.addEventListener('click', ev => { if (sirokyDisplej()) { ev.preventDefault(); jidReceptDomaOtevri(r); } });
+    jidEl('span', 'jid-nazev', hlava, r.nazev);
+    jidEl('span', 'jid-makra', hlava, [r.cas, r.vlastni ? 'vlastní recept' : r.zdroj.web, chybi.length ? 'koupit: ' + chybi.map(s => s.nazev).join(', ') : 'všechno je doma'].filter(Boolean).join(' · '));
+    if (chybi.length) {
+      const b = jidEl('button', 'jid-kosik', sum, '🛒 ' + chybi.length);
+      b.type = 'button';
+      b.setAttribute('aria-label', 'Chybějící suroviny na nákupní seznam: ' + r.nazev);
+      b.addEventListener('click', async ev => {
+        ev.preventDefault(); ev.stopPropagation();
+        b.disabled = true;
+        try { const j = await domaPosli('/api/doma/nakup', { index, nazev: r.nazev }); b.textContent = j.pridano ? '✓ na seznamu' : '✓ už tam je'; }
+        catch (e) { domaStav(e.message); b.disabled = false; }
+      });
+    }
+    const telo = jidEl('div', 'jid-telo', det);
+    jidOdkaz(r, telo);
+    jidReceptDetail(r, telo);
+  });
+  const z = jidEl('button', 'plan-vic', seznam, 'Zavřít recepty');
+  z.type = 'button';
+  z.addEventListener('click', async () => {
+    try { domaData = (await domaPosli('/api/doma/recepty', { text: '' })).domaRecepty; document.getElementById('domaVstup').value = ''; renderDomaRecepty(); } catch (e) { domaStav(e.message); }
+  });
+}
+document.getElementById('domaForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const vstup = document.getElementById('domaVstup'), text = vstup.value.trim();
+  if (!text) { vstup.focus(); return; }
+  vstup.blur();
+  try { domaData = (await domaPosli('/api/doma/recepty', { text })).domaRecepty; renderDomaRecepty(); } catch (err) { domaStav(err.message); }
+});
 
 // ---------- Rohlík: průvodce krok po kroku ----------
 // Známé položky (zapamatovaný výrobek) jdou rovnou, neznámé se vybírají v okně jedna
@@ -19524,21 +19724,22 @@ function pocasiIkona(kod, noc) {
 }
 
 // Vzhled Obloha: nebe za celou appkou podle počasí a slunce. Nic se nehýbe (iPad svítí 24/7).
-const NEBE = { snih: 'linear-gradient(#4b6582,#738ba4 60%,#8a9dae)', den: 'linear-gradient(#1f5fa8,#3f86c8 55%,#6fa3cc)', usvit: 'linear-gradient(#232a5c,#6b4275 50%,#b85f4e 88%,#c9784f)',
-  noc: 'linear-gradient(#050a18,#101b38 55%,#1d2d50)' };
-// Každá stránka má svou oblohu; sled je posunutý tak, aby na Kalendář vyšla zasněžená (přání uživatele 28. 12. 2026).
-// Při tažení mezi stránkami se obě oblohy prolínají podle prstu.
-const NEBE_STRANKY = { 'FVE': 'den', 'Spotřeba': 'usvit', 'Klima': 'noc', 'Žaluzie': 'snih', 'Ovládání': 'den', 'Auta/Wallbox': 'usvit', 'Bazén': 'noc', 'Sauna': 'snih',
-  'Závlaha': 'den', 'Kamery': 'usvit', 'Připomínky': 'noc', 'Kalendář': 'snih', 'Recepty/Nákup': 'den', 'Log/Nastavení': 'usvit' };
+// Každá stránka má kousek téhož dne: den – podvečer – západ – noc – sníh – den. Sousední stránky si jsou podobné, takže se
+// obloha při přechodu mění plynule (přání uživatele 28. 12. 2026); Kalendář je zasněžený. [nahoře, uprostřed, dole, sníh, hvězdy]
+const NEBE_STRANKY = { 'FVE': ['#1f5fa8', '#3f86c8', '#6fa3cc', 0, 0], 'Spotřeba': ['#2a559b', '#5277b4', '#8f97b8', 0, 0], 'Klima': ['#2f4380', '#6a6299', '#b27e8c', 0, 0],
+  'Žaluzie': ['#2a3268', '#6b4a80', '#b8665a', 0, 0], 'Ovládání': ['#1c2350', '#4a3b6e', '#85556e', 0, 0], 'Auta/Wallbox': ['#111a3c', '#2a2f5c', '#4e4570', 0, 0.5],
+  'Bazén': ['#070d20', '#14213f', '#243459', 0, 1], 'Sauna': ['#0d1830', '#1d2f50', '#35496c', 0, 0.7], 'Závlaha': ['#1c2e4b', '#32486a', '#516582', 0.4, 0],
+  'Kamery': ['#2e435f', '#4b637f', '#6a7f96', 0.7, 0], 'Připomínky': ['#3d546f', '#5f7791', '#7b90a5', 1, 0], 'Kalendář': ['#4b6582', '#738ba4', '#8a9dae', 1, 0],
+  'Recepty/Nákup': ['#3c6594', '#5f8ab4', '#84a3bf', 0.35, 0], 'Log/Nastavení': ['#2b62a0', '#4b89c0', '#78a5c8', 0, 0] };
 let nebeKlic = '', nebeUklid = null;
 const nebeVrstvy = {};
 function nebeVrstva(d) {
   if (nebeVrstvy[d]) return nebeVrstvy[d];
-  const tecky = (n, vyska, r, a) => Array.from({ length: n }, (_, i) => `<circle cx="${i * 37 % 100}%" cy="${i * 53 % vyska}%" r="${r + i % 3 * r * 0.5}" fill="#fff" opacity="${a + i % 4 * 0.1}"/>`).join('');
+  const [h, u, s, snih, hvezdy] = NEBE_STRANKY[d];
+  const tecky = (n, vyska, r, a, sila) => Array.from({ length: n }, (_, i) => `<circle cx="${i * 37 % 100}%" cy="${i * 53 % vyska}%" r="${r + i % 3 * r * 0.5}" fill="#fff" opacity="${((a + i % 4 * 0.1) * sila).toFixed(2)}"/>`).join('');
   const v = termEl('div', 'nebe-vrstva');
-  v.style.background = NEBE[d]; v.style.opacity = 0; v.dataset.druh = d;
-  v.innerHTML = d === 'snih' ? '<svg>' + tecky(50, 100, 1.6, 0.35) + '</svg>' : d === 'noc' ? '<svg>' + tecky(60, 70, 0.7, 0.35) + '</svg>'
-    : d === 'den' ? '<svg><circle cx="88%" cy="6%" r="190" fill="#fff" opacity=".10"/><circle cx="88%" cy="6%" r="95" fill="#ffe9a8" opacity=".35"/></svg>' : '';
+  v.style.background = `linear-gradient(${h},${u} 55%,${s})`; v.style.opacity = 0; v.dataset.druh = d;
+  if (snih || hvezdy) v.innerHTML = '<svg>' + (snih ? tecky(50, 100, 1.6, 0.35, snih) : tecky(60, 70, 0.7, 0.35, hvezdy)) + '</svg>';
   document.getElementById('nebe').appendChild(v);
   return nebeVrstvy[d] = v;
 }
@@ -19559,16 +19760,20 @@ function nebeUkaz(a, b, podil, skok) {
   if (vb !== va) { vb.style.zIndex = 2; vb.style.opacity = podil; }
   zhasni();
 }
+const nebeStranka = n => (NEBE_STRANKY[n] ? n : 'FVE');
 function renderNebe() {
   if (!OBLOHA || !document.getElementById('nebe')) return;
   const kal = kalPanelEl && !kalPanelEl.hidden, w = kal ? 0 : sirkaStranky();
-  const nazvy = [...sliderWrap.querySelectorAll('.slide:not([hidden])')].map(x => x.dataset.title), druh = i => NEBE_STRANKY[nazvy[Math.max(0, Math.min(nazvy.length - 1, i))]] || 'den';
+  const nazvy = [...sliderWrap.querySelectorAll('.slide:not([hidden])')].map(x => x.dataset.title), druh = i => nebeStranka(nazvy[Math.max(0, Math.min(nazvy.length - 1, i))]);
   const kde = w > 1 ? Math.max(0, sliderWrap.scrollLeft / w) : 0, i = Math.floor(kde + 0.002), podil = Math.max(0, Math.round((kde - i) * 100) / 100);
-  const a = kal ? NEBE_STRANKY['Kalendář'] : druh(i), b = kal ? a : druh(i + 1), klic = (kal ? 'kal' : 'str') + a + b + podil;
+  const a = kal ? 'Kalendář' : druh(i), b = kal ? a : druh(i + 1), klic = (kal ? 'kal' : 'str') + a + b + podil;
   if (klic === nebeKlic) return;
   const skok = !!nebeKlic && nebeKlic.slice(0, 3) !== klic.slice(0, 3);
   nebeKlic = klic;
-  document.querySelector('meta[name="theme-color"]').content = NEBE[podil > 0.5 ? b : a].match(/#\w{6}/)[0];
+  // Barva pod stránkou (na iPhonu proužek dole, kam obloha nedosáhne) navazuje na spodek oblohy
+  const barvy = NEBE_STRANKY[podil > 0.5 ? b : a];
+  document.querySelector('meta[name="theme-color"]').content = barvy[0];
+  document.documentElement.style.background = barvy[2];
   nebeUkaz(a, b, podil, skok);
 }
 bezpecne(renderNebe);
@@ -20847,6 +21052,67 @@ if ('serviceWorker' in navigator && window.APP_BUILD) {
   window.novaVerzeZkontroluj = zkontroluj;   // pro testy
 })();
 
+// ---------- Pohyb na kamerách, když jsme byli pryč ----------
+let pohybData = [], pohybI = 0, pohybN = 0, pohybKlic = '', pohybVidet = false;
+const pohybUrl = (u, n) => `/api/kamery/pohyb/snimek?id=${encodeURIComponent(u.id)}&n=${n}`;
+const pohybCas = t => new Date(t).toLocaleString('cs-CZ', { weekday: 'short', day: 'numeric', month: 'numeric', hour: 'numeric', minute: '2-digit' });
+async function pohybNacti(otevrit = false) {
+  try {
+    const r = await fetch('/api/kamery/pohyb', { cache: 'no-store' });
+    if (!r.ok) return;
+    pohybData = (await r.json()).udalosti || [];
+  } catch { return; }
+  renderPohyb();
+  if (otevrit) pohybOtevri(0);
+}
+function renderPohyb() {
+  const seznam = document.getElementById('pohybSeznam'), klic = pohybData.map(u => u.id).join();
+  document.getElementById('pohybKarta').hidden = !pohybData.length;
+  if (klic === pohybKlic) return;
+  pohybKlic = klic;
+  seznam.replaceChildren(...pohybData.slice(0, 6).map((u, i) => {
+    const b = termEl('button', 'pohyb-dl'), img = termEl('img');
+    b.type = 'button';
+    img.alt = ''; img.src = pohybUrl(u, u.snimky.length > 1 ? 1 : 0);
+    b.append(img, termEl('span', '', u.kamera + ' · ' + pohybCas(u.t)));
+    b.addEventListener('click', () => pohybOtevri(i));
+    return b;
+  }));
+}
+function pohybOtevri(i) {
+  const u = pohybData[i], okno = document.getElementById('pohybOkno');
+  pohybI = i; pohybN = u && u.snimky.length > 1 ? 1 : 0;
+  okno.hidden = false;
+  pohybKresli();
+}
+function pohybKresli() {
+  const u = pohybData[pohybI], img = document.getElementById('pohybImg'), z = document.getElementById('pohybZprava');
+  document.getElementById('pohybNazev').textContent = u ? `${u.kamera} · ${pohybCas(u.t)}` : 'Pohyb';
+  img.hidden = !u; z.hidden = !!u;
+  z.textContent = 'Snímky už tu nejsou, server se mezitím znovu spustil.';
+  if (u) img.src = pohybUrl(u, pohybN);
+  document.getElementById('pohybStarsi').disabled = pohybI >= pohybData.length - 1;
+  document.getElementById('pohybNovejsi').disabled = pohybI <= 0;
+  document.getElementById('pohybBody').replaceChildren(...(u && u.snimky.length > 1 ? u.snimky : []).map((_, n) => {
+    const b = termEl('button', n === pohybN ? 'on' : '', String(n + 1));
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Snímek ' + (n + 1));
+    b.addEventListener('click', () => { pohybN = n; pohybKresli(); });
+    return b;
+  }));
+}
+document.getElementById('pohybImg').addEventListener('error', () => {
+  document.getElementById('pohybImg').hidden = true;
+  const z = document.getElementById('pohybZprava');
+  z.hidden = false; z.textContent = 'Snímek nejde načíst.';
+});
+document.getElementById('pohybZavrit').addEventListener('click', () => { document.getElementById('pohybOkno').hidden = true; });
+document.getElementById('pohybStarsi').addEventListener('click', () => pohybOtevri(pohybI + 1));
+document.getElementById('pohybNovejsi').addEventListener('click', () => pohybOtevri(pohybI - 1));
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(z => { pohybVidet = z[z.length - 1].isIntersecting && rezimApky === 'full'; if (pohybVidet) pohybNacti(); }, { threshold: 0.3 }).observe(document.getElementById('kamerySlide'));
+}
+
 // ---------- Kamery ----------
 // Snímky se stahují JEN když je stránka Kamery na obrazovce a appka je v popředí.
 // Každý dotaz serveru řekne „dívám se" — podle toho most na NASu posílá snímky.
@@ -21285,9 +21551,9 @@ const OB_ROZLOZENI = {
   'Sauna': [[0, 'huumTopeniCard'], [1, 'huumTemp'], [1, 'huumTimerCard'], [1, 'huumVypnoutCard'], [0, 'saunaPower'], [1, 'huumStatusCard'], [2, 'saunaTotal']],
   'Závlaha': [[0, 'zavlahaStav'], [1, 'zavlahaZony'], [0, 'srazkyKarta'], [2, 'sbal:zavlaha']],
   'Připomínky': [[0, 'pripSeznam'], [2, 'termBlizkeKarta'], [2, 'sbal:terminy']],
-  'Recepty/Nákup': [[0, 'jidKarta'], [2, 'nakupForm']],
+  'Recepty/Nákup': [[0, 'jidKarta'], [2, 'domaKarta'], [2, 'nakupForm']],
   // Vlevo popis domu (rozbalený pořád), uprostřed volby, všechno rozbalovací vpravo
-  'Log/Nastavení': [[0, 'sbal:logika'], [1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [1, 'oznameniVstup'], [2, 'storeNote'], ...['log', 'problemy', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].map(k => [2, 'sbal:' + k])]
+  'Log/Nastavení': [[0, 'sbal:logika'], [1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [1, 'oznameniVstup'], [2, 'storeNote'], ...['log', 'problemy', 'zdravi', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].map(k => [2, 'sbal:' + k])]
 };
 const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
 const obSiroko = window.matchMedia('(min-width: 1000px)');
@@ -21305,6 +21571,8 @@ function obOknoOtevri({ nadpis, prvky, trida = '', poZavreni }) {
   if (!slide) return;
   const okno = termEl('div'), box = termEl('div', 'ob-okno-box ' + trida), hlava = termEl('div', 'ob-okno-hlava'), telo = termEl('div', 'ob-okno-telo');
   okno.id = 'obOkno';
+  // Začíná pod záložkami: menu zůstane vidět a klepnutím na jinou stránku se okno zavře
+  if (pageTabsEl) okno.style.top = Math.max(0, Math.round(pageTabsEl.getBoundingClientRect().bottom)) + 'px';
   hlava.append(termEl('b', '', nadpis), termEl('button', '', 'Zavřít'));
   hlava.lastChild.type = 'button';
   hlava.lastChild.addEventListener('click', obOknoZavri);
@@ -21334,7 +21602,7 @@ function obOkno(klic, otevrit) {
   if (!btn) return;
   const prvky = [...btn.parentElement.querySelectorAll(`:scope > [data-sbal-obsah="${klic}"], :scope > [data-sbal-casovac="${klic}"]`)];
   if (klic === 'log') prvky.push(document.getElementById('diagZaloha'));
-  obOknoOtevri({ nadpis: btn.textContent.replace('▾', '').trim(), prvky, trida: klic === 'sptabulka' ? 'siroke' : '',
+  obOknoOtevri({ nadpis: [...btn.childNodes].filter(x => x.nodeType === 3 || (x.tagName === 'SPAN' && !x.classList.contains('problemy-pocet'))).map(x => x.textContent).join('').trim(), prvky, trida: klic === 'sptabulka' ? 'siroke' : '',
     poZavreni: () => { obOknoKlic = null; sbalNastav(klic, true); } });
   obOknoKlic = klic;
 }

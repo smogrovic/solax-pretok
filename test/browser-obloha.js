@@ -161,7 +161,7 @@ setTimeout(async () => {
   { const kde = k => { const b = document.querySelector('.sbal-btn[data-sbal="' + k + '"]'); return b.closest('.ob-sl2') ? 'vpravo' : 'jinde'; }, l = document.querySelector('.logic-card');
     if (siroko) {
       check('Nastavení: „Jak dům funguje“ vlevo a pořád rozbalené', !!l.closest('.ob-sl0') && !l.hidden && !sbalStav('logika'), true);
-      check('  všechno rozbalovací vpravo', ['log', 'problemy', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].filter(k => kde(k) !== 'vpravo').join(','), '');
+      check('  všechno rozbalovací vpravo', ['log', 'problemy', 'zdravi', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].filter(k => kde(k) !== 'vpravo').join(','), '');
     } else check('Nastavení na telefonu: popis domu je za tlačítkem', l.hidden + ' ' + (getComputedStyle(document.querySelector('.sbal-btn[data-sbal="logika"]')).display !== 'none'), 'true true'); }
 
   kalOtevri(true);
@@ -208,11 +208,19 @@ setTimeout(async () => {
     if (!kalPanelEl.hidden) kalOtevri(false);
     await pauza(750);
     const w = sirkaStranky(); sliderWrap.style.scrollBehavior = 'auto'; sliderWrap.style.scrollSnapType = 'none';
-    sliderWrap.scrollLeft = 0; renderNebe(); check('obloha: FVE modrá', videt(), 'den 1');
-    sliderWrap.scrollLeft = Math.round(w / 2); renderNebe(); check('  napůl tažená stránka = prolnutí dvou obloh', /^den 1, usvit 0\\.(49|5|51)$/.test(videt()), true);
-    sliderWrap.scrollLeft = w; renderNebe(); check('  Spotřeba', videt(), 'usvit 1');
-    kalOtevri(true); await pauza(750); check('  Kalendář jako dřív FVE', videt(), 'snih 1');
+    sliderWrap.scrollLeft = 0; renderNebe(); check('obloha: FVE modrá', videt(), 'FVE 1');
+    sliderWrap.scrollLeft = Math.round(w / 2); renderNebe(); check('  napůl tažená stránka = prolnutí dvou obloh', /^FVE 1, Spotřeba 0\\.(49|5|51)$/.test(videt()), true);
+    sliderWrap.scrollLeft = w; renderNebe(); check('  Spotřeba', videt(), 'Spotřeba 1');
+    kalOtevri(true); await pauza(750); check('  Kalendář zasněžený', videt() + ' ' + NEBE_STRANKY['Kalendář'][3], 'Kalendář 1 1');
+    check('  bez slunce', document.querySelectorAll('#nebe circle[fill="#ffe9a8"]').length, 0);
     kalOtevri(false); sliderWrap.scrollLeft = 0; sliderWrap.style.scrollSnapType = ''; await pauza(750);
+    { const karta = id('spGraf').closest('.card'); sliderWrap.scrollLeft = w; updateDots(); karta.click();
+      const o = id('obOkno'), lista = document.querySelector('.page-tabs-bar').getBoundingClientRect().bottom;
+      check('okno začíná pod záložkami', !!o && o.querySelector('.ob-okno-hlava').getBoundingClientRect().top >= lista - 1, true);
+      sliderWrap.scrollLeft = 2 * w; updateDots(); check('  přejetí na jinou stránku ho zavře', !id('obOkno') && !!karta.closest('.slide'), true);
+      sliderWrap.scrollLeft = w; updateDots(); karta.click(); const bylo = !!id('obOkno');
+      document.querySelector('.page-tab:not(.page-tab-kal)').click(); check('  klepnutí na záložku taky', bylo && !id('obOkno'), true);
+      sliderWrap.scrollLeft = 0; await pauza(300); }
     check('  každá stránka má oblohu', [...sliderWrap.querySelectorAll('.slide:not([hidden])')].map(x => x.dataset.title).filter(n => !NEBE_STRANKY[n]).join(), ''); }
   { const pw = wallboxData, k = () => !id('wbKabel').hidden;
     wallboxData = { status: 1 }; renderWallbox(); const ano = k(); wallboxData = { status: 0 }; renderWallbox();

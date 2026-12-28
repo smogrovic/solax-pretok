@@ -4,7 +4,7 @@ const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('popelnice');
 
 const PRIP = between('// ---------- Připomínky ----------', '// ---------- Spotřeba po měsících ----------');
-const HLID = between('// ---------- Hlídač popelnic ----------', '// ---------- Záloha do souboru');
+const HLID = between('// ---------- Hlídač popelnic ----------', '// ---------- Ráno podle služeb');
 
 function build() {
   const pushe = [], broadcasts = [];

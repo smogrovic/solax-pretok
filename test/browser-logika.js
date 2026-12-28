@@ -30,13 +30,13 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   OUT.push('\\n1) Obsah a délka');
   // Patnáctá sekce je „Nejsme doma", šestnáctá program tepelného čerpadla. Rozpočet
   // se zvedá vědomě — stránka se dřív rozrostla do nečitelna, tak ať se to nestane znovu potichu.
-  check('sekcí je šestnáct', sekce.length, 16);
+  check('sekcí je sedmnáct', sekce.length, 17);
   for (const s of ['Obecné', 'Zima', 'Bazén (filtrace)', 'Sauna', 'Bojler 1 (TČ)', 'Wallbox',
                    'Ruční zásah vs. automatika', 'Priorita auta', 'Korekce podle předpovědi',
                    'Data, notifikace, časovače', 'Oběhové čerpadlo', 'Rozvrh žaluzií', 'Nejsme doma'])
     check('je tam ' + s, sekce.some(x => x.startsWith(s)), 'true');
   // Po zjednodušení jen to, jak se to chová — žádné zdůvodňování na pozadí
-  check('odrážek je nejvýš 63', li.length <= 63, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu; 26. 12. celá logika wallboxu na přání uživatele (+5)
+  check('odrážek je nejvýš 67', li.length <= 67, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu; 26. 12. celá logika wallboxu na přání uživatele (+5); 28. 12. ráno podle služeb a pohyb na kamerách (+4)
   // Přepínač automatiky a Nejsme doma nahoře, nákupní seznam až úplně dole
   check('nahoře Obecné, Nejsme doma, čerpadlo, Zima', sekce.slice(0, 4).join(' | '), 'Obecné | Nejsme doma | Tepelné čerpadlo (program) | Zima');
   const karty = [...page.querySelectorAll(':scope > .page > .card')];

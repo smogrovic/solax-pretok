@@ -87,7 +87,7 @@ setTimeout(() => {
     klice.join(', '),
     // a k tomu každý časovač (casovac-…), ten ukazuje nastavené i sbalený
     'odhad, sptabulka, mesicni, aqprogram, klima, casovac-timerList, casovac-zaluzie1, rozvrh, casovac-zaluzie2, casovac-relayTimerList, auto-i5, auto-vw, auto-gs, '
-    + 'bazen, solinator, sauna, zavlaha, terminy, termvloz, log, problemy, zaloha, analyza, prihlaseni, velikost, kameryinfo, tvrozvrh, bmwpole, zkratky, oblibene');
+    + 'bazen, solinator, sauna, zavlaha, terminy, termvloz, log, zdravi, problemy, zaloha, analyza, prihlaseni, velikost, kameryinfo, tvrozvrh, bmwpole, zkratky, oblibene');
   // Přehled spotřeby na FVE: odkud šla spotřeba, dnešek i týden (z bývalé stránky Přehled)
   check('Přehled spotřeby je jedna karta a je vidět pořád (bez rozbalování)',
     document.querySelectorAll('.prehled-karta').length + ' ' + document.querySelector('.prehled-karta').hidden, '1 false');
