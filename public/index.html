@@ -3331,6 +3331,9 @@
   .ob-hist-graf i{display:block;width:80%;flex:0 1 auto;} .ob-hist-graf b{font-size:11px;font-weight:600;flex:none;} .ob-hist-graf span{position:absolute;bottom:-17px;font-size:10.5px;white-space:nowrap;opacity:.9;}
   .ob-hist-soucet{font-size:15px;font-weight:600;margin:10px 0 4px;}
   .ob-hist-cast{min-width:0;}
+  .logic-card .ob-nadpis{display:none;}
+  .ob-hist-celkem{margin:14px 0 18px;} .ob-hist-celkem > b{font-size:38px;font-weight:300;letter-spacing:-.025em;margin-right:12px;} .ob-hist-celkem > span{font-size:19px;} .ob-hist-pozn{font-size:14px;margin-top:8px;}
+  @media (max-width:600px){.ob-hist .plan-dny button{padding:8px 10px;} .ob-hist-hlava{flex-wrap:wrap;}}
   [data-vzhled="obloha"] .boilers-card{flex-wrap:wrap;}
   [data-vzhled="obloha"] .boilers-card .ob-nadpis{flex:0 0 100%;}
   [data-vzhled="obloha"] .boiler-cell{align-items:flex-start;text-align:left;}
@@ -3380,6 +3383,9 @@
     .ob-sl{max-width:500px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:11px;}
     [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno:not(.ob-bez) + .card{margin-top:-11px !important;}
     /* Celá stránka se vejde na obrazovku, posouvá se nejvýš sloupec, který se nevejde ani natěsno */
+    [data-vzhled="obloha"] .sbal-btn[data-sbal="logika"]{display:none;}
+    [data-vzhled="obloha"] .ob-sl > .sbal-btn[data-sbal="logika"].otevreno:not(.ob-bez) + .card{margin-top:0 !important;border-radius:22px;border-top:1px solid rgba(255,255,255,.17);}
+    [data-vzhled="obloha"] .logic-card .ob-nadpis{display:block;}
     [data-vzhled="obloha"] .slide{overflow:hidden;padding-top:8px;}
     [data-vzhled="obloha"] .slide > .page{flex:1;min-height:0;margin:0 auto;}
     [data-vzhled="obloha"] .page.ob-sloupce{flex-wrap:nowrap;align-items:stretch;}
@@ -5496,11 +5502,12 @@ if (diagBtnEl) diagBtnEl.addEventListener('click', diagZkopiruj);
 // skupinu; výchozí je zavřeno, protože o to celé jde — zkrátit stránky.
 // Vzhled Obloha si sbalení pamatuje zvlášť: na iPadu má místo a přehledy jsou napoprvé otevřené
 const SBAL_KLIC = OBLOHA ? 'sbalenoOb:' : 'sbaleno:';
-const SBAL_OTEVRENE = ['odhad', 'klima', 'aqprogram', 'bazen', 'zavlaha'];
+const SBAL_OTEVRENE = ['logika', 'odhad', 'klima', 'aqprogram', 'bazen', 'zavlaha'];
 // V Obloze jsou tyhle části vidět pořád, ať je uložené cokoli (tlačítko se schová)
 const SBAL_PORAD = ['sauna', 'bazen', 'klima', 'aqprogram', 'auto-i5', 'auto-vw', 'auto-gs'];
 function sbalStav(klic) {
   if (OBLOHA && SBAL_PORAD.includes(klic)) return false;
+  if (klic === 'logika' && obSiroko.matches) return false;   // iPad: celý levý sloupec, na telefonu za tlačítkem
   let v = null;
   try { v = localStorage.getItem(SBAL_KLIC + klic); } catch {}
   if (v === null && OBLOHA && window.innerWidth >= 1000) return !SBAL_OTEVRENE.includes(klic);
@@ -21364,7 +21371,8 @@ const OB_ROZLOZENI = {
   'Závlaha': [[0, 'zavlahaStav'], [1, 'zavlahaZony'], [0, 'srazkyKarta'], [2, 'sbal:zavlaha']],
   'Připomínky': [[0, 'pripSeznam'], [2, 'termBlizkeKarta'], [2, 'sbal:terminy']],
   'Recepty/Nákup': [[0, 'jidKarta'], [2, 'nakupForm']],
-  'Log/Nastavení': [[1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [0, 'sbal:log'], [0, 'sbal:problemy'], [0, 'sbal:logika'], [0, 'sbal:prihlaseni'], [0, 'sbal:kameryinfo'], [2, 'sbal:tvrozvrh'], [1, 'oznameniVstup'], [2, 'sbal:zaloha'], [2, 'sbal:analyza'], [2, 'sbal:bmwpole'], [2, 'sbal:oblibene']]
+  // Vlevo popis domu (rozbalený pořád), uprostřed volby, všechno rozbalovací vpravo
+  'Log/Nastavení': [[0, 'sbal:logika'], [1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [1, 'oznameniVstup'], [2, 'storeNote'], ...['log', 'problemy', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].map(k => [2, 'sbal:' + k])]
 };
 const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
 const obSiroko = window.matchMedia('(min-width: 1000px)');
@@ -21430,7 +21438,7 @@ function obZvetsitelna(karta, nadpis, trida, priOtevreni) {
   });
 }
 
-// Historie auta, bazénu a sauny ve velkém okně: vlevo dny (7 dní / poslední měsíc), vpravo měsíce.
+// Historie auta, bazénu a sauny ve velkém okně: vlevo Dny (posledních 7 po dnech) | 7 dní (součet) | 30 dní (součet i po dnech), vpravo měsíce.
 // Data dá server až po otevření (`/api/spotreba/historie`), na stránce zůstává krátký přehled.
 const obHistorieData = {};
 async function obHistorie(co, karta) {
@@ -21439,7 +21447,7 @@ async function obHistorie(co, karta) {
   karta.classList.add('ma-hist');
   const puvodni = obOknoZavreni;
   obOknoZavreni = () => { karta.classList.remove('ma-hist'); obal.remove(); puvodni(); };
-  let dnu = 7;
+  let volba = 'dny';
   const kc = v => Math.round(v).toLocaleString('cs-CZ') + ' Kč', kwh = v => (v >= 100 ? Math.round(v).toLocaleString('cs-CZ') : v.toFixed(1).replace('.', ',')) + ' kWh';
   // Řada: { popis, kratce, pv, nt, vt, kc, pozn } v kWh
   const graf = rady => {
@@ -21454,15 +21462,22 @@ async function obHistorie(co, karta) {
     });
     return g;
   };
-  const cast = (nadpis, rady, tlacitka) => {
+  const cast = (nadpis, rady, tlacitka, souhrn, poDnech = true) => {
     const c = termEl('div', 'ob-hist-cast'), h = termEl('div', 'ob-hist-hlava');
     h.appendChild(termEl('b', '', nadpis));
     if (tlacitka) h.appendChild(tlacitka);
     c.appendChild(h);
     const s = f => rady.reduce((a, x) => a + f(x), 0), celk = s(x => x.pv + x.nt + x.vt);
     if (!(celk > 0)) { c.appendChild(termEl('div', 'wbsrc-empty', 'Nic.')); return c; }
+    if (souhrn) {
+      const w = termEl('div', 'ob-hist-celkem'), auta = s(x => x.bmw || 0) + s(x => x.vw || 0) > 0 ? [['BMW', s(x => x.bmw || 0)], ['VW', s(x => x.vw || 0)]].filter(y => y[1] >= 0.05) : [];
+      w.append(termEl('b', '', kwh(celk)), termEl('span', '', kc(s(x => x.kc))), ...tarifPruh(s(x => x.pv) * 1000, s(x => x.nt) * 1000, s(x => x.vt) * 1000));
+      w.appendChild(termEl('div', 'ob-hist-pozn', ['ze slunce ' + Math.round(s(x => x.pv) / celk * 100) + ' %', 'průměr ' + kwh(celk / rady.length) + ' za den', ...auta.map(y => y[0] + ' ' + kwh(y[1]))].join(' · ')));
+      c.appendChild(w);
+    }
+    if (!poDnech) return c;
     c.appendChild(graf(rady));
-    c.appendChild(termEl('div', 'ob-hist-soucet', `${kwh(celk)} · ${kc(s(x => x.kc))} · ze slunce ${Math.round(s(x => x.pv) / celk * 100)} %`));
+    if (!souhrn) c.appendChild(termEl('div', 'ob-hist-soucet', `${kwh(celk)} · ${kc(s(x => x.kc))} · ze slunce ${Math.round(s(x => x.pv) / celk * 100)} %`));
     const l = termEl('div', 'ob-hist-seznam');
     for (const x of [...rady].reverse()) {
       if (x.pv + x.nt + x.vt < 0.05) continue;
@@ -21480,23 +21495,23 @@ async function obHistorie(co, karta) {
     if (!obal.isConnected) return;
     if (!d || !d.mesice) { obal.replaceChildren(termEl('div', 'wbsrc-empty', d && d.chyba ? 'Historie se teď nenačetla.' : 'Načítá se…')); return; }
     const cen = (nabData && nabData.cenik) || {}, cena = x => x.nt * (cen.nt || 0) + x.vt * (cen.vt || 0);
-    const podle = new Map((co === 'auto' ? nabPoDnech(d.nabijeni, cen, d.dny).map(x => ({ d: x.d, pv: x.pv, nt: x.nt, vt: x.vt, pozn: [['BMW', x.bmw], ['VW', x.vw]].filter(y => y[1] >= 50).map(y => y[0] + ' ' + kwh(y[1] / 1000)).join(' · ') }))
+    const podle = new Map((co === 'auto' ? nabPoDnech(d.nabijeni, cen, d.dny).map(x => ({ d: x.d, pv: x.pv, nt: x.nt, vt: x.vt, bmw: x.bmw, vw: x.vw, pozn: [['BMW', x.bmw], ['VW', x.vw]].filter(y => y[1] >= 50).map(y => y[0] + ' ' + kwh(y[1] / 1000)).join(' · ') }))
       : d.dny.map(x => ({ d: x.d, pv: x.pv, nt: x.gridNt, vt: x.grid - x.gridNt }))).map(x => [x.d, x]));
     const dny = [];
-    for (let i = dnu - 1; i >= 0; i--) {
+    for (let i = (volba === 'mesic' ? 30 : 7) - 1; i >= 0; i--) {
       const t = new Date(); t.setHours(12, 0, 0, 0); t.setDate(t.getDate() - i);
-      const x = podle.get(denKlic(i)) || { pv: 0, nt: 0, vt: 0 }, o = { popis: denNadpis(t.getTime()), kratce: String(t.getDate()) + '.', pv: x.pv / 1000, nt: x.nt / 1000, vt: x.vt / 1000, pozn: x.pozn };
+      const x = podle.get(denKlic(i)) || { pv: 0, nt: 0, vt: 0 }, o = { popis: denNadpis(t.getTime()), kratce: String(t.getDate()) + '.', pv: x.pv / 1000, nt: x.nt / 1000, vt: x.vt / 1000, bmw: (x.bmw || 0) / 1000, vw: (x.vw || 0) / 1000, pozn: x.pozn };
       dny.push({ ...o, kc: cena(o) });
     }
     const tl = termEl('div', 'plan-dny');
-    for (const [n, t] of [[7, '7 dní'], [31, 'Poslední měsíc']]) {
-      const b = termEl('button', n === dnu ? 'on' : '', t);
+    for (const [n, t] of [['dny', 'Dny'], ['tyden', '7 dní'], ['mesic', '30 dní']]) {
+      const b = termEl('button', n === volba ? 'on' : '', t);
       b.type = 'button';
-      b.addEventListener('click', () => { dnu = n; kresli(); });
+      b.addEventListener('click', () => { volba = n; kresli(); });
       tl.appendChild(b);
     }
     const mes = d.mesice.slice(-24).map(x => ({ popis: mesicNadpis(x.m) + (x.neuplny ? ' (běží)' : ''), kratce: Number(x.m.slice(5)) + '/' + x.m.slice(2, 4), pv: x.fveKwh, nt: x.sitNtKwh, vt: x.sitVtKwh, kc: x.cenaKc, pozn: x.odhad ? 'dělení je odhad' : '' }));
-    obal.replaceChildren(cast('Po dnech', dny, tl), cast('Po měsících', mes));
+    obal.replaceChildren(cast(volba === 'dny' ? 'Po dnech' : volba === 'tyden' ? 'Za 7 dní' : 'Za 30 dní', dny, tl, volba !== 'dny', volba !== 'tyden'), cast('Po měsících', mes));
   };
   kresli();
   try {
@@ -21684,7 +21699,7 @@ if (OBLOHA) {
     b.append(nazev, termEl('i', '', '▾'));
     karta.dataset.sbalObsah = klic;
     karta.before(b);
-    sbalNastav(klic, true);
+    sbalNastav(klic, klic === 'logika' ? sbalStav(klic) : true);
     b.addEventListener('click', () => sbalNastav(klic, !sbalStav(klic)));
   };
   sbalKarta(vyuct, 'vyuct', 'Vyúčtování');
@@ -21723,7 +21738,7 @@ if (OBLOHA) {
   if (airconData) bezpecne(renderAircon);
   // Popis logiky je dlouhý přes několik obrazovek → za tlačítko
   const logika = document.querySelector('.logic-card');
-  if (logika) sbalKarta(logika, 'logika', 'Jak dům funguje', 'ne-zuzka');
+  if (logika) { logika.prepend(termEl('div', 'ob-nadpis', 'Jak dům funguje')); sbalKarta(logika, 'logika', 'Jak dům funguje', 'ne-zuzka'); }
   obPripraveno = true;
   if ('ResizeObserver' in window && pripPlovouciEl) new ResizeObserver(obPripSirka).observe(pripPlovouciEl);
   // Okna z minula zavřít
@@ -21731,7 +21746,7 @@ if (OBLOHA) {
   bezpecne(oblohaRozloz);
   window.addEventListener('resize', () => bezpecne(oblohaTesne));
   document.addEventListener('click', () => setTimeout(() => bezpecne(oblohaTesne), 60));
-  obSiroko.addEventListener('change', () => bezpecne(oblohaRozloz));
+  obSiroko.addEventListener('change', () => { if (logika) sbalNastav('logika', sbalStav('logika')); bezpecne(oblohaRozloz); });
   setInterval(() => { if (!document.hidden) { oblohaVety(); bezpecne(oblohaTesne); } }, 5000);
 }
 </script>

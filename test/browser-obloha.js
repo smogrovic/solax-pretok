@@ -36,7 +36,7 @@ setTimeout(async () => {
   if (siroko) {
     R.push('\\niPad: stránka se neposouvá, dlouhé části jsou v okně');
     oblohaTesne();
-    const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].some(c => c.scrollHeight > c.clientHeight + 1));
+    const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].filter(c => !c.querySelector('.logic-card')).some(c => c.scrollHeight > c.clientHeight + 1));
     check('nic se neposouvá', pret.map(s => s.dataset.title).join(', ') || 'nic', 'nic');
     check('záložky se vejdou vedle sebe', pageTabsEl.scrollWidth <= pageTabsEl.clientWidth + 1, true);
     for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') && !b.classList.contains('ob-bez'))) {
@@ -138,8 +138,10 @@ setTimeout(async () => {
     k.click(); await pauza(60);
     const soucty = () => [...document.querySelectorAll('.ob-hist-soucet')].map(e => e.textContent).join(' | ');
     const tyden = soucty();
-    document.querySelectorAll('.ob-hist .plan-dny button')[1].click();
-    check('  ' + x + ': 7 dní, měsíc a po měsících', tyden + ' / ' + soucty().split(' | ')[0], '5,0 kWh · 13 Kč · ze slunce 20 % | 100 kWh · 215 Kč · ze slunce 40 % / 7,0 kWh · 19 Kč · ze slunce 14 %');
+    const tl = i => document.querySelectorAll('.ob-hist .plan-dny button')[i].click(), celkem = () => document.querySelector('.ob-hist-celkem > b').textContent + ' ' + document.querySelector('.ob-hist-cast').querySelectorAll('.ob-hist-graf > div').length;
+    check('  tlačítka', [...document.querySelectorAll('.ob-hist .plan-dny button')].map(b => b.textContent).join(' | '), 'Dny | 7 dní | 30 dní');
+    tl(1); const t7 = celkem(); tl(2);
+    check('  ' + x + ': dny, součet 7 dní a 30 dní', tyden + ' / ' + t7 + ' / ' + celkem(), '5,0 kWh · 13 Kč · ze slunce 20 % | 100 kWh · 215 Kč · ze slunce 40 % / 5,0 kWh 0 / 7,0 kWh 30');
     obOknoZavri();
     check('    a po zavření je karta zase původní', !k.querySelector('.ob-hist') && !k.classList.contains('ma-hist') && k.offsetHeight >= 0, true);
   }
@@ -155,6 +157,12 @@ setTimeout(async () => {
     blinds = [f('Miky 1', 'Miky'), f('Miky 2', 'Miky'), f('Elenka 1', 'Elenka'), f('Elenka 2', 'Elenka')]; renderBlinds();
     check('dětské pokoje: „Všechny“ a všechny čtyři žaluzie', [...document.querySelectorAll('#blindsList2 .blind-label')].map(e => e.textContent).join(', '), 'Všechny, Miky 1, Miky 2, Elenka 1, Elenka 2');
     blinds = drive; renderBlinds(); }
+
+  { const kde = k => { const b = document.querySelector('.sbal-btn[data-sbal="' + k + '"]'); return b.closest('.ob-sl2') ? 'vpravo' : 'jinde'; }, l = document.querySelector('.logic-card');
+    if (siroko) {
+      check('Nastavení: „Jak dům funguje“ vlevo a pořád rozbalené', !!l.closest('.ob-sl0') && !l.hidden && !sbalStav('logika'), true);
+      check('  všechno rozbalovací vpravo', ['log', 'problemy', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].filter(k => kde(k) !== 'vpravo').join(','), '');
+    } else check('Nastavení na telefonu: popis domu je za tlačítkem', l.hidden + ' ' + (getComputedStyle(document.querySelector('.sbal-btn[data-sbal="logika"]')).display !== 'none'), 'true true'); }
 
   R.push('\\nDětský režim');
   pouzijRezim('miky');
