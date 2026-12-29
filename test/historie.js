@@ -1,7 +1,7 @@
 // Historie auta, bazénu a sauny pro velká okna: dny (31) a měsíce s dělením FVE / NT / VT.
 const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('historie spotřeby');
-const KOD = between('// ---------- Historie spotřeby auta, bazénu a sauny', "app.get('/api/spotreba/historie'");
+const KOD = between('// ---------- Historie spotřeby auta, bazénu a sauny', 'function pokojeTyden(');
 const H = 3600000, now = Date.UTC(2026, 11, 28, 12), den = t => new Date(t).toISOString().slice(0, 10);
 const state = { topeni: { zaznamy: [] }, poolDays: [], saunaDays: [], months: [] };
 const TAB = [{ m: '2026-10', celkova: 1000, sit: 600, sauna: 100, bazen: 50 }];

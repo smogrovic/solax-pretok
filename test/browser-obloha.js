@@ -1,10 +1,10 @@
-// Vzhled Obloha (Nastavení → Vzhled): karty jsou jinak poskládané, ale nic z ovládání nesmí zmizet.
+// Vzhled Obloha (na všech zařízeních): karty jsou jinak poskládané, ale nic z ovládání nesmí zmizet.
 // Pouští se na telefonu; iPad: OKNO=1180,820 sh test/browser-run.sh test/browser-obloha.js
 const fs = require('fs');
 const path = require('path');
 const zdroj = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-let v = zdroj.replace("|| localStorage.getItem('vzhled')) === 'obloha'", "|| 'obloha') === 'obloha'");
-if (v === zdroj) throw new Error('přepínač vzhledu v appce se jmenuje jinak');
+let v = zdroj.replace("if (location.protocol !== 'file:') return true;", 'return true;');
+if (v === zdroj) throw new Error('vzhled se v appce zapíná jinak');
 // Každá stránka ze zdroje: která id v ní jsou
 const stranky = {};
 for (const kus of zdroj.split('<div class="slide').slice(1)) {
@@ -22,6 +22,7 @@ setTimeout(async () => {
  try {
   const id = x => document.getElementById(x), iso = new Date().toISOString(), siroko = innerWidth >= 1000;
   check('nový vzhled je zapnutý', document.documentElement.dataset.vzhled, 'obloha');
+  check('původní vzhled nejde vybrat', document.querySelectorAll('[data-vzhled-volba]').length, 0);
   document.body.classList.remove('locked');
   if (!kalPanelEl.hidden) kalOtevri(false);
   const S = ${JSON.stringify(stranky)};
@@ -278,7 +279,9 @@ setTimeout(async () => {
 
   R.push('\\nDětský režim');
   pouzijRezim('miky');
-  check('dítě: bez sloupců, jen svůj pokoj', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, 'false 1');
+  check('dítě: jen svůj pokoj, na iPadu taky ve sloupcích', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, siroko + ' 1');
+  const jeho = ['blindsList1', 'detiTlacitka', 'tempAutoCard', 'rozvrhPrehled'].map(x => id(x).closest('.card').getBoundingClientRect()).filter(b => b.height);
+  check('  karty jsou vidět, dost široké a nepřekrývají se', jeho.length + ' ' + jeho.every(b => b.width > 250) + ' ' + jeho.some((a, i) => jeho.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)), '4 true false');
   pouzijRezim('lukas');
   check('zpátky: automatika teplot je na Klimě', id('tempAutoCard').closest('.slide').dataset.title, 'Klima');
   check('  a sloupce se vrátily', !!document.querySelector('.ob-sl'), siroko);

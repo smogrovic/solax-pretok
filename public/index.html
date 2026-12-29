@@ -3407,7 +3407,8 @@
     [data-vzhled="obloha"] .page.ob-sloupce{max-width:1500px;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:11px;}
     [data-vzhled="obloha"] .page.ob-sloupce > :not(.ob-sl){flex:0 0 100%;}
     [data-vzhled="obloha"] .lock-panel{max-width:420px;margin:0 auto !important;}
-    .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-deti))){display:none !important;}
+    body[data-rezim="full"] .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-deti))),
+    body:not([data-rezim="full"]) .ob-sl:not(:has(> :not([hidden]):not(.nedostupna):not(.jen-full))){display:none !important;}
     .ob-sl{max-width:500px;flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:11px;}
     [data-vzhled="obloha"] .ob-sl > .sbal-btn.otevreno:not(.ob-bez) + .card{margin-top:-11px !important;}
     /* Celá stránka se vejde na obrazovku, posouvá se nejvýš sloupec, který se nevejde ani natěsno */
@@ -4834,17 +4835,6 @@
         </div>
       </div>
 
-      <!-- Vzhled: jen barvy, rozložení i funkce jsou stejné. Každé zařízení má svůj. -->
-      <div class="card">
-        <div class="rezim-karta">
-          <div class="asst-log-title">Vzhled</div>
-          <div class="rezim-btns" id="vzhledBtns">
-            <button type="button" class="rezim-btn" data-vzhled-volba="svetly">Původní</button>
-            <button type="button" class="rezim-btn" data-vzhled-volba="obloha">Obloha</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Záloha do souboru: data i aplikace (bez hesel a přihlášení) -->
       <button class="ne-zuzka sbal-btn jen-full" data-sbal="zaloha" type="button" aria-expanded="false">Záloha<i>▾</i></button>
       <div class="ne-zuzka card jen-full" id="zalohaKarta" data-sbal-obsah="zaloha">
@@ -5435,10 +5425,11 @@
 // ---------- Barvy spotřebičů (paleta 3 „Jemné tóny", výběr uživatele 25. 12. 2026) ----------
 // Každý spotřebič má v celé appce jednu barvu. Topení a voda modře, bazén a Solinátor jinou
 // modrou, neměřený zbytek šedě. Sousední barvy ve Spotřebě jsou ověřené i na barvosleposti.
-// Vzhled (Nastavení → Vzhled): 'obloha' = tmavé sklo na nebi, jinak původní světlý. Přepnutí stránku načte znovu,
-// takže barvy grafů stačí vybrat jednou tady. INK = barva čar a popisků v grafech.
+// Vzhled Obloha (tmavé sklo na nebi) platí na všech zařízeních a nejde vypnout. Původní světlý zbyl jen pro testy,
+// které stránku otevírají ze souboru. INK = barva čar a popisků v grafech.
 const OBLOHA = (() => {
-  try { return (new URLSearchParams(location.search).get('vzhled') || localStorage.getItem('vzhled')) === 'obloha'; } catch { return false; }
+  if (location.protocol !== 'file:') return true;
+  return new URLSearchParams(location.search).get('vzhled') === 'obloha';
 })();
 if (OBLOHA) document.documentElement.dataset.vzhled = 'obloha';
 const INK = OBLOHA ? '255,255,255' : '44,62,80', TEXT = OBLOHA ? '#ffffff' : '#2c3e50';
@@ -19892,15 +19883,7 @@ function renderNebe() {
   nebeUkaz(a, b, podil, skok);
 }
 bezpecne(renderNebe);
-for (const b of document.querySelectorAll('[data-vzhled-volba]')) {
-  const obloha = b.dataset.vzhledVolba === 'obloha';
-  b.classList.toggle('aktivni', obloha === OBLOHA);
-  b.addEventListener('click', () => {
-    if (obloha === OBLOHA) return;
-    try { localStorage.setItem('vzhled', b.dataset.vzhledVolba); } catch {}
-    location.replace(location.pathname);
-  });
-}
+try { localStorage.removeItem('vzhled'); } catch {}   // volba vzhledu je zrušená
 
 // Pozadí podle počasí, jako v appce Počasí
 function pocasiPozadi(ted) {
@@ -21672,8 +21655,10 @@ const OB_ROZLOZENI = {
   'Připomínky': [[0, 'pripSeznam'], [2, 'termBlizkeKarta'], [2, 'sbal:terminy']],
   'Recepty/Nákup': [[0, 'jidKarta'], [2, 'domaKarta'], [2, 'nakupForm']],
   // Vlevo popis domu (rozbalený pořád), uprostřed volby, všechno rozbalovací vpravo
-  'Log/Nastavení': [[0, 'sbal:logika'], [1, 'rezimBtns'], [1, 'vzhledBtns'], [1, 'notifBtn'], [1, 'oznameniVstup'], [2, 'storeNote'], ...['log', 'problemy', 'zdravi', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].map(k => [2, 'sbal:' + k])]
+  'Log/Nastavení': [[0, 'sbal:logika'], [1, 'rezimBtns'], [1, 'notifBtn'], [1, 'oznameniVstup'], [2, 'storeNote'], ...['log', 'problemy', 'zdravi', 'tvrozvrh', 'oblibene', 'zaloha', 'analyza', 'bmwpole', 'zkratky', 'prihlaseni', 'kameryinfo', 'velikost'].map(k => [2, 'sbal:' + k])]
 };
+// Dětský režim na iPadu: jen pokoj dítěte, jeho tlačítka a automatika
+const OB_ROZLOZENI_DETI = { 'Žaluzie': [[0, 'blindsList1'], [1, 'detiTlacitka'], [1, 'tempAutoCard'], [2, 'sbal:casovac-zaluzie1'], [2, 'rozvrhPrehled']] };
 const OB_NADPISY = { fveValue: 'Teď', boiler1Temp: 'Teplá voda', lightDoleOnBtn: 'Světla', airconList: 'Klimatizace' };
 const obSiroko = window.matchMedia('(min-width: 1000px)');
 
@@ -21681,7 +21666,7 @@ const obSiroko = window.matchMedia('(min-width: 1000px)');
 // Obsah se do okna přestěhuje a po zavření se vrátí za své tlačítko.
 let obOknoKlic = null, obOknoZavreni = null;
 const OB_OKNA_TELEFON = ['sptabulka', 'vyuct'];   // na telefonu se v okně otevírá jen tohle, zbytek se rozbalí na místě
-const obVOkne = klic => OBLOHA && obPripraveno && rezimApky === 'full' && !klic.startsWith('auto-') && klic !== 'termvloz'
+const obVOkne = klic => OBLOHA && obPripraveno && !klic.startsWith('auto-') && klic !== 'termvloz'
   && (OB_OKNA_TELEFON.includes(klic) || (obSiroko.matches && !SBAL_OTEVRENE.includes(klic)));
 // Prvky se do okna přestěhují (i s tlačítky a posluchači) a po zavření se vrátí na své místo
 function obOknoOtevri({ nadpis, prvky, trida = '', poZavreni }) {
@@ -21911,13 +21896,13 @@ function oblohaTesne() {
 function oblohaRozloz() {
   if (!OBLOHA) return;
   obOknoZavri();
-  const siroko = obSiroko.matches && rezimApky === 'full';
+  const siroko = obSiroko.matches, deti = rezimApky !== 'full';
   for (const slide of sliderWrap.querySelectorAll('.slide')) {
-    const page = slide.querySelector('.page'), plan = OB_ROZLOZENI[slide.dataset.title];
+    const page = slide.querySelector('.page'), plan = (deti && OB_ROZLOZENI_DETI[slide.dataset.title]) || OB_ROZLOZENI[slide.dataset.title];
     if (!slide.querySelector(':scope > .ob-hl')) page.before(termEl('div', 'ob-hl'));
     for (const s of page.querySelectorAll(':scope > .ob-sl, :scope > .ob-dole')) s.replaceWith(...s.childNodes);
     page.classList.toggle('ob-sloupce', siroko && !!plan);
-    if (!plan || rezimApky !== 'full') continue;
+    if (!plan || (deti && !siroko)) continue;
     // Skupina = karta, nebo sbalovací tlačítko se vším, co rozbaluje
     const skupiny = [];
     for (const el of page.children) {
@@ -22128,7 +22113,7 @@ if (OBLOHA) {
   obPripraveno = true;
   if ('ResizeObserver' in window && pripPlovouciEl) new ResizeObserver(obPripSirka).observe(pripPlovouciEl);
   // Okna z minula zavřít
-  if (rezimApky === 'full') for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (!b.classList.contains('ob-bez') && obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
+  for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (!b.classList.contains('ob-bez') && obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
   bezpecne(oblohaRozloz);
   window.addEventListener('resize', () => bezpecne(oblohaTesne));
   document.addEventListener('click', () => setTimeout(() => bezpecne(oblohaTesne), 60));

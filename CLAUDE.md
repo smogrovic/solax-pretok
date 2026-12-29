@@ -197,10 +197,11 @@
     `topeniCekanoKwh` = kontrola topení proti teplotě, `state.dum5` = zbytek po 5 min (60 dní, uložený s topením). Z dat 10–12/2026: neměřený zbytek ~23 kWh/den (~700 kWh/měs.),
     nezávisí na teplotě, stálý odběr ~330–500 W, večer 18–20 h o ~1 kW víc. `dumW` v `zaznamy` OBSAHUJE bojlery i saunu. Až bude pár týdnů `dum5`, hledat cykly a skoky.
   - *Rychlost*: stránka jde bez komentářů a v brotli (`appHtmlZmensi`, test/verze.js hlídá stejné tokeny skriptu), fotky aut jsou WebP. SPZ na fotkách zakrytá.
-- **Vzhled Obloha** (28. 12. 2026, uživatel vybral z redesignů): přepínač v Log/Nastavení → Vzhled (`localStorage.vzhled`, na každém zařízení zvlášť, výchozí Původní; náhled `?vzhled=obloha`).
+- **Vzhled Obloha** (28. 12. 2026, uživatel vybral z redesignů): od 29. 12. 2026 na všech zařízeních a jediný (přání uživatele, i děti); přepínač je zrušený, nevracet.
+  Původní vzhled zbyl jen pro prohlížečové testy (stránka otevřená ze souboru, `file:`; Oblohu tam zapne `?vzhled=obloha`).
   Je to skutečná appka jinak poskládaná: barvy a CSS `[data-vzhled="obloha"]`, rozložení `OB_ROZLOZENI` + `oblohaRozloz` (iPad: jedna stránka ve třech sloupcích, sloupec 3 = celá šířka), hlavní věta
   `oblohaVeta`, barva oblohy stránky `NEBE_STRANKY` (stránky dohromady dělají jeden den: den – podvečer – západ – noc – sníh – den, sousední jsou si podobné, ať je přechod plynulý; Kalendář je zasněžený, slunce na obloze není; při tažení se oblohy prolínají podle prstu, `nebeUkaz`; přání uživatele 28. 12. 2026). Žaluzie jsou na jedné stránce, ON/OFF se známým stavem = jeden přepínač (znovu poslat stejný stav: podržet zařízení).
-  **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy (`OBLOHA`, `INK`, `BARVY`).
+  **Žádná funkce ani volba nesmí zmizet** (přání uživatele), hlídá `test/browser-obloha.js` (telefon i `OKNO=1180,820`). Novou kartu přidat i do `OB_ROZLOZENI`, barvy v JS psát pro oba vzhledy, kvůli testům (`OBLOHA`, `INK`, `BARVY`).
   **iPad: každá stránka se vejde bez posouvání** (přání uživatele 28. 12. 2026, iPad Air 1180×820): dlouhé sbalené části se otevírají v okně (`obOkno`; výjimky `SBAL_OTEVRENE`), sloupec se podle potřeby
   stáhne (`oblohaTesne`, stupně 1–3). Na iPhonu je na Auta/Wallbox první nastavení wallboxu, pak auta. Log/Nastavení na iPadu (přání uživatele): vlevo „Jak dům funguje“ pořád rozbalené (dlouhé, posouvá se jen ten sloupec), všechno rozbalovací vpravo.
   Okna (`#obOkno`) začínají pod záložkami a přechod na jinou stránku je zavře (`obOknoHlidej`).
@@ -210,7 +211,7 @@
   (na stránce poslední 4 dny), Vyúčtování, Tabulka spotřeby, úprava programu čerpadla a auta (na stránce jen fotka, % a dojezd). Pořád rozbalené (`SBAL_PORAD`): přehled spotřeby sauny a bazénu, teplota v pokojích, program čerpadla, termíny aut.
   Okna Nabíjení auta, sauny a bazénu mají přepínač Dny (posledních 7 po dnech) / 7 dní (jen součet) / 30 dní (součet i po dnech; přání uživatele) a po měsících (`obHistorie`, `/api/spotreba/historie`). Klepnutí na auto otevře celou kartu; z kalendáře jako okno přes kalendář, stránka se nepřesouvá. Žaluzie (Miky i Elenka mají po dvou, celkem 4): tři boxy s velkým nadpisem a „Všechny“ na světlém skle (`blindBox`), dole pruh terasa + garáž, časovač, rozvrh.
   Přehled spotřeby (přání uživatele): Dny (graf 7 dní, klepnutí na sloupec = den) / 7 dní / 30 dní, řádky Celkem, Auta, Bazén + sauna, Topení + klima, Dům (i s teplou vodou);
-  `obPrehledKresli`, server `historieDum` (`/api/spotreba/historie?co=dum`). Stará tabulka 24 h × 7 dní je jen v Původním vzhledu.
+  `obPrehledKresli`, server `historieDum` (`/api/spotreba/historie?co=dum`). Stará tabulka 24 h × 7 dní se v appce už neukazuje.
   **Síť × slunce po hodinách se měří až od 13. 12. 2026** (`importW`); starší dny domu, sauny a bazénu se proto neukazují (`HISTORIE_OD`), chybějící `importW` nikdy nebrat jako 0. Denní řady domu a bazénu se drží 62 dní.
   Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): poslední 4 dny s FVE / NT / VT a Kč, ceník za kWh je jen u aut, po klepnutí stejné okno jako auta.
   Velké okno Teplota v pokojích ukazuje 7 dní (`/api/pokoje/tyden`, hodinové `zaznamy`), na stránce je půl dne.
