@@ -174,6 +174,12 @@ setTimeout(async () => {
     check('dětské pokoje: „Všechny“ a všechny čtyři žaluzie', [...document.querySelectorAll('#blindsList2 .blind-label')].map(e => e.textContent).join(', '), 'Všechny, Miky 1, Miky 2, Elenka 1, Elenka 2');
     blinds = drive; renderBlinds(); }
 
+  { const drive = kalData, zitra = new Date(); zitra.setDate(zitra.getDate() + 1); zitra.setHours(1, 20, 0, 0); const r = document.querySelector('.rozvrh-prilet');
+    kalData = { ...(kalData || {}), nocniPrilety: [zitra.getTime()] }; priletUkaz();
+    check('noční přílet je vidět v rozvrhu žaluzií', r.hidden + ' ' + r.textContent, 'false 🛬 Noční přílet v 1:20: zítra ráno zůstane ložnice zavřená, do 12:00.');
+    check('  i v popisu appky', [...document.querySelectorAll('.prilet-info')].map(e => e.textContent).join('|'), ' Příště zítra (přílet 1:20).| Příště zítra (přílet 1:20).');
+    kalData = { nocniPrilety: [Date.now() - 86400000 * 2] }; priletUkaz(); check('  bez příletu nic', r.hidden, true);
+    kalData = drive; priletUkaz(); }
   { const kde = k => { const b = document.querySelector('.sbal-btn[data-sbal="' + k + '"]'); return b.closest('.ob-sl2') ? 'vpravo' : 'jinde'; }, l = document.querySelector('.logic-card');
     if (siroko) {
       check('Nastavení: „Jak dům funguje“ vlevo a pořád rozbalené', !!l.closest('.ob-sl0') && !l.hidden && !sbalStav('logika'), true);

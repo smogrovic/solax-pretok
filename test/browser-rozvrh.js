@@ -74,7 +74,7 @@ setTimeout(async () => {
   // Volby kroku: jen se školou, jen otevřít
   check('krok s volbami v popisu', rozvrhKrokText({ cil: 'Miky', akce: 'tilt', hodnota: 50, jenSkola: true }) + ' | '
     + rozvrhKrokText({ cil: 'Ložnice', akce: 'tilt', hodnota: 25, jenOtevrit: true }),
-    'Miky — naklopit na 50 % (jen se školou) | Ložnice — naklopit na 25 % (jen otevřít)');
+    'Miky — naklopit na 50 % (jen se školou) | Ložnice — naklopit na 25 % (ne po nočním příletu) (jen otevřít)');
   const skolaEl = document.getElementById('rozvrhJenSkola'), otevritEl = document.getElementById('rozvrhJenOtevrit');
   check('  zaškrtávátka jsou ve formuláři', !!skolaEl && !!otevritEl, true);
   const akceVol = document.getElementById('rozvrhAkce');
@@ -165,7 +165,7 @@ setTimeout(async () => {
   check('  v boxu „Pracovní den / škola"', radky()[0].closest('.rozvrh-box').querySelector('.rozvrh-skupina').textContent,
     'Pracovní den / škola');
   check('  a kroky pod tím', radky()[0].querySelector('.rozvrh-podkroky').textContent,
-    'Ložnice — vytáhnout · Obývák — zatáhnout na 100 %');
+    'Ložnice — vytáhnout (ne po nočním příletu) · Obývák — zatáhnout na 100 %');
 
   // Klik na hlavičku načte celou skupinu; další uložení ji musí PŘEPSAT
   radky()[0].querySelector('.rozvrh-hlava').click();

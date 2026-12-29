@@ -9382,7 +9382,12 @@ async function rozvrhProved(p, at = Date.now()) {
     const akce = ROZVRH_AKCE_CMD[k.akce];
     const hodnota = k.hodnota === null ? undefined : k.hodnota;
     // Zavřená do rána: ložnici nic neotevře (zatáhnout ji jde dál)
-    if (lozniceZavrenoPlati(at) && lozniceOtevira(k.cil, k.akce)) { ok++; continue; }
+    if (lozniceZavrenoPlati(at) && lozniceOtevira(k.cil, k.akce)) {
+      ok++;
+      const prilet = typeof nocniPrilet === 'function' && nocniPrilet(at);
+      vynechano.push(`${k.cil} zůstává zavřená (${prilet ? `noční přílet v ${fmtPragueTime(prilet)}` : 'zavřeno do rána'})`);
+      continue;
+    }
     if (rozvrhKrokBezSkoly(k, at)) { ok++; vynechano.push(`${k.cil} bez školy`); continue; }
     if (await rozvrhKrokUzOtevreno(k)) { ok++; vynechano.push(`${k.cil} už otevřená víc`); continue; }
     try {
@@ -14571,7 +14576,8 @@ let kalChybaZalogovana = false;
 let kalKrok = 'hledání kalendářů';   // do hlášky, ať je vidět, kde to uvázlo
 
 function calendarPayload() {
-  return { ...state.calendar, enabled: calendarEnabled, dnu: KAL_DNU };
+  // Noční přílety: rozvrh žaluzií v appce podle nich píše, že ložnice zůstane zavřená
+  return { ...state.calendar, enabled: calendarEnabled, dnu: KAL_DNU, ...(typeof nocniPrilety === 'function' ? { nocniPrilety: nocniPrilety() } : {}) };
 }
 
 // ---- Přidání a smazání události z appky ----
@@ -18192,14 +18198,18 @@ const zkratkyPayload = () => ({ ...state.zkratky, klic: !!ZKRATKY_KLIC });
 // `zkouska`: tlačítko Vyzkoušet v appce — neblokuje se opakováním a nepočítá se jako proběhlé
 async function zkratkaProvest(udalost, kdo, now = Date.now(), { zkouska = false } = {}) {
   const z = state.zkratky;
-  const nazev = ZKRATKY_UDALOSTI[udalost] + (kdo ? ` (${kdo})` : '');
+  // Každý pokyn z telefonu nechá v Logu řádek, i když se nic nepřepne — ať je vidět, že zkratka funguje
+  const nazev = '📱 ' + ZKRATKY_UDALOSTI[udalost] + (kdo ? ` (${kdo})` : '');
   if (awayOn()) {
     addLog(`${nazev}: nejsme doma — pokyn ignorován`);
     return 'Nejsme doma — pokyn se ignoruje.';
   }
   const pred = z.posledni && z.posledni[udalost];
   const opakovani = ZKRATKY_KRATCE.has(udalost) ? ZKRATKY_OPAKOVANI_KRATCE_MS : ZKRATKY_OPAKOVANI_MS;
-  if (!zkouska && pred && now - pred.kdy < opakovani) return `Už proběhlo v ${fmtPragueTime(pred.kdy)}.`;
+  if (!zkouska && pred && now - pred.kdy < opakovani) {
+    addLog(`${nazev}: přišlo znovu, už proběhlo v ${fmtPragueTime(pred.kdy)}`);
+    return `Už proběhlo v ${fmtPragueTime(pred.kdy)}.`;
+  }
   const kroky = [];
   const zkus = async (popis, fn) => {
     try { await fn(); kroky.push(popis); } catch (err) { kroky.push(`${popis} — chyba (${String(err.message).slice(0, 60)})`); }
@@ -18236,12 +18246,20 @@ async function zkratkaProvest(udalost, kdo, now = Date.now(), { zkouska = false 
   return vysledek.charAt(0).toUpperCase() + vysledek.slice(1) + '.';
 }
 
+// Odmítnutá zkratka taky do Logu, nejvýš jednou za 10 min (adresa je veřejná)
+let zkratkaOdmitnutaKdy = 0;
+function zkratkaOdmitnuta(proc, now = Date.now()) {
+  if (now - zkratkaOdmitnutaKdy < 600000) return;
+  zkratkaOdmitnutaKdy = now;
+  addLog(`Zkratka z iPhonu: ${proc}`, 'error');
+}
 app.post('/api/zkratka', async (req, res) => {
   if (ZKRATKY_KLIC) {
     const k = req.get('X-Klic');
-    if (typeof k !== 'string' || !k || !safeEqual(k, ZKRATKY_KLIC)) return res.status(401).json({ error: 'Špatný klíč.' });
+    if (typeof k !== 'string' || !k || !safeEqual(k, ZKRATKY_KLIC)) { zkratkaOdmitnuta('nemá správný klíč'); return res.status(401).json({ error: 'Špatný klíč.' }); }
   }
   const b = req.body || {};
+  if (!ZKRATKY_UDALOSTI[b.udalost]) zkratkaOdmitnuta('poslala neznámý pokyn');
   if (!ZKRATKY_UDALOSTI[b.udalost]) return res.status(400).json({ error: 'Neznámá událost (' + Object.keys(ZKRATKY_UDALOSTI).join(' / ') + ').' });
   const kdo = typeof b.kdo === 'string' ? b.kdo.trim().slice(0, 30) : '';
   try {
@@ -19987,11 +20005,13 @@ function kalUdalostiVse() {
 const cestyKalendar = () => kalUdalostiVse().filter(u => u.cesta && Number.isFinite(u.od));
 const cestaObeh = at => cestyKalendar().find(c => at >= c.od - OBEH_PRED_CESTOU_MS && at < c.od) || null;
 // Konec služby, která dnes v noci přistála v Praze, jinak null
+function nocniPrilety() {
+  return kalUdalostiVse().filter(x => !x.cesta && !x.celodenni && x.puvod === CESTA_KALENDAR && /[-–]\s*PRG\b/.test(x.nazev || '')
+    && !jeDomaPrace(x.nazev) && pragueTime(x.do).hour < PRILET_DO_H).map(x => x.do).sort((a, b) => a - b);
+}
 function nocniPrilet(at = Date.now()) {
   const den = pragueDateString(at);
-  const u = kalUdalostiVse().find(x => !x.cesta && !x.celodenni && x.puvod === CESTA_KALENDAR && /[-–]\s*PRG\b/.test(x.nazev || '')
-    && !jeDomaPrace(x.nazev) && pragueDateString(x.do) === den && pragueTime(x.do).hour < PRILET_DO_H);
-  return u ? u.do : null;
+  return nocniPrilety().find(t => pragueDateString(t) === den) || null;
 }
 
 const denMinuta = t => { const p = pragueTime(t); return p.hour * 60 + p.minute; };

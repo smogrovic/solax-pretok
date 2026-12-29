@@ -15,7 +15,7 @@ function build(udalosti, uprav = {}) {
     actuateRelay: async (k, on, d) => { if (uprav.selze) throw new Error('x'); povely.push(`${k}:${on ? 'on' : 'off'}`); state.devices[k].isOn = on; } };
   const k = Object.keys(g);
   const api = new Function(...k, between('// ---------- Ráno podle služeb', '// ---------- Co dům udělá') + fn('function lozniceZavrenoPlati(') + fn('function obehOknoNyni(')
-    + '\nreturn { nocniPrilet, cestaObeh, ticheRanoTik, nocniRanaUc, nocniNormalne, lozniceZavrenoPlati, obehOknoNyni };')(...k.map(x => g[x]));
+    + '\nreturn { nocniPrilet, nocniPrilety, cestaObeh, ticheRanoTik, nocniRanaUc, nocniNormalne, lozniceZavrenoPlati, obehOknoNyni };')(...k.map(x => g[x]));
   return { api, state, povely };
 }
 const let_ = (nazev, od, do_, dal) => ({ uid: nazev, nazev, od, do: do_, puvod: 'Flying', ...dal });
@@ -29,6 +29,7 @@ const cesta = od => ({ uid: 'c', cesta: true, nazev: 'Cesta do práce', od, do: 
     check('přílet v 1:20 → ložnice ráno zavřená', a.lozniceZavrenoPlati(praha(29, 7)), true);
     check('  v poledne už ne', a.lozniceZavrenoPlati(praha(29, 12)), false);
     check('  další den už ne', a.lozniceZavrenoPlati(praha(30, 7)), false);
+    check('  appka ví kdy', a.nocniPrilety().join(), praha(29, 1, 20));
     check('přílet ve 23:10 nevadí', p(let_('1235 HRG-PRG', praha(28, 18), praha(28, 23, 10))).lozniceZavrenoPlati(praha(29, 7)), false);
     check('ranní přílet v 6:30 nevadí', p(let_('1235 HRG-PRG', praha(29, 2), praha(29, 6, 30))).lozniceZavrenoPlati(praha(29, 7)), false);
     check('noční let z Prahy nevadí', p(let_('1234 PRG-HRG', praha(28, 21), praha(29, 1, 20))).lozniceZavrenoPlati(praha(29, 7)), false);

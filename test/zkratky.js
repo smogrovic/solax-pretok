@@ -39,7 +39,7 @@ function build(o = {}) {
     const h = build();
     const r = await h.volej('/api/zkratka', { udalost: 'spanek', kdo: 'Lukáš' });
     check('jdu spát: zhasne noční světla', r.kod + ' ' + h.akce.join() + ' | ' + r.out.reply, '200 lightNocni:off (jdu spát) | Noční světla zhasnuta.');
-    check('  log s kým', h.logy.pop(), 'Jdu spát (Lukáš): noční světla zhasnuta');
+    check('  log s kým', h.logy.pop(), '📱 Jdu spát (Lukáš): noční světla zhasnuta');
     const t0 = Date.UTC(2026, 9, 30, 5, 30);
     const odp = await h.api.zkratkaProvest('probuzeni', 'Lukáš', t0);
     check('probuzení: světla a oběh', h.akce.slice(1).join(', '), 'lightNocni:on (probuzení), obeh:on (probuzení)');
@@ -58,7 +58,7 @@ function build(o = {}) {
     const h = build({ pryc: true });
     const r = await h.volej('/api/zkratka', { udalost: 'probuzeni' });
     check('nejsme doma: nic se nezapne', r.out.reply + ' ' + h.akce.length, 'Nejsme doma — pokyn se ignoruje. 0');
-    check('  ale v logu je vidět, že přišel', h.logy.pop(), 'Probuzení: nejsme doma — pokyn ignorován');
+    check('  ale v logu je vidět, že přišel', h.logy.pop(), '📱 Probuzení: nejsme doma — pokyn ignorován');
     check('  a nepočítá se jako proběhlý', h.state.zkratky.posledni.probuzeni, null);
   }
   {
@@ -89,7 +89,7 @@ function build(o = {}) {
     check('zamčení: oběh vypnout (natvrdo), okno přeskočit, žaluzie dolů', h.akce.join(', '), 'preskocit okno, auto:obeh:off (zamčení) force, žaluzie dolů');
     check('  odpověď', r.out.reply, 'Oběhové čerpadlo vypnuto, žaluzie zataženy.');
     check('  konec probuzení zrušen', h.state.zkratky.obehDo, 0);
-    check('  log', h.logy.pop(), 'Zamčení (Lukáš): oběhové čerpadlo vypnuto, žaluzie zataženy');
+    check('  log', h.logy.pop(), '📱 Zamčení (Lukáš): oběhové čerpadlo vypnuto, žaluzie zataženy');
     check('  Nejsme doma se nepřepíná (žádná taková závislost)', /awaySet|state\.away\s*=/.test(CODE), false);
     const t0 = Date.UTC(2026, 9, 30, 22, 0);
     const o = await h.api.zkratkaProvest('odemceni', 'Lukáš', t0);

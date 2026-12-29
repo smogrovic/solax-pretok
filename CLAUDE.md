@@ -220,7 +220,9 @@
   - *Ráno podle služeb* (`nocniPrilet`, `cestaObeh`, `ticheRanoTik`, test/rano.js): po příletu mezi 0:00 a 5:00 se ložnice ráno neotevře; 30 min před Cestou do práce jede oběh i mimo rozvrh;
     45 min před brzkou cestou se rozsvítí noční světla a po odjezdu i5 (kamera, nejpozději 30 min) zhasnou, jen když je to dřív, než se ráno rozsvěcují normálně
     (`nocniNormalne`: medián naučených rán `state.nocniRana`, do 3 rán 6:15).
+    Nejbližší noční přílet je vidět v rozvrhu žaluzií i v popisu appky (`priletUkaz`, `calendar.nocniPrilety`) a vynechaná ložnice v Logu. Pokyny ze zkratek iPhonu jsou v Logu s 📱 vždy, i opakované a odmítnuté.
   - *Pohyb na kamerách* (`pohybSnimek`, test/pohyb.js): jen při Nejsme doma, server čte snímky po 8 s, hlásí shluk políček, který se hýbe ve dvou snímcích; nejvýš 1 push na kameru za 5 min.
     Snímky jen v paměti (20 událostí, nasazení je smaže), jen pro přihlášeného rodiče. Když uživatel napíše o planých poplaších: `POHYB_PRAH`, `POHYB_SHLUK`.
   - *Co je doma* (`domaHledej`, `/api/doma/recepty`, test/doma.js): recepty ze zbytků přes `ANTHROPIC_API_KEY`, vyhledávání jen na `JIDELNICEK_WEBY`; odkaz jen ten, který vyhledávání vrátilo.
   - *Zdraví zařízení* (`zdraviZarizeni`, `/api/zdravi`, Log/Nastavení): nové zařízení nebo most přidat i sem.
+- **Server upravovat jen nástrojem Edit, ne z Bashe:** pojistka soukromí odmítá příkazy, které jeho soubor jmenují. Neobcházet ji (ani přes `ser*.js`).
