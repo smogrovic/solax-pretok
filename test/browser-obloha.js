@@ -137,7 +137,7 @@ setTimeout(async () => {
     nabData = { ...(nabData || {}), cenik: { vt: 4, nt: 3 } };
     obHistorieData.sauna = { dny: [6, 5, 3, 1, 0].map(i => ({ d: d(i), grid: 8000, gridNt: 6000, pv: 2000 })) }; obHistorieData.bazen = { dny: [] }; obSpotKresli();
     const k = id('saunaDnyList').closest('.card'), o = k.querySelector('.ob-spot');
-    check('sauna jako auto: ceny a poslední 4 dny', o.querySelectorAll('.nab-cenik div').length + ' ' + o.querySelectorAll('.wbsrc-row').length, '3 4');
+    check('sauna jako auto: poslední 4 dny, ceník jen u aut', o.querySelectorAll('.nab-cenik div').length + ' ' + o.querySelectorAll('.wbsrc-row').length, '0 4');
     check('  FVE / NT / VT a cena', o.querySelector('.wbsrc-row').textContent.replace('dnes', ''), '10,0 kWh · 26 KčFVE 2,0 kWhNT 6,0 kWhVT 2,0 kWh');
     check('  stará podoba je schovaná', getComputedStyle(id('saunaTotal')).display + ' ' + getComputedStyle(id('poolSrcList')).display, 'none none');
     check('  bazén, když nejede', /V posledních dnech nic/.test(id('poolSrcList').closest('.card').querySelector('.ob-spot').textContent), true);

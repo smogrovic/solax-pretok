@@ -212,7 +212,7 @@
   Přehled spotřeby (přání uživatele): Dny (graf 7 dní, klepnutí na sloupec = den) / 7 dní / 30 dní, řádky Celkem, Auta, Bazén + sauna, Topení + klima, Dům (i s teplou vodou);
   `obPrehledKresli`, server `historieDum` (`/api/spotreba/historie?co=dum`). Stará tabulka 24 h × 7 dní je jen v Původním vzhledu.
   **Síť × slunce po hodinách se měří až od 13. 12. 2026** (`importW`); starší dny domu, sauny a bazénu se proto neukazují (`HISTORIE_OD`), chybějící `importW` nikdy nebrat jako 0. Denní řady domu a bazénu se drží 62 dní.
-  Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): ceny za kWh a poslední 4 dny s FVE / NT / VT a Kč, po klepnutí stejné okno jako auta.
+  Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): poslední 4 dny s FVE / NT / VT a Kč, ceník za kWh je jen u aut, po klepnutí stejné okno jako auta.
   Velké okno Teplota v pokojích ukazuje 7 dní (`/api/pokoje/tyden`, hodinové `zaznamy`), na stránce je půl dne.
   Velké okno Výkon a režimy ukazuje 48 h (`velkeOkno`), na stránce je 24 h; posouvání prstem v obou.
   FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, pod ní zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.

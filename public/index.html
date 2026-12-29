@@ -21806,22 +21806,20 @@ async function obPrehledNacti() {
 // Historie auta, bazénu a sauny ve velkém okně: vlevo Dny (posledních 7 po dnech) | 7 dní (součet) | 30 dní (součet i po dnech), vpravo měsíce.
 // Data dá server až po otevření (`/api/spotreba/historie`), na stránce zůstává krátký přehled.
 const obHistorieData = {};
-// Karty spotřeby bazénu a sauny: totéž co Nabíjení auta – ceny za kWh a poslední 4 dny, kdy něco běželo,
+// Karty spotřeby bazénu a sauny: jako Nabíjení auta, jen bez ceníku (ten je jen u aut) – poslední 4 dny, kdy něco běželo,
 // rozdělené na FVE / NT / VT s cenou (přání uživatele 29. 12. 2026). Data má stejný dotaz jako velké okno.
 const OB_SPOT = { bazen: ['poolSrcList', 'Spotřeba bazénu'], sauna: ['saunaDnyList', 'Spotřeba sauny'] };
 const obSpotKdy = {};
 function obSpotKresli() {
-  const cen = (nabData && nabData.cenik) || {};
   for (const [co, [kotva, nadpis]] of Object.entries(OB_SPOT)) {
     const karta = document.getElementById(kotva).closest('.card'), d = obHistorieData[co];
     let el = karta.querySelector('.ob-spot');
     if (!el) { karta.classList.add('ma-spot'); el = termEl('div', 'ob-spot'); karta.prepend(el); }
-    const cenik = termEl('div', 'nab-cenik'), seznam = termEl('div', 'wbsrc-list');
-    cenikKresli(cenik);
+    const seznam = termEl('div', 'wbsrc-list');
     const dny = d && d.dny ? d.dny.filter(x => x.grid + x.pv >= 50).reverse().slice(0, 4) : [];
     seznam.append(...dny.map(x => srcRadek(denNadpis(new Date(x.d + 'T12:00:00').getTime()), x.grid, x.pv, false, {}, x.gridNt)));
     if (!dny.length) seznam.appendChild(termEl('div', 'wbsrc-empty', !d ? 'Načítá se…' : d.chyba ? 'Teď se nenačetlo.' : 'V posledních dnech nic.'));
-    el.replaceChildren(termEl('div', 'graph-title', nadpis + (cen.vt ? ' · cena za 1 kWh' : '')), cenik, seznam);
+    el.replaceChildren(termEl('div', 'graph-title', nadpis), seznam);
   }
 }
 async function obHistorieNacti(co) {
