@@ -3501,13 +3501,15 @@
     [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){display:grid;order:1;padding:11px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
+    /* Auta a kroužky o kus vyšší, kamery nižší (přání uživatele 29. 12. 2026) */
+    [data-vzhled="obloha"] #kalPravo .kal-auta{aspect-ratio:537/174;} [data-vzhled="obloha"] #kalPravo .kal-auto-foto{-webkit-mask-image:linear-gradient(#000 80%,transparent);mask-image:linear-gradient(#000 80%,transparent);}
     /* Vedle kamer nad sebou jsou kroužky nízké: kroužek vlevo, název a stav vpravo */
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]) ~ #kalKruhy{flex:none;}
-    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh{display:grid;grid-template-columns:58px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:8px;padding:7px 8px;text-align:left;}
-    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh > div{grid-row:1 / 3;grid-column:1;height:54px;}
+    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh{display:grid;grid-template-columns:70px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;column-gap:5px;padding:7px 3px 7px 7px;text-align:left;}
+    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh > div{grid-row:1 / 3;grid-column:1;height:69px;}
     .kal-kamery:not([hidden]) ~ #kalKruhy .kruh svg{inset:0;height:100%;}
-    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh b{inset:0;flex-direction:column;font-size:18px;font-weight:600;line-height:1;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh small{font-size:10px;margin:2px 0 0;}
-    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh h4{align-self:end;font-size:13px;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh span{align-self:start;font-size:12px;line-height:1.2;white-space:normal;}
+    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh b{inset:0;flex-direction:column;font-size:22px;font-weight:600;line-height:1;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh small{font-size:11px;margin:2px 0 0;}
+    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh h4{align-self:end;font-size:12.5px;white-space:nowrap;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh span{align-self:start;font-size:12px;line-height:1.2;white-space:normal;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera{position:relative;border-radius:16px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-obraz{aspect-ratio:auto;flex:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-nazev{position:absolute;left:0;right:0;bottom:0;text-align:left;padding:14px 11px 6px;background:linear-gradient(transparent,rgba(0,0,0,.6));}
@@ -3518,7 +3520,8 @@
     [data-vzhled="obloha"] .kal-wx .poc-teploty{grid-row:1 / 3;gap:14px;margin:0;}
     [data-vzhled="obloha"] .kal-wx .poc-teplota{font-size:48px;margin:0;letter-spacing:-.04em;}
     [data-vzhled="obloha"] .kal-wx .poc-pocitova .poc-teplota{font-size:28px;padding-top:18px;}
-    [data-vzhled="obloha"] .kal-wx .poc-popis{align-self:end;} [data-vzhled="obloha"] .kal-wx .poc-minmax{align-self:start;}
+    /* Text počasí pod sebou na střed (přání uživatele 29. 12. 2026) */
+    [data-vzhled="obloha"] .kal-wx .poc-popis{align-self:end;justify-self:center;text-align:center;} [data-vzhled="obloha"] .kal-wx .poc-minmax{align-self:start;justify-self:center;text-align:center;}
     [data-vzhled="obloha"] .kal-wx .poc-tc{display:block;margin:0;}
     /* Nízký pruh: slunce pod čidlem TČ, u hodin teplota a srážky vedle sebe */
     [data-vzhled="obloha"] .kal-wx .poc-slunce{display:none;} [data-vzhled="obloha"] .kal-wx .poc-slunce-pod{display:block;font-size:13px;font-weight:500;white-space:pre;}
