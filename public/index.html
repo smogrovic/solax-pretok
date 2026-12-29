@@ -5732,7 +5732,7 @@ function rezimRenderPrepinac() {
   }
   if (rezimHintEl) {
     rezimHintEl.textContent = rezimApky === 'full'
-      ? 'Lukáš a Zuzka ukazují celou appku. Lukáš se na telefonu otevře na Auta/Wallbox, Zuzka má v Log/Nastavení jen to podstatné.'
+      ? 'Lukáš a Zuzka ukazují celou appku. Na telefonu se Lukášovi otevírají Auta/Wallbox a Zuzce Recepty/Nákup, Zuzka má v Log/Nastavení jen to podstatné.'
         + ' Miky a Elenka nechají jen ten jeden pokoj — pro mobil do dětské ruky.'
       : `Zapnutý je ${REZIMY[rezimApky].popis}. Zpátky na plnou appku (Lukáš / Zuzka) se dostaneš tímhle přepínačem.`;
   }
@@ -20869,24 +20869,35 @@ sbalPripoj();
 // Režim se nasadí hned při startu — jinak by dítěti na okamžik probliklo všechno
 pouzijRezim();
 
-// Lukáš: po otevření appky vždy stránka Auta/Wallbox — při startu i po návratu
-// do appky, když byla aspoň 5 minut na pozadí (iPhone appku jen uspí, nezavře).
-// Jen na telefonu: iPad na zdi má svůj výchozí kalendář.
-function lukasNaWallbox() {
+// Telefon má výchozí stránku podle toho, čí je: Lukáš Auta/Wallbox, Zuzka Recepty/Nákup.
+// Otevře se při startu, po návratu do appky z aspoň 5 minut na pozadí (iPhone appku jen
+// uspí, nezavře) a sama po 5 minutách bez doteku. iPad má svůj výchozí kalendář (naIpadu).
+const VYCHOZI_STRANKA = { lukas: 'Auta/Wallbox', zuzka: 'Recepty/Nákup' };
+const sirokyDisplej = () => window.matchMedia('(min-width: 1000px)').matches;
+const naIpadu = () => jeIpad() || sirokyDisplej();
+function telefonVychozi() {
   // Otevřeno klepnutím na notifikaci: zůstat tam, kam vedla
   if (Date.now() - kamOtevrenoAt < 5000) return;
-  if (rezimProfil !== 'lukas' || viditelnychStranek() > 1) return;
+  if (naIpadu() || viditelnychStranek() > 1 || telefonDrzi()) return;
   const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
-  const i = slides.findIndex(x => x.dataset.title === 'Auta/Wallbox');
+  const i = slides.findIndex(x => x.dataset.title === VYCHOZI_STRANKA[rezimApky === 'full' ? rezimProfil : '']);
   if (i < 0) return;
+  if (kalPanelEl && !kalPanelEl.hidden) kalOtevri(false);
+  if (Math.round(sliderWrap.scrollLeft / sirkaStranky()) === i) return;   // už tam je: nechat i s posunutím
   sliderWrap.scrollTo({ left: stranaNaStred(i) });
   slides[i].scrollTo({ top: 0 });
 }
-requestAnimationFrame(() => bezpecne(lukasNaWallbox));
+// Rozdělaná věc se neopouští: otevřený recept, košík, potvrzení, kamera přes celou, rozepsaný text
+function telefonDrzi() {
+  const okno = id => { const e = document.getElementById(id); return !!e && !e.hidden; };
+  const a = document.activeElement;
+  return ipadDrzi() || okno('potvrzOkno') || okno('kameraCela') || okno('pohybOkno') || !!(a && a.matches('input:not([type="range"]):not([type="checkbox"]), textarea') && a.value);
+}
+requestAnimationFrame(() => bezpecne(telefonVychozi));
 let lukasSkrytoOd = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { lukasSkrytoOd = Date.now(); return; }
-  if (lukasSkrytoOd && Date.now() - lukasSkrytoOd >= 5 * 60000) bezpecne(lukasNaWallbox);
+  if (lukasSkrytoOd && Date.now() - lukasSkrytoOd >= 5 * 60000) bezpecne(naIpadu() ? ipadVychozi : telefonVychozi);
   kamZUlozeneho();
 });
 // Appka otevřená z notifikace (?kam=…): počkat, až se postaví stránky a výchozí obrazovka
@@ -20902,12 +20913,11 @@ document.addEventListener('visibilitychange', () => {
 // Na zdi se appka skoro pořád jen kouká — kalendář je to, co má být vidět, když
 // kolem nikdo nestojí. Kdo si odskočí na Ovládání, nemusí nic vracet: po pěti
 // minutách bez doteku se panel přepne zpátky sám.
-// Na telefonu nic z toho neplatí, tam by to přepínalo stránku pod rukama.
+// Platí pro každý režim i pro iPad na výšku. Telefon se vrací na svou stránku (telefonVychozi).
 // Když běží sauna, je výchozí místo kalendáře stránka Sauna — uprostřed tří
 // viditelných. Půl hodiny po posledním topení se výchozím stane zase kalendář.
 const KAL_VYCHOZI_MS = 5 * 60 * 1000;
 const IPAD_SAUNA_DOBEH_MS = 30 * 60 * 1000;
-const sirokyDisplej = () => window.matchMedia('(min-width: 1000px)').matches;
 let kalNavratTimer = null;
 let ipadDotekAt = 0;            // 0 = od otevření appky na displej nikdo nesáhl
 let saunaTopilaAt = 0;          // kdy appka naposledy viděla kamna topit
@@ -20937,7 +20947,7 @@ function kalJeNaDnesku() {
 }
 
 function ipadVychozi(now = Date.now()) {
-  if (!sirokyDisplej() || ipadDrzi()) return;
+  if (!naIpadu() || ipadDrzi()) return;
   spCelaObrazovka(false);
   const i = ipadSaunaIndex();
   if (!saunaBezi(now) || i < 0) { kalNaDnesek(); kalOtevri(true); return; }
@@ -20958,22 +20968,23 @@ function ipadJeVychozi(now = Date.now()) {
 // Změnil se stav sauny, nebo uběhla minuta: přepnout, ale jen když na displej
 // nikdo nesahá — pod rukama se stránka měnit nesmí.
 function ipadKontrola(now = Date.now()) {
-  if (!sirokyDisplej()) return;
-  if (ipadDotekAt && now - ipadDotekAt < KAL_VYCHOZI_MS) return;
+  const dotek = Math.max(ipadDotekAt, kamOtevrenoAt);   // otevření z notifikace se počítá jako dotek
+  if (dotek && now - dotek < KAL_VYCHOZI_MS) return;
+  if (!naIpadu()) { if (dotek) telefonVychozi(); return; }
   if (!ipadJeVychozi(now)) ipadVychozi(now);
 }
 
 function kalNaplanujNavrat() {
   clearTimeout(kalNavratTimer);
   ipadDotekAt = Date.now();
-  if (!sirokyDisplej()) return;
+  if (!naIpadu()) return;   // telefon hlídá ipadKontrola po minutě
   // Kontrola se opakuje i při spuštění: mezitím se mohlo otočit okno
   kalNavratTimer = setTimeout(() => ipadVychozi(), KAL_VYCHOZI_MS);
 }
 for (const ev of ['pointerdown', 'keydown', 'wheel', 'touchstart']) {
   window.addEventListener(ev, kalNaplanujNavrat, { passive: true });
 }
-if (sirokyDisplej()) ipadVychozi();
+if (naIpadu()) ipadVychozi();
 kalNaplanujNavrat();
 ipadDotekAt = 0;
 setInterval(() => bezpecne(ipadKontrola), 60000);

@@ -55,7 +55,7 @@ setTimeout(async () => {
   sliderWrap.scrollTo = o => { sliderWrap.scrollLeft = o.left; };   // bez animace
   kamOtevri('Sauna'); await pauza(900);
   check('notifikace otevře stránku', strana(), 'Sauna');
-  lukasNaWallbox();
+  telefonVychozi();
   check('  Lukášův návrat na wallbox ji nepřebije', strana(), 'Sauna');
   kamOtevrenoAt = 0;
   kamOtevri('nesmysl'); await pauza(100);
@@ -63,6 +63,18 @@ setTimeout(async () => {
   await (await caches.open('smg-kam')).put('/__kam', new Response(JSON.stringify({ kam: 'shellyLight', t: Date.now() })));
   await kamZUlozeneho(); await pauza(1200);
   check('  uspaná appka si cíl vezme po probuzení', strana(), 'Ovládání');
+  R.push('\\nVýchozí stránka telefonu');
+  kamOtevrenoAt = 0; const za5 = () => ipadKontrola(Date.now() + KAL_VYCHOZI_MS + 1000);
+  const jdi = t => { sliderWrap.scrollLeft = stranaNaStred([...sliderWrap.querySelectorAll('.slide:not([hidden])')].findIndex(x => x.dataset.title === t)); };
+  jdi('Sauna'); ipadDotekAt = Date.now(); ipadKontrola();
+  check('hned po doteku se nic nepřepíná', strana(), 'Sauna');
+  za5(); check('Lukáš: po 5 min zpátky na Auta/Wallbox', strana(), 'Auta/Wallbox');
+  pouzijRezim('zuzka'); jdi('Sauna'); za5(); check('Zuzka: Recepty/Nákup', strana(), 'Recepty/Nákup');
+  kalOtevri(true); za5(); check('  i z kalendáře', kalPanelEl.hidden + ' ' + strana(), 'true Recepty/Nákup');
+  jdi('Sauna'); document.getElementById('potvrzOkno').hidden = false; za5();
+  check('  rozdělaná věc se neopouští', strana(), 'Sauna'); document.getElementById('potvrzOkno').hidden = true;
+  pouzijRezim('miky'); jdi('Bazén'); za5(); check('dítě: zůstane, kde je', strana(), 'Bazén');
+  pouzijRezim('lukas');
   await appkaZapomen();
   check('odhlášení ho smaže', Object.keys(window.__ulozeno).length, 0);
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
