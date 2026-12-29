@@ -3324,7 +3324,7 @@
   [data-vzhled="obloha"] .blind-btn-slovo{width:auto;padding:0 13px;font-size:14px;font-weight:600;}
   [data-vzhled="obloha"] #blindsListDole .blind-meter-col:not(.garage-ind){display:none;}
   [data-vzhled="obloha"] .blind-meter{background:linear-gradient(#2c4b7e,#6f8fb8);}
-  [data-vzhled="obloha"] .blind-meter-fill{border-radius:0;background:repeating-linear-gradient(rgba(255,255,255,.92) 0 3px,rgba(255,255,255,.45) 3px 5px);}
+  [data-vzhled="obloha"] .blind-meter-fill{border-radius:0;background:repeating-linear-gradient(rgba(255,255,255,.92) 0 var(--lamela, 3px),rgba(255,255,255,var(--mezera, .45)) var(--lamela, 3px) 5px);}
   [data-vzhled="obloha"] :is(.blind-meter-pct,.garage-state){font-size:11px;color:#fff;}
   /* Tlačítka a volby */
   [data-vzhled="obloha"] :is(.sek-btn,.mode-btn,.wb-mode-btn,.rezim-btn,.force-btn,.chlor-btn,.refresh-btn,.timer-add-btn,.timer-plus-btn,.home-btn,.zavlaha-serie-btn,.zavlaha-stop){border-radius:14px;min-height:42px;font-weight:600;}
@@ -8230,6 +8230,12 @@ function attachClosureDrag(meterCol, b, tiltValue, anchorEl, odeslat) {
   meterCol.title = 'Podržet a táhnout = nastavit zatažení';
 }
 
+// Lamely na obrázku podle naklopení (přání uživatele): 100 % = zavřené, plné pruhy; čím víc otevřené, tím tenčí; 0 % = jen linky
+function blindLamely(meterCol, naklon) {
+  const p = Math.min(100, Math.max(0, naklon)) / 100;
+  meterCol.style.setProperty('--lamela', (0.7 + 2.3 * p).toFixed(2) + 'px');
+  meterCol.style.setProperty('--mezera', (0.45 * p).toFixed(2));
+}
 function renderBlindRow(b) {
   const wrap = document.createElement('div');
   wrap.className = 'blind-item';
@@ -8355,6 +8361,7 @@ function renderBlindRow(b) {
     meterCol.appendChild(meter);
     meterCol.appendChild(meterPct);
   }
+  if (b.hasOrientation && typeof b.orientation === 'number') blindLamely(meterCol, b.orientation);
   row.appendChild(meterCol);
 
   wrap.appendChild(row);
@@ -8378,7 +8385,7 @@ function renderBlindRow(b) {
     const val = document.createElement('span');
     val.className = 'blind-tilt-val';
     val.textContent = tiltSlider.value + ' %';
-    tiltSlider.addEventListener('input', () => { val.textContent = tiltSlider.value + ' %'; });
+    tiltSlider.addEventListener('input', () => { val.textContent = tiltSlider.value + ' %'; blindLamely(meterCol, Number(tiltSlider.value)); });
     // Když žaluzie ještě jede, server naklopení odloží až po dojetí — jinak by ji
     // zastavil. Ať se nezdá, že se povel ztratil, řekne se to pod jezdcem.
     const ceka = document.createElement('div');
@@ -8549,6 +8556,7 @@ function renderBlindsVseBox(items) {
   } else {
     meterCol.style.visibility = 'hidden';
   }
+  if (sNaklonem.some(b => typeof b.orientation === 'number')) blindLamely(meterCol, Number(tiltSlider.value));
   row.appendChild(meterCol);
   wrap.appendChild(row);
 
@@ -8558,7 +8566,7 @@ function renderBlindsVseBox(items) {
     const val = document.createElement('span');
     val.className = 'blind-tilt-val';
     val.textContent = tiltSlider.value + ' %';
-    tiltSlider.addEventListener('input', () => { val.textContent = tiltSlider.value + ' %'; });
+    tiltSlider.addEventListener('input', () => { val.textContent = tiltSlider.value + ' %'; blindLamely(meterCol, Number(tiltSlider.value)); });
     const ceka = document.createElement('div');
     ceka.className = 'blind-tilt-ceka';
     ceka.hidden = true;

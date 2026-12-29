@@ -172,6 +172,10 @@ setTimeout(async () => {
   { const drive = blinds, f = (l, r) => ({ deviceURL: 'x' + l, label: l, room: r, type: 'cover', uiClass: 'x', hasOrientation: true, hasClosure: true, hasStop: true, closure: 100, orientation: 50 });
     blinds = [f('Miky 1', 'Miky'), f('Miky 2', 'Miky'), f('Elenka 1', 'Elenka'), f('Elenka 2', 'Elenka')]; renderBlinds();
     check('dětské pokoje: „Všechny“ a všechny čtyři žaluzie', [...document.querySelectorAll('#blindsList2 .blind-label')].map(e => e.textContent).join(', '), 'Všechny, Miky 1, Miky 2, Elenka 1, Elenka 2');
+    blinds[0].orientation = 100; blinds[1].orientation = 28; blinds[2].orientation = 0; renderBlinds();
+    const lam = i => document.querySelectorAll('#blindsList2 .blind-meter-col')[i].style.getPropertyValue('--lamela');
+    check('  lamely se s otevíráním ztenčují', [1, 2, 3].map(lam).join(' '), '3.00px 1.34px 0.70px');
+    const j = document.querySelectorAll('#blindsList2 .blind-tilt input')[3]; j.value = 100; j.dispatchEvent(new Event('input')); check('  i při tažení jezdce', lam(3), '3.00px');
     blinds = drive; renderBlinds(); }
 
   { const drive = kalData, zitra = new Date(); zitra.setDate(zitra.getDate() + 1); zitra.setHours(1, 20, 0, 0); const r = document.querySelector('.rozvrh-prilet');
