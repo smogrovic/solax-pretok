@@ -41,4 +41,4 @@ function suite(nazev) {
   return { check, nadpis, konec };
 }
 
-module.exports = { LINES, between, fn, suite };
+module.exports = { LINES, findLine, between, fn, suite };

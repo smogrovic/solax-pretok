@@ -1,12 +1,16 @@
 // Ověření: trvalé úložiště (Upstash). Balení dat, whitelist cest, přímé hodnoty
 // a hlavně pojistka „bez načtení se neukládá" — ta chrání čtyři dny historie.
 const zlib = require('zlib');
-const { between, suite } = require('./zdroj');
+const { between, fn, findLine, LINES, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('úložiště');
 
 // Konec bloku je Diagnostika, ne Keep-alive: mezi úložiště a start se Diagnostika
 // vložila později a s ní i `app.get`, který tahle sada nemá čím nakrmit.
 const CODE = between('// ---------- Trvalé úložiště', '// ---------- Diagnostika ----------');
+// Skutečné pomocné funkce a konstanty odjinud ze serveru, na které záloha sahá
+const konst = n => LINES[findLine(`const ${n} =`)];
+const POMOCNE = [konst('PRACKY_MIN_MS'), konst('PRACKY_DNU'), konst('HODINY24_MAX'), konst('PRILET_DO_H'), konst('PUSH_REZIMY'),
+  fn('function saunaTopeniZaloha('), fn('function saunaTopeniObnov('), fn('function pushZaznam(')].join('\n') + '\n';
 
 // Server si to bere z modulu; tady to nasypeme dovnitř jako parametry.
 function build({ env = {}, state: st, kv = {} } = {}) {
@@ -50,7 +54,8 @@ function build({ env = {}, state: st, kv = {} } = {}) {
     'airconTimers', 'blindRules', 'blindRulesAt', 'zavlahaNazvy', 'zavlahaSkryte', 'zavlahaVolbaMinut',
     'fmtPragueTime', 'broadcast', 'console', 'setInterval', 'process', 'AbortController',
     'lastCmd', 'DEVICES', 'RELAY_AUTO_OFF_MS', 'saunaTimers', 'tahomaSpinace', 'nahrevObnov', 'topeniObnov', 'NAKUP_OBLIBENE_DOPLNENI',
-    CODE + `\n; return { storeEnabled, storeSnapshot, storeApplyPrimo, storeEncode, storeDecode,
+    'PRACKY', 'VNITRNI_KLIC', 'topeniBeziciObnov',
+    POMOCNE + CODE + `\n; return { storeEnabled, storeSnapshot, storeApplyPrimo, storeEncode, storeDecode,
       storeSave, storeLoad, storeStart, storeOtisk, storePayload, STORE_POSTS, STORE_KEY, storeUlozBrzy,
       storeNahrevUloz, STORE_NAHREV_KEY, storeTopeniUloz, STORE_TOPENI_KEY,
       nactenoFlag: () => storeLoaded, lastCmd };`
@@ -79,7 +84,8 @@ function build({ env = {}, state: st, kv = {} } = {}) {
       for (const r of telo.zaznamy) if (!m.has(r.t)) m.set(r.t, r);
       t.zaznamy = [...m.values()].sort((a, b) => a.t - b.t);
       return true;
-    }, 2);
+    }, 2,
+    { pracka: {}, susicka: {} }, 'vnitrni', b => { state.topeni.bezici = b || null; });
 
   process.env = puvodni;
   return { api, state, kv, volani, posty, pushSubscriptions, timery, tahoma };
@@ -90,6 +96,7 @@ function vzorovyStav() {
   return {
     topeni: { bezici: null, zaznamy: [] },
     autoMode: 'winter',
+    sauna: {}, terminy: { karty: [] }, tvRozvrh: { miky: [] },
     tempAutoOn: 23, tempAutoOnRooms: { obyvak: 24 },
     tempAutoWinter: 21, tempAutoWinterRooms: { obyvak: 20 },
     saunaLimitW: 700, saunaHoldMin: 45,
@@ -558,6 +565,7 @@ nadpis('8) Data o topení — vlastní klíč, nic se neztratí');
 
 function prazdnyStav() {
   return {
+    sauna: {}, saunaNahrev: { bezici: null, zaznamy: [] }, saunaZapnuto: { od: 0, naposledy: 0 },
     autoMode: 'on', tempAutoOn: 22, tempAutoOnRooms: { obyvak: 22 },
     tempAutoWinter: 21, tempAutoWinterRooms: { obyvak: 21 },
     saunaLimitW: 500, saunaHoldMin: 30, poolForce: { until: 0 },

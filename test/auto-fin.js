@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('nabíjení auta pro Moje finance');
 
-const CODE = between('// ---------- Nabíjení auta pro Moje finance', '// ---------- Záloha do souboru');
+const CODE = between('// ---------- Nabíjení auta pro Moje finance', '// ---------- Velikost aplikace');
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const cizi = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 const PEM = publicKey.export({ type: 'spki', format: 'pem' });
