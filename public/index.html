@@ -6142,13 +6142,14 @@ function panNextTick(t) {
 function makePanChart(canvas, opts) {
   const stav = { end: null, dragging: false, timer: null, raf: 0 };
   // okno = šířka v ms, dopredu = o kolik jde prstem odjet za „teď" (výchozí pohled na něm končí), padL/padR = okraje plochy
-  const OKNO = opts.okno || PAN_WINDOW_MS, DOPREDU = opts.dopredu || 0;
+  // Ve velkém okně (vzhled Obloha) jde ukázat delší úsek (`velkeOkno`); posouvání prstem zůstává
+  const oknoTed = () => (opts.velkeOkno && canvas && canvas.closest('#obOkno') ? opts.velkeOkno : opts.okno || PAN_WINDOW_MS), DOPREDU = opts.dopredu || 0;
   const PAD_L = opts.padL ?? PAN_PAD_L, PAD_R = opts.padR ?? PAN_PAD_R;
   if (!canvas) return { draw() {}, stav };
 
   function draw() {
     stav.raf = 0;
-    const now = Date.now();
+    const now = Date.now(), OKNO = oknoTed();
     const live = stav.end === null;
     const end = live ? now : stav.end;
     const start = end - OKNO;
@@ -6165,7 +6166,7 @@ function makePanChart(canvas, opts) {
     const ctx = canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    ctx.font = '10px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = (zvet > 1 ? 12 : 10) + 'px -apple-system, BlinkMacSystemFont, sans-serif';
 
     const plotW = Math.max(1, w - PAD_L - PAD_R);
     const x = t => PAD_L + ((t - start) / OKNO) * plotW;
@@ -6253,7 +6254,7 @@ function makePanChart(canvas, opts) {
   canvas.addEventListener('pointermove', e => {
     if (!stav.dragging || e.pointerId !== pointerId) return;
     const plotW = Math.max(1, (canvas.clientWidth || 300) - PAD_L - PAD_R);
-    const now = Date.now();
+    const now = Date.now(), OKNO = oknoTed();
     const posun = (e.clientX - startX) * (OKNO / plotW);
     const nejdal = now - PAN_MAX_BACK_MS + OKNO;
     const end = Math.min(now + DOPREDU, Math.max(nejdal, startEnd - posun));
@@ -11649,7 +11650,7 @@ const WB_PANELS = [
 
 function renderWallboxChart() {
   renderWbToday();
-  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { panels: WB_PANELS, footer: wbFooter,
+  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { velkeOkno: 48 * 3600000, panels: WB_PANELS, footer: wbFooter,
     dopredu: 24 * 3600000, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);
