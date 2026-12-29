@@ -133,6 +133,15 @@ setTimeout(async () => {
   window.fetch = async u => ({ ok: true, status: 200, headers: { get: () => null }, json: async () => (/historie/.test(u) ? { co: 'x', nabijeni: [], dny: [{ d: denKlic(0), grid: 4000, gridNt: 3000, pv: 1000 }, { d: denKlic(20), grid: 2000, gridNt: 2000, pv: 0 }],
     mesice: [{ m: '2026-11', kwh: 100, fveKwh: 40, sitNtKwh: 50, sitVtKwh: 10, cenaKc: 215, odhad: true }] } : {}) });
   nabData = { cenik: { vt: 4, nt: 3 }, nabijeni: [] };
+  { const drive = nabData, d = i => denKlic(i);
+    nabData = { ...(nabData || {}), cenik: { vt: 4, nt: 3 } };
+    obHistorieData.sauna = { dny: [6, 5, 3, 1, 0].map(i => ({ d: d(i), grid: 8000, gridNt: 6000, pv: 2000 })) }; obHistorieData.bazen = { dny: [] }; obSpotKresli();
+    const k = id('saunaDnyList').closest('.card'), o = k.querySelector('.ob-spot');
+    check('sauna jako auto: ceny a poslední 4 dny', o.querySelectorAll('.nab-cenik div').length + ' ' + o.querySelectorAll('.wbsrc-row').length, '3 4');
+    check('  FVE / NT / VT a cena', o.querySelector('.wbsrc-row').textContent.replace('dnes', ''), '10,0 kWh · 26 KčFVE 2,0 kWhNT 6,0 kWhVT 2,0 kWh');
+    check('  stará podoba je schovaná', getComputedStyle(id('saunaTotal')).display + ' ' + getComputedStyle(id('poolSrcList')).display, 'none none');
+    check('  bazén, když nejede', /V posledních dnech nic/.test(id('poolSrcList').closest('.card').querySelector('.ob-spot').textContent), true);
+    delete obHistorieData.sauna; delete obHistorieData.bazen; nabData = drive; }
   for (const x of ['nabKarta', 'poolSrcList', 'saunaDnyList']) {
     const k = id(x).closest('.card');
     k.click(); await pauza(60);
