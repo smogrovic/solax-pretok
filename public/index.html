@@ -4256,7 +4256,7 @@
       </div>
 
       <div class="card lockable jen-full" data-emoji="🔑" id="nukiCard">
-        <button class="home-btn home-btn-sm" id="nukiLockBtn"><span class="home-btn-ico">🔒</span>Zamknout dům</button>
+        <button class="home-btn home-btn-sm" id="nukiLockBtn"><span class="home-btn-ico">🔒</span>Zamknout dům + zavřít garáž</button>
         <div class="home-msg" id="homeMsg"></div>
       </div>
 
@@ -14698,7 +14698,23 @@ async function homeAction(btn, url, okText, msgEl) {
   btn.disabled = false; btn.classList.remove('loading');
 }
 
-if (nukiLockBtn) nukiLockBtn.addEventListener('click', () => homeAction(nukiLockBtn, '/api/nuki/lock', 'Zamčeno.', homeMsg));
+// Zámek jde hned, na garáž se appka zeptá (jako u šipky na Žaluziích, ať vrata nesjedou na auto).
+// Zavřenou garáž jen potvrdí. Garáž se bere z TaHomy i z hlídače na serveru: stačí, aby ji otevřenou viděl jeden.
+async function zamkniAZavriGaraz() {
+  const zamek = homeAction(nukiLockBtn, '/api/nuki/lock', 'Zamčeno.', homeMsg);
+  await loadBlinds();
+  const g = blinds.find(b => b.uiClass === 'GarageDoor' || /garaz/.test(normalizeName(b.label) + ' ' + normalizeName(b.room)));
+  let text = 'Garáž teď nejde ovládat.', chyba = !g;
+  if (g) {
+    const zavrena = typeof g.closure === 'number' && g.closure >= 50 && !(garazData && garazData.otevrenaOd);
+    if (zavrena) text = 'Garáž je zavřená.';
+    else if (!(await zeptejSe('Zavřít garáž?', 'Vrata se začnou zavírat. Zkontroluj, že pod nimi nic není.', 15))) text = 'Garáž zůstala otevřená.';
+    else { chyba = !(await blindCommand(g.deviceURL, 'down', null, null)); text = chyba ? 'Garáž se nepodařilo zavřít.' : 'Garáž se zavírá.'; }
+  }
+  await zamek;
+  if (homeMsg) { homeMsg.textContent = (homeMsg.textContent + ' ' + text).trim(); if (chyba) homeMsg.classList.add('err'); }
+}
+if (nukiLockBtn) nukiLockBtn.addEventListener('click', () => { zamkniAZavriGaraz().catch(() => {}); });
 
 function applyHomeFlags(snap) {
   // Kartu se zámkem na Ovládání ukážeme jen když je Nuki nastavené
@@ -21646,7 +21662,7 @@ const OB_ROZLOZENI = {
   'Spotřeba': [[0, 'prehledKarta'], [2, 'spGraf'], [2, 'dumKarta'], [1, 'spSouhrn'], [1, 'sbal:vyuct'], [0, 'sbal:sptabulka'], [1, 'sbal:mesicni']],
   'Klima': [[1, 'airconList'], [2, 'aquareaBox'], [0, 'tempAutoCard'], [0, 'sbal:klima'], [2, 'sbal:aqprogram'], [1, 'timerList']],
   'Žaluzie': [[0, 'blindsList1'], [1, 'blindsList2'], [2, 'blindsList3'], [3, 'blindsListDole'], [3, 'sbal:casovac-zaluzie1'], [3, 'sbal:rozvrh']],
-  'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [1, 'autoCard'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
+  'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [1, 'autoCard'], [2, 'nukiCard', 'ipad'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
     [0, 'nukiCard'], [0, 'relayTimerList']],
   'Auta/Wallbox': [[1, 'wbPower'], [0, 'i5Karta'], [0, 'vwKarta'], [0, 'gsKarta'], [2, 'wbChart'], [2, 'nabKarta']],
   'Bazén': [[0, 'heatpumpCard'], [1, 'poolOnBtn'], [0, 'lightBazenOnBtn2'], [0, 'bazenVodaKarta'], [2, 'sbal:bazen'], [2, 'sbal:solinator']],
@@ -21912,7 +21928,8 @@ function oblohaRozloz() {
       else skupiny.push({ klic: el.matches('.sbal-btn') ? el.dataset.sbal : null, prvky: [el] });
     }
     const poradi = [];
-    for (const [sl, kotva] of plan) {
+    for (const [sl, kotva, jen] of plan) {
+      if (jen === 'ipad' && !siroko) continue;   // na telefonu má karta místo dál v seznamu
       const g = skupiny.find(s => !poradi.some(p => p.g === s) && (kotva.startsWith('sbal:') ? s.klic === kotva.slice(5)
         : s.prvky.some(p => p.id === kotva || p.querySelector('#' + kotva))));
       if (g) poradi.push({ sl, g });

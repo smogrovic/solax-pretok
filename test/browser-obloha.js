@@ -178,6 +178,17 @@ setTimeout(async () => {
     const j = document.querySelectorAll('#blindsList2 .blind-tilt input')[3]; j.value = 100; j.dispatchEvent(new Event('input')); check('  i při tažení jezdce', lam(3), '3.00px');
     blinds = drive; renderBlinds(); }
 
+  { const F = window.fetch, posl = [], db = blinds, dg = garazData, zpet = window.zeptejSe; let zavreni = 0, odpoved = true;
+    window.fetch = async (u, o) => { u = String(u); if (u === '/api/blinds') return { ok: true, status: 200, json: async () => ({ blinds: [{ deviceURL: 'g', label: 'Garáž', room: 'Garáž', type: 'cover', uiClass: 'GarageDoor', hasClosure: true, closure: zavreni }] }) };
+      if (o && o.method === 'POST' && /nuki|blinds.command/.test(u)) posl.push(u.split('/').pop() + (o.body ? ' ' + JSON.parse(o.body).action : '')); return { ok: true, status: 200, json: async () => ({ message: /nuki/.test(u) ? 'Zamčeno.' : undefined }) }; };
+    const stisk = async ano => { posl.length = 0; const p = zamkniAZavriGaraz(); await pauza(60); const okno = [...document.querySelectorAll('.potvrz:not([hidden])')].find(x => /garáž/i.test(x.textContent)); const bylo = !!okno;
+      if (okno) okno.querySelector(ano ? '.potvrz-ano' : '.potvrz-ne, .potvrz-btns button:not(.potvrz-ano)').click(); await p; return bylo + ' ' + posl.join(',') + ' | ' + id('homeMsg').textContent; };
+    garazData = null;
+    check('zamknout + garáž: zeptá se a zavře', await stisk(true), 'true lock,command down | Zamčeno. Garáž se zavírá.');
+    check('  odmítnutí garáže: zamkne se stejně', await stisk(false), 'true lock | Zamčeno. Garáž zůstala otevřená.');
+    zavreni = 100; check('  zavřená garáž se neptá', await stisk(true), 'false lock | Zamčeno. Garáž je zavřená.');
+    window.fetch = F; blinds = db; garazData = dg; renderBlinds();
+    if (siroko) check('  na iPadu nad Bojlerem 1', id('nukiCard').parentElement === id('onBtn').closest('.ob-sl') && !!(id('nukiCard').compareDocumentPosition(id('onBtn')) & 4), true); }
   { const drive = kalData, zitra = new Date(); zitra.setDate(zitra.getDate() + 1); zitra.setHours(1, 20, 0, 0); const r = document.querySelector('.rozvrh-prilet');
     kalData = { ...(kalData || {}), nocniPrilety: [zitra.getTime()] }; priletUkaz();
     check('noční přílet je vidět v rozvrhu žaluzií', r.hidden + ' ' + r.textContent, 'false 🛬 Noční přílet v 1:20: zítra ráno zůstane ložnice zavřená, do 12:00.');
