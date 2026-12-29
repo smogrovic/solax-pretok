@@ -1822,6 +1822,10 @@
   .aqp-ulozit{width:100%;margin-top:8px;}
   /* Potvrzovací okno u poloh, které dům utlumí. Překrývá celou obrazovku schválně:
      dokud se nerozhodne, nemá jít mezitím přehodit něco jiného. */
+  #prihlaseniKodNadpis{margin:14px 0 8px;}
+  [data-kod-pro][hidden]{display:none;}
+  /* Na zařízení v dětském režimu jen kód toho dítěte */
+  body[data-rezim="miky"] [data-kod-pro]:not([data-kod-pro="miky"]), body[data-rezim="elenka"] [data-kod-pro]:not([data-kod-pro="elenka"]){display:none;}
   .prihlaseni-kod{margin-top:10px;text-align:center;font-size:13px;color:var(--grey-text);}
   .velikost-radek{padding:8px 0;border-top:1px solid rgba(var(--ink),0.08);font-size:13px;color:var(--navy);}
   .velikost-radek:first-child{border-top:none;}
@@ -4879,8 +4883,14 @@
       <div class="card nedostupna" id="prihlaseniKarta" data-sbal-obsah="prihlaseni">
         <div class="rezim-hint" id="prihlaseniKdo"></div>
         <div class="zaloha-btns">
-          <button class="sek-btn" id="prihlaseniKodBtn" type="button">🔑 Kód pro další zařízení</button>
           <button class="sek-btn" id="prihlaseniOdhlasit" type="button">Odhlásit toto zařízení</button>
+        </div>
+        <div class="asst-log-title" id="prihlaseniKodNadpis">Kód pro přihlášení</div>
+        <div class="rezim-btns" id="prihlaseniKodBtns">
+          <button type="button" class="rezim-btn" data-kod-pro="lukas">Lukáš</button>
+          <button type="button" class="rezim-btn" data-kod-pro="zuzka">Zuzka</button>
+          <button type="button" class="rezim-btn" data-kod-pro="miky">Miky</button>
+          <button type="button" class="rezim-btn" data-kod-pro="elenka">Elenka</button>
         </div>
         <div class="prihlaseni-kod" id="prihlaseniKod" hidden></div>
       </div>
@@ -21003,7 +21013,8 @@ async function prihlaseniNacti() {
   try {
     const s = await (await fetch('/api/auth/stav', { cache: 'no-store' })).json();
     for (const el of [prihlaseniKartaEl, document.getElementById('prihlaseniBtn')]) el.classList.toggle('nedostupna', !s.zapnuto);
-    document.getElementById('prihlaseniKdo').textContent = s.email ? 'Přihlášen: ' + s.email : '';
+    document.getElementById('prihlaseniKdo').textContent = s.email ? 'Přihlášen: ' + (s.jmeno && s.jmeno !== s.email ? s.jmeno + ' (' + s.email + ')' : s.email) : '';
+    for (const b of document.querySelectorAll('[data-kod-pro]')) b.hidden = Array.isArray(s.kodyPro) && !s.kodyPro.includes(b.dataset.kodPro);
     if (s.email) bezpecne(velikostNacti);
   } catch { /* zkusí se při dalším otevření */ }
 }
@@ -21064,26 +21075,29 @@ if (prihlaseniKartaEl) {
     await appkaZapomen();
     location.reload();
   });
-  document.getElementById('prihlaseniKodBtn').addEventListener('click', async () => {
+  for (const btn of document.querySelectorAll('[data-kod-pro]')) btn.addEventListener('click', async () => {
     const el = document.getElementById('prihlaseniKod');
     el.hidden = false;
     el.textContent = 'Vytvářím kód…';
+    clearInterval(prihlaseniKodTimer);
+    for (const b of document.querySelectorAll('[data-kod-pro]')) b.classList.toggle('aktivni', b === btn);
     try {
-      const r = await fetch('/api/auth/kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await fetch('/api/auth/kod', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kdo: btn.dataset.kodPro }) });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(d.error || 'Kód se nepodařilo vytvořit.');
+      if (!btn.classList.contains('aktivni')) return;   // mezitím se klepnulo na někoho jiného
       clearInterval(prihlaseniKodTimer);
       const ukaz = () => {
         const zbyva = Math.max(0, Math.round((d.platiDo - Date.now()) / 1000));
         el.textContent = '';
         const b = document.createElement('b');
         b.textContent = d.kod;
-        el.append(b, zbyva ? 'Zadej ho na novém zařízení do ' + Math.floor(zbyva / 60) + ':' + String(zbyva % 60).padStart(2, '0') + ' (platí jednou).' : 'Kód vypršel — vytvoř nový.');
+        el.append(d.jmeno || btn.textContent, b, zbyva ? 'Zadej ho na novém zařízení do ' + Math.floor(zbyva / 60) + ':' + String(zbyva % 60).padStart(2, '0') + ' (platí jednou).' : 'Kód vypršel — vytvoř nový.');
         if (!zbyva) clearInterval(prihlaseniKodTimer);
       };
       ukaz();
       prihlaseniKodTimer = setInterval(ukaz, 1000);
-    } catch (err) { el.textContent = err.message; }
+    } catch (err) { if (btn.classList.contains('aktivni')) el.textContent = err.message; }
   });
   prihlaseniNacti();
 }

@@ -614,7 +614,22 @@ const AUTH_OBNOVIT_PO_MS = 30 * 86400000;         // starší přihlášení se 
 const VNITRNI_KLIC = crypto.randomBytes(24).toString('hex');
 
 const authEmailPovolen = email => typeof email === 'string' && AUTH_EMAILY.includes(email.trim().toLowerCase());
-const b64url = buf => Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
+// Kdo z rodiny za účtem je (kód pro přihlášení má každý svůj). Výchozí adresa podle pořadí;
+// když ji AUTH_EMAILY nahradil jinou, pozná se podle začátku.
+const AUTH_OSOBY = { lukas: { jmeno: 'Lukáš', zacatek: /^(luk|smogrovic)/ }, zuzka: { jmeno: 'Zuzka', zacatek: /^zuz/ },
+  miky: { jmeno: 'Miky', zacatek: /^mik/ }, elenka: { jmeno: 'Elenka', zacatek: /^ele/ } };
+const authEmailOsoby = kdo => {
+  const o = Object.hasOwn(AUTH_OSOBY, kdo) ? AUTH_OSOBY[kdo] : null, v = AUTH_EMAILY_VYCHOZI[Object.keys(AUTH_OSOBY).indexOf(kdo)];
+  return !o ? null : AUTH_EMAILY.includes(v) ? v : AUTH_EMAILY.find(e => o.zacatek.test(e)) || null;
+};
+const authKdo = email => Object.keys(AUTH_OSOBY).find(k => authEmailOsoby(k) === String(email || '').toLowerCase()) || null;
+const authJmeno = email => (authKdo(email) ? AUTH_OSOBY[authKdo(email)].jmeno : email);
+// Rodič vytvoří kód komukoli z rodiny, dítě jen sobě — jinak by se jím dostalo do účtu rodiče
+const authSmiKodPro = email => {
+  const ja = authKdo(email);
+  return ja === 'lukas' || ja === 'zuzka' ? Object.keys(AUTH_OSOBY).filter(authEmailOsoby) : ja ? [ja] : [];
+};
+const b64url = buf =>Buffer.from(buf).toString('base64').replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 const b64urlDecode = s => Buffer.from(String(s).replace(/-/g, '+').replace(/_/g, '/'), 'base64');
 
 function authPodpis(data) { return b64url(crypto.createHmac('sha256', AUTH_SESSION_SECRET).update(data).digest()); }
@@ -816,6 +831,7 @@ app.get('/api/auth/stav', (req, res) => {
     zapnuto: prihlaseniZapnute,
     prihlasen: !prihlaseniZapnute || !!sezeni,
     email: sezeni ? sezeni.email : null,
+    ...(sezeni ? { jmeno: authJmeno(sezeni.email), kodyPro: authSmiKodPro(sezeni.email) } : {}),
     firebase: prihlaseniZapnute ? { apiKey: FIREBASE_API_KEY, projectId: FIREBASE_PROJECT_ID,
       authDomain: FIREBASE_AUTH_DOMAIN || req.get('host') } : null
   });
@@ -834,7 +850,7 @@ app.post('/api/auth/firebase', async (req, res) => {
   }
   unlockAttempts.delete(req.ip);
   authNastavCookie(res, authVydej(u.email));
-  addLog(`Přihlášení: ${u.email}`);
+  addLog(`Přihlášení: ${authJmeno(u.email)}`);
   res.json({ ok: true, email: u.email });
 });
 
@@ -852,12 +868,16 @@ app.post('/api/auth/kod', (req, res) => {
   if (!prihlaseniZapnute) return res.status(503).json({ error: 'Přihlášení není na serveru nastavené.' });
   const sezeni = authOver(authCookieZ(req));
   if (!sezeni) return res.status(401).json({ error: 'Nejsi přihlášený.' });
+  // Bez `kdo` (appka z doby před nasazením) je kód pro toho, kdo ho vytváří
+  const pro = req.body && req.body.kdo;
+  if (pro && !authSmiKodPro(sezeni.email).includes(pro)) return res.status(403).json({ error: 'Pro tuhle osobu kód vytvořit nejde.' });
+  const email = pro ? authEmailOsoby(pro) : sezeni.email;
   const now = Date.now();
   for (const [k, v] of authKody) if (v.do < now) authKody.delete(k);
   let kod;
   do { kod = String(crypto.randomInt(0, 1000000)).padStart(6, '0'); } while (authKody.has(kod));
-  authKody.set(kod, { email: sezeni.email, do: now + AUTH_KOD_PLATI_MS });
-  res.json({ ok: true, kod, platiDo: now + AUTH_KOD_PLATI_MS });
+  authKody.set(kod, { email, vydal: sezeni.email, do: now + AUTH_KOD_PLATI_MS });
+  res.json({ ok: true, kod, jmeno: authJmeno(email), platiDo: now + AUTH_KOD_PLATI_MS });
 });
 app.post('/api/auth/kod/pouzit', (req, res) => {
   if (!prihlaseniZapnute) return res.status(503).json({ error: 'Přihlášení není na serveru nastavené.' });
@@ -871,8 +891,8 @@ app.post('/api/auth/kod/pouzit', (req, res) => {
   authKody.delete(kod);
   unlockAttempts.delete(req.ip);
   authNastavCookie(res, authVydej(z.email));
-  addLog(`Přihlášení kódem: ${z.email} (další zařízení)`);
-  res.json({ ok: true, email: z.email });
+  addLog(`Přihlášení kódem: ${authJmeno(z.email)}` + (z.vydal !== z.email ? ` (kód vytvořil účet ${authJmeno(z.vydal)})` : ''));
+  res.json({ ok: true, email: z.email, kdo: authKdo(z.email) });
 });
 
 // ---------- SSE stream pro živé aktualizace ----------

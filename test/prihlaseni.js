@@ -145,5 +145,29 @@ function build(env = {}) {
     const k2 = await h.volej('POST', '/api/auth/kod', { cookie });
     check('hádání kódu zastaví limit pokusů', (await h.volej('POST', '/api/auth/kod/pouzit', { telo: { kod: k2.json.kod } })).kod, 429);
   }
+  nadpis('5) Kód pro každého z rodiny');
+  {
+    const h = build();
+    const c = e => 'solinator_prihlaseni=' + encodeURIComponent(h.api.authVydej(e));
+    const lukas = c('smogrovic@gmail.com'), miky = c('mikulas.smogrovic@icloud.com');
+    const kod = (cookie, kdo) => h.volej('POST', '/api/auth/kod', { cookie, telo: { kdo } });
+    const vysl = [];
+    for (const kdo of ['lukas', 'zuzka', 'miky', 'elenka']) {
+      const k = await kod(lukas, kdo), u = await h.volej('POST', '/api/auth/kod/pouzit', { telo: { kod: k.json.kod } });
+      vysl.push([k.json.jmeno, u.json.kdo, u.json.email.split('@')[0], h.api.authOver(decodeURIComponent(h.cookieZ(u).split('=')[1])).email === u.json.email].join(':'));
+    }
+    check('rodič vytvoří kód každému, zařízení se přihlásí pod ním', vysl.join(' '),
+      'Lukáš:lukas:smogrovic:true Zuzka:zuzka:zuzana.smogrovicova:true Miky:miky:mikulas.smogrovic:true Elenka:elenka:elena.smogrovicova:true');
+    check('  v logu je jméno', h.logy.slice(-1)[0], 'Přihlášení kódem: Elenka (kód vytvořil účet Lukáš)');
+    check('dítě kód rodiče ani sourozence nedostane', [(await kod(miky, 'lukas')).kod, (await kod(miky, 'zuzka')).kod, (await kod(miky, 'elenka')).kod].join(), '403,403,403');
+    check('  svůj ano', (await kod(miky, 'miky')).json.jmeno, 'Miky');
+    check('neznámé jméno ne', [(await kod(lukas, 'cizi')).kod, (await kod(lukas, 'constructor')).kod].join(), '403,403');
+    const st = async cookie => (await h.volej('GET', '/api/auth/stav', { cookie, hlavicky: { host: 'x' } })).json;
+    check('stav říká jméno a komu jde kód vytvořit', [(await st(lukas)).jmeno, (await st(lukas)).kodyPro.length, (await st(miky)).kodyPro.join()].join(' '), 'Lukáš 4 miky');
+    const j = build({ AUTH_EMAILY: 'lukas@neco.cz, zuzana@neco.cz' });
+    const jc = 'solinator_prihlaseni=' + encodeURIComponent(j.api.authVydej('lukas@neco.cz'));
+    check('jiné adresy v AUTH_EMAILY: pozná se podle začátku, nepovolené chybí',
+      (await j.volej('GET', '/api/auth/stav', { cookie: jc, hlavicky: { host: 'x' } })).json.kodyPro.join(), 'lukas,zuzka');
+  }
   konec();
 })();

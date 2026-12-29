@@ -277,6 +277,19 @@ setTimeout(async () => {
     check('zelená zástrčka u BMW jen s kabelem', ano + ' ' + k(), 'true false');
     wallboxData = pw; renderWallbox(); }
 
+  { // Kód pro přihlášení: každý z rodiny svůj
+    const pf = window.fetch, telo = [];
+    let pro = ['lukas', 'zuzka', 'miky', 'elenka'];
+    window.fetch = async (u, i) => ({ ok: true, status: 200, json: async () => String(u).includes('/auth/stav') ? { zapnuto: true, prihlasen: true, email: 'x@y.cz', jmeno: 'Lukáš', kodyPro: pro }
+      : String(u).endsWith('/auth/kod') ? (telo.push(JSON.parse(i.body).kdo), { ok: true, kod: '123456', jmeno: 'Miky', platiDo: Date.now() + 600000 }) : {} });
+    await prihlaseniNacti();
+    const vid = () => [...document.querySelectorAll('[data-kod-pro]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent).join();
+    check('kód pro přihlášení: čtyři jména', vid(), 'Lukáš,Zuzka,Miky,Elenka');
+    document.querySelector('[data-kod-pro="miky"]').click(); await pauza(50);
+    check('  kód je pro toho, na koho se klepne', telo.join() + ' ' + id('prihlaseniKod').textContent.startsWith('Miky123456'), 'miky true');
+    document.body.dataset.rezim = 'elenka'; check('  v dětském režimu jen svůj', vid(), 'Elenka'); document.body.dataset.rezim = 'full';
+    pro = ['miky']; await prihlaseniNacti(); check('  účet dítěte má jen svůj', vid(), 'Miky');
+    window.fetch = pf; clearInterval(prihlaseniKodTimer); id('prihlaseniKod').hidden = true; }
   R.push('\\nDětský režim');
   pouzijRezim('miky');
   check('dítě: jen svůj pokoj, na iPadu taky ve sloupcích', !!document.querySelector('.ob-sl') + ' ' + document.querySelectorAll('.blind-room').length, siroko + ' 1');

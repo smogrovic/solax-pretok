@@ -56,7 +56,7 @@ Po uložení se Render restartuje a přihlášení se zapne.
 - **iCloud (nebo jakýkoli e-mail):** zadej e-mail a klepni na **Poslat**. Odkaz z e-mailu otevři
   **na stejném zařízení**. Když se otevře jinde, appka si e-mail řekne znovu.
 - **Appka na ploše iPhonu nebo iPadu:** přihlas se jednou v Safari, nebo na jiném zařízení.
-  Pak v té appce otevři **Log/Nastavení → Přihlášení → Kód pro další zařízení** a v appce
+  Pak v té appce otevři **Log/Nastavení → Přihlášení** (klepnout na jméno toho, kdo se přihlašuje) a v appce
   na ploše zadej 6 číslic.
 
 Účet mimo seznam appka odmítne s hláškou, že nemá přístup. Odmítnutí se zapíše do logu.

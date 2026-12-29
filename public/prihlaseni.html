@@ -54,7 +54,7 @@
     <input id="kod" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" aria-label="Šestimístný kód">
     <button type="submit">Přihlásit</button>
   </form>
-  <div class="napoveda">Kód vytvoříš v přihlášené appce: Log/Nastavení → Přihlášení → Kód pro další zařízení.
+  <div class="napoveda">Kód vytvoříš v přihlášené appce: Log/Nastavení → Přihlášení, klepnutím na své jméno.
     Hodí se pro appku na ploše iPhonu — odkaz z e-mailu se otevře v Safari, ne v ní.</div>
   <div class="zprava" id="zprava" role="status"></div>
 </main>
@@ -91,7 +91,8 @@
     const kod = document.getElementById('kod').value.replace(/\D/g, '');
     if (kod.length !== 6) return zprava('Kód má 6 číslic.', true);
     zprava('Ověřuji…');
-    try { await posli('api/auth/kod/pouzit', { kod }); hotovo(); }
+    // Kód patří jednomu z rodiny — appka se na zařízení rovnou otevře v jeho režimu
+    try { const d = await posli('api/auth/kod/pouzit', { kod }); if (d.kdo) uloz('rezimApky', d.kdo); hotovo(); }
     catch (err) { zprava(err.message, true); }
   });
 

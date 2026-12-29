@@ -83,6 +83,8 @@
   Lukáš a Zuzka jsou plná appka (`rezimApky = 'full'`, profil v `rezimProfil` / `body[data-profil]`):
   Lukáš na telefonu otevře appku vždy na Auta/Wallbox (i po 5 min na pozadí), Zuzka nevidí v
   Log/Nastavení třídu `.ne-zuzka` (log, záloha, analýza, velikost, kamery, BMW pole, logika, zkratky).
+- **Kód pro přihlášení má každý svůj** (přání uživatele 29. 12. 2026, `AUTH_OSOBY`, Log/Nastavení → Přihlášení): Lukáš, Zuzka, Miky, Elenka. Rodič vytvoří
+  komukoli, dítě jen sobě (hlídá server). Zařízení se přihlásí pod účtem dané osoby a appka se otevře v jejím režimu, v logu je jméno.
 - **Nabíjení k analýze** (`state.wbNabijeni`, od 17. 12. 2026 i podrobnosti jen v `/api/analyza`):
   auto (vw/i5), proc, nabijeloMin, prumW, venkuC, baterieC, rezimyMin, kwhDoBaterie, ucinnost, krivka, podleRezimu (slunce / domácí baterie / síť
   v GREEN, ECO, FAST; v létě vyhodnotit, jak se GREEN a ECO doopravdy chovají).
