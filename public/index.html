@@ -3509,13 +3509,14 @@
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
     [data-vzhled="obloha"] .kal-podkres{display:flex;position:absolute;inset:0 0 auto;height:20.8%;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.2);white-space:nowrap;}
-    .kal-podkres b{font-size:54px;line-height:1;font-weight:700;letter-spacing:-.03em;} .kal-podkres span{font-size:23px;font-weight:600;margin-top:4px;}
+    .kal-podkres b{font-size:42px;line-height:1;font-weight:700;letter-spacing:-.03em;} .kal-podkres span{font-size:18px;font-weight:600;margin-top:4px;}
     [data-vzhled="obloha"] .kal-podkres.dnes{color:rgba(255,178,92,.38);}
     /* Teď doma: jeden řádek pod kalendářem, kalendář se o něj zmenší (přání uživatele 31. 12. 2026) */
-    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:8px;padding:8px;margin:10px 0 0;border-radius:20px;}
-    [data-vzhled="obloha"] #kalTed .ted-dl{flex:1 1 0;max-width:calc((100% - 16px) / 3);padding:6px 11px;border-radius:13px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
-    [data-vzhled="obloha"] #kalTed.hodne .ted-dl{display:block;position:relative;padding:6px 9px;}
-    [data-vzhled="obloha"] #kalTed.hodne .ted-dl i{position:absolute;right:7px;top:7px;font-size:13px;line-height:1;}
+    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:7px;padding:5px;margin:10px 0 0;border-radius:17px;}
+    [data-vzhled="obloha"] #kalTed .ted-dl{flex:1 1 0;max-width:calc((100% - 14px) / 3);padding:3px 11px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
+    [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;} [data-vzhled="obloha"] #kalTed .ted-dl i{font-size:19px;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl{display:block;position:relative;padding:3px 9px;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl i{position:absolute;right:7px;top:5px;font-size:13px;line-height:1;}
     [data-vzhled="obloha"] #kalTed.hodne .ted-dl b{font-size:13px;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
@@ -19621,7 +19622,8 @@ let kalPrehledZap = false;       // místo denního pohledu přehled 14 dní
 // s tím, co je vidět na telefonu, často míjí.
 // Vzhled Obloha: plné světlé barvy s tmavým písmem (vybraný návrh)
 const KAL_BARVY = OBLOHA ? {
-  'family': '#7ee0a5', 'miki': '#ffc078', 'elenka': '#c9b2ff', 'zuzka': '#f5a3d3', 'zuzka škola': '#ffc2cf',
+  // Family žlutá, Miki zelená (přání uživatele 31. 12. 2026); jméno Mikyho kalendáře může být psané různě
+  'family': '#ffe066', 'miki': '#8bdc68', 'miky': '#8bdc68', 'mikuláš': '#8bdc68', 'mikulas': '#8bdc68', 'elenka': '#c9b2ff', 'zuzka': '#f5a3d3', 'zuzka škola': '#ffc2cf',
   'lukáš': '#a9d0ff', 'lukas': '#a9d0ff', 'flying': '#8fbdff'
 } : {
   'family': '#ffd60a',

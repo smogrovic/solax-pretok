@@ -14692,6 +14692,9 @@ function kalUdalosti(texty, od, doKdy, kal = {}) {
 function kalDenOd(od, i) {
   return kalZacatek(od + i * 86400000 + 12 * 3600000);
 }
+// AVLB (pohotovost k dispozici) se v Lukášově sloupci neukazuje — přání uživatele 31. 12. 2026.
+// V iCloudu zůstává, jen se nedostane do appky. Cesta do práce se počítá předtím.
+const kalSkryta = u => u.kalendar === 'Lukáš' && /\bAVLB\b/i.test(u.nazev || '');
 function kalDoDnu(udalosti, od) {
   const dny = [];
   for (let i = 0; i < KAL_DNU; i++) {
@@ -14849,7 +14852,7 @@ async function pollKalendar() {
       }
     }
     state.calendar = {
-      days: kalDoDnu(vse, od),
+      days: kalDoDnu(vse.filter(u => !kalSkryta(u)), od),
       kalendare: kalendare.map(k => ({ nazev: k.nazev, barva: k.barva })),
       // Kam jde přidat událost: všechny kalendáře, i ty slité do jiného sloupce
       kalendareZapis: vsechny.map(k => ({ nazev: k.nazev, barva: k.barva })),

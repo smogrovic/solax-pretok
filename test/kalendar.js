@@ -26,7 +26,7 @@ function build({ odpovedi = [], duty = '', icloud = false } = {}) {
   const api = new Function('state', 'app', 'requireAuth', 'addLog', 'broadcast',
     'scheduleEvery', 'pragueDateString', 'fetch', 'Buffer',
     CODE + '\n; return { xmlTagy, xmlTag, xmlText, maVevent, absUrl, icsRozbal, icsRadek,'
-         + ' icsUdalosti, icsCas, zonaNaMs, kalRozvin, kalUdalosti, kalDoDnu, kalZacatek,'
+         + ' icsUdalosti, icsCas, zonaNaMs, kalRozvin, kalUdalosti, kalDoDnu, kalSkryta, kalZacatek,'
          + ' calendarPayload, kalStahni, kalDotazTelo, jeKalendarUdalosti, kalObjev,'
          + ' kalSerad, pollKalendar, KAL_PORADI, KAL_DNU, KAL_POLL_MS, cestyPlan, cestySynchronizuj, cestaIcs };'
   )(
@@ -325,6 +325,7 @@ nadpis('5) Skládání do dnů');
   check('  a časovaná za ní', dny[1].udalosti[1].nazev, 'Oběd');
 }
 {
+  check('AVLB se neukáže jen u Lukáše', [['Lukáš', 'AVLB'], ['Lukáš', 'avlb 06:00'], ['Lukáš', 'PRG-HRG'], ['Zuzka', 'AVLB']].map(([kalendar, nazev]) => api.kalSkryta({ kalendar, nazev })).join(), 'true,true,false,false');
   const dny = api.kalDoDnu([], api.kalZacatek(Date.UTC(2026, 8, 14, 12)));
   check('bez událostí jsou dny prázdné', dny.every(d => d.udalosti.length === 0), true);
   check('  ale pořád jich je čtrnáct', dny.length, 14);
