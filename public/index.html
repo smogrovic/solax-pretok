@@ -3506,6 +3506,9 @@
     [data-vzhled="obloha"] .kal-wx .kal-den-telo > .kal-mrizka{grid-column:1;grid-row:3;}
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
+    /* Kalendář vyplní celý displej až k dolnímu okraji; tlačítka (+ Událost, Přehled, Aktualizovat) jsou celá pod ním, tahem nahoru (přání uživatele 31. 12. 2026) */
+    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 8px);}
+    [data-vzhled="obloha"] .kal-den-pohled ~ .kal-pata{margin-top:16px;}
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
     [data-vzhled="obloha"] .kal-podkres{display:flex;position:absolute;inset:0 0 auto;height:20.8%;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.2);white-space:nowrap;}
@@ -20364,6 +20367,15 @@ const kalNextBtn = document.getElementById('kalNext');
 if (kalPrevBtn) kalPrevBtn.addEventListener('click', () => kalPrehod(-1));
 if (kalNextBtn) kalNextBtn.addEventListener('click', () => kalPrehod(1));
 // Klik na datum je skok na dnešek — po prolistování týdne kratší než šestkrát šipka
+// Klepnutí na časy vlevo = zpátky na dnešek (přání uživatele 31. 12. 2026), i po posunutí k tlačítkům dole
+if (kalMrizkaEl) kalMrizkaEl.addEventListener('click', e => {
+  if (!e.target.closest('.kal-osa, .kal-hlava-prazdna, .kal-cely-popis')) return;
+  if (kalPanelEl) kalPanelEl.scrollTop = 0;
+  if (kalDenIndex === 0) return;
+  kalDenIndex = 0;
+  renderKalDen();
+  kalOzivMrizku('kal-den-zpet');
+});
 if (kalDenNazevEl) kalDenNazevEl.addEventListener('keydown', e => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); kalDenNazevEl.click(); }
 });
@@ -21030,6 +21042,7 @@ function ipadSaunaIndex() {
 
 // Výchozí kalendář = dnes a zítra: bez Přehledu, bez otevřeného detailu
 function kalNaDnesek() {
+  if (kalPanelEl) kalPanelEl.scrollTop = 0;      // od tlačítek dole zpátky na kalendář
   kalWx = null;
   if (kalPrehledZap) kalPrehledPrepni(false);
   kalDetailZavri();
@@ -21037,7 +21050,7 @@ function kalNaDnesek() {
   if (kalDenIndex !== vychozi) { kalDenIndex = vychozi; renderKalDen(); }
 }
 function kalJeNaDnesku() {
-  return kalDenIndex === kalVychoziDen() && kalWx === null && !kalPrehledZap && !(kalDetailEl && !kalDetailEl.hidden);
+  return kalDenIndex === kalVychoziDen() && kalWx === null && !(kalPanelEl && kalPanelEl.scrollTop > 4) && !kalPrehledZap && !(kalDetailEl && !kalDetailEl.hidden);
 }
 
 function ipadVychozi(now = Date.now()) {
@@ -21068,10 +21081,21 @@ function ipadKontrola(now = Date.now()) {
   if (!ipadJeVychozi(now)) ipadVychozi(now);
 }
 
+// Prolistovaný kalendář se na dnešek vrátí už po 2 minutách klidu (přání uživatele 31. 12. 2026);
+// z jiných stránek na kalendář až po KAL_VYCHOZI_MS. Rozepsaná nová událost se nezavře.
+const KAL_DNESEK_MS = 2 * 60 * 1000;
+let kalDnesekTimer = null;
+function kalDnesekVrat() {
+  const nova = document.getElementById('kalNova');
+  if (!kalPanelEl || kalPanelEl.hidden || kalJeNaDnesku() || (nova && !nova.hidden)) return;
+  kalNaDnesek();
+}
 function kalNaplanujNavrat() {
   clearTimeout(kalNavratTimer);
+  clearTimeout(kalDnesekTimer);
   ipadDotekAt = Date.now();
   if (!naIpadu()) return;   // telefon hlídá ipadKontrola po minutě
+  kalDnesekTimer = setTimeout(() => bezpecne(kalDnesekVrat), KAL_DNESEK_MS);
   // Kontrola se opakuje i při spuštění: mezitím se mohlo otočit okno
   kalNavratTimer = setTimeout(() => ipadVychozi(), KAL_VYCHOZI_MS);
 }

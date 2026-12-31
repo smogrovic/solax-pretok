@@ -325,7 +325,7 @@ nadpis('5) Skládání do dnů');
   check('  a časovaná za ní', dny[1].udalosti[1].nazev, 'Oběd');
 }
 {
-  check('AVLB se neukáže jen u Lukáše', [['Lukáš', 'AVLB'], ['Lukáš', 'avlb 06:00'], ['Lukáš', 'PRG-HRG'], ['Zuzka', 'AVLB']].map(([kalendar, nazev]) => api.kalSkryta({ kalendar, nazev })).join(), 'true,true,false,false');
+  check('AVLB, TRNG, CONF, A14 a A28 se neukážou jen u Lukáše', [['Lukáš', 'AVLB'], ['Lukáš', 'avlb 06:00'], ['Lukáš', 'TRNG'], ['Lukáš', 'CONF 9:00'], ['Lukáš', 'A14'], ['Lukáš', 'A28'], ['Lukáš', 'PRG-HRG'], ['Lukáš', 'A140 let'], ['Lukáš', 'CBT'], ['Zuzka', 'AVLB']].map(([kalendar, nazev]) => api.kalSkryta({ kalendar, nazev })).join(), 'true,true,true,true,true,true,false,false,false,false');
   const dny = api.kalDoDnu([], api.kalZacatek(Date.UTC(2026, 8, 14, 12)));
   check('bez událostí jsou dny prázdné', dny.every(d => d.udalosti.length === 0), true);
   check('  ale pořád jich je čtrnáct', dny.length, 14);
