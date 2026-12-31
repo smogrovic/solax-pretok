@@ -36,7 +36,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
                    'Data, notifikace, časovače', 'Oběhové čerpadlo', 'Rozvrh žaluzií', 'Nejsme doma'])
     check('je tam ' + s, sekce.some(x => x.startsWith(s)), 'true');
   // Po zjednodušení jen to, jak se to chová — žádné zdůvodňování na pozadí
-  check('odrážek je nejvýš 67', li.length <= 67, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu; 26. 12. celá logika wallboxu na přání uživatele (+5); 28. 12. ráno podle služeb a pohyb na kamerách (+4)
+  check('odrážek je nejvýš 68', li.length <= 68, 'true');   // 53 + čerpadlo (1 v Nejsme doma, 3 v programu) + zkratky iPhonu; 26. 12. celá logika wallboxu na přání uživatele (+5); 28. 12. ráno podle služeb a pohyb na kamerách (+4); 31. 12. čas Solinátoru podle vody (+1)
   // Přepínač automatiky a Nejsme doma nahoře, nákupní seznam až úplně dole
   check('nahoře Obecné, Nejsme doma, čerpadlo, Zima', sekce.slice(0, 4).join(' | '), 'Obecné | Nejsme doma | Tepelné čerpadlo (program) | Zima');
   const karty = [...page.querySelectorAll(':scope > .page > .card')];

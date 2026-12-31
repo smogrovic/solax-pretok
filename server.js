@@ -5960,6 +5960,7 @@ function analyzaNavod() {
     'MĚSÍCE (`spotreba.mesice`): měsíční tabulka spotřeby v kWh (stejná jako stránka Spotřeba). Do 10/2026 ručně vedená, pak se skládá sama. pracky = pračka + sušička (export z appky Shelly do 13. 12. 2026, pak z počítadla v měřáku), odečtené ze zbytku domu (`zbytek`). klima = klimatizace (kWh, Comfort Cloud; klimaTopeni = z toho topení), taky odečtené ze zbytku.',
     'SAUNA (`sauna`): `zaznamy` = každé nahřívání (start, teplota venku a v sauně na začátku, cíl, časy dosažení prahů 60/70/80 °C a cíle v `prahy`, vítr, srážky), `model` = vzorec náběhu, se kterým appka počítá (pevný; přefitovat jen, když analýza ukáže lepší), `analyza` = saunování s náběhem, energií (kWh, z toho VT), cenou a průměry. Úkol: sedí odhad náběhu na skutečnost (podle venkovní teploty, větru, startovní teploty)? Kolik stojí saunování a co ho prodražuje?',
     'BAZÉN (`bazen`, od 18. 12. 2026): `dny` = každý den solinatorMin = kolik minut běžel Solinátor (elektrolýza soli → chlor), filtraceMin = relé Bazén (filtrace), solinatorCilMin = denní cíl Solinátoru podle automatiky, solinatorPct = ručně nastavený výkon Solinátoru (%) platný ten den, vodaC / vodaMinC / vodaMaxC = teplota vody, venkuMinC / venkuMaxC = venku, otevrenoMin = kolik minut bylo zastřešení bazénu otevřené (rozpoznáno z kamery každých 5 min; null = ještě se nerozpoznávalo); poslední den s neuplny = dnešek. `zapisy` = ruční měření (t v ms UTC, ph, cl = volný chlor mg/l, solPct = nové nastavení Solinátoru %). Hodinově je v `zaznamy` bazenC a bazenW. Úkol: navrhnout nastavení Solinátoru (% a hodiny) podle teploty vody a používání, aby chlor a pH držely v normě (pH 7,0–7,4, volný chlor 0,5–1,5 mg/l). Chlor ubývá hlavně UV zářením (slunce na otevřenou hladinu), teplem vody a koupáním — proto otevrenoMin, vodaMaxC a venkuMaxC. objemM3 = objem vody v bazénu (dávky pH+/pH− a chloru počítej na něj), denTydne 1 = pondělí … 7 = neděle (o víkendu bývá bazén otevřený déle). Po hodinách je v `zaznamy` navíc solinatorZap / filtraceZap = podíl hodiny, kdy běžel Solinátor / filtrace, krytOtevreno = podíl hodiny s otevřeným zastřešením (0–1). Úkoly: (1) najít, kolik minut Solinátoru je potřeba na den podle teploty vody, venkovního maxima, oblačnosti a minut otevřeno; (2) predikce na další dny podle předpovědi počasí a dne v týdnu; (3) doporučit změnu nastavení Solinátoru (%) a případnou úpravu pH s dávkou pro objemM3.',
+    'BAZÉN – RADY A UČENÍ (od 31. 12. 2026): appka po zápisu radí a sama upravuje čas Solinátoru. V `bazen.dny` davkaMin = plné minuty (minuty × % platné v tu chvíli), upravaMin = o kolik appka ten den změnila cíl proti základu (1 h + 1 h nad 20 °C + 1 h nad 25 °C). V `zapisy` davkaDnes / solDnes / otevDnes = plné minuty, minuty Solinátoru a minuty otevřeno od půlnoci do zápisu; zRady = změna %, kterou uživatel potvrdil. `rady`: typ pct (z → na %), ph (g přípravku), info; stav ceka / hotovo (uživatel POTVRDIL, kdy = čas) / odmitnuto / neprovedeno (přišlo další měření bez potvrzení) / jinak (nastaveno = skutečné %). % platí vždy až od potvrzení. `upravyCasu` = každá změna času (min, byloMin, zakladMin = bez úpravy, clOdhad, clMereno, pct, potrebaH, důvod). `uceni`: p = [výroba mg/l za plnou hodinu, úbytek chloru za den (podíl) vždy, na 10 °C vody nad 20, na hodinu otevření, na 10 °C venku nad 20], vychozi = začátek, mereni = z kolika dvojic, chyba / chybaVychozi = průměrná chyba odhadu chloru mg/l. Úkol: odhaduje naučený model líp než výchozí, nejsou meze úpravy (1 h, od 8 dvojic 2 h) těsné, neplete něco, co model nezná (chlor přidaný ručně, déšť, hodně koupání)?',
     'NABÍJENÍ AUTA (`nabijeni`, od 13. 12. 2026): `nabijeni` = každé nabíjení z wallboxu (od/do v ms UTC, kwh, pvWh = ze slunce/baterie zdarma, ntWh / vtWh = ze sítě v nízkém / vysokém tarifu, maxW, cenaKc, `hod` = totéž po hodinách pražského času [pv, nt, vt] Wh). Ze sítě je jen menší z odběru ze sítě a výkonu wallboxu. `cenik` = Kč/kWh vč. distribuce a DPH bez stálých plateb, hdoNt = hodiny nízkého tarifu. Úkol: kdy nabíjet nejlevněji (FVE, NT, kolik jde zbytečně ve VT). Od 17. 12. 2026 navíc: auto (vw = VW Multivan plug-in, i5 = BMW i5), proc = proč automatika nabíjela (zima-nt, cesta = kvůli cestě do práce, leto-fve, leto-eco = slunce ten den nestačí, leto-min, rucne; do 23. 12. 2026 i hned; od 23. 12. 2026 končí nabíjení limit v autě, ne appka), nabijeloMin = minuty skutečného nabíjení (od–do zahrnuje pauzy), prumW = průměrný výkon, venkuC = průměrná venkovní teplota, baterieC = teplota baterie auta (jen když ji auto posílá), rezimyMin = minuty v režimech wallboxu, podleRezimu (od 24. 12. 2026) = pro každý režim z čeho se nabíjelo: slunceWh, baterieWh = z domácí baterie, sitWh, min = minuty nabíjení, minW = nejnižší výkon, prebytekW = průměrný přebytek FVE bez auta (záporný = dům bral víc, než střecha dávala). Úkol: bere si auto v GREEN a ECO z domácí baterie nebo ze sítě a od jakého přebytku GREEN jede?kwhDoBaterie = (socDo − socOd) × kapacita, ucinnost = kwhDoBaterie / kwh, krivka = [minuta od začátku, W, baterie %] po 5 min. Úkol navíc: rychlost a účinnost nabíjení podle teploty a stavu baterie, zpomalování ke konci.',
     'AUTA (`auta`, od 23. 12. 2026): všechno, co auta posílají — i5 = BMW i5, vw = VW Multivan (plug-in hybrid). U každého `pole` = seznam údajů (nazev, jednotka, ted = poslední hodnota, zmereno = kdy, ms UTC) a `rady` = změny [čas ms UTC, pořadí v `pole` od 0, nová hodnota]; mezi řádky platí poslední hodnota, číslo je nejvýš jednou za 10 minut. Názvy u BMW jsou z BMW CarData bez začátku „vehicle.“ (…batteryManagement.header = baterie v %). `zpravyDny` = kolikrát se auto ten den ozvalo: i5 = samo auto (stream), i5Dotaz = dotaz serveru, vw = nová data z cloudu VW. Hodinově v `zaznamy`: i5Soc, i5Km, i5DojezdKm, i5BaterieC, vwSoc (%), vwPalivoPct, vwElDojezdKm, vwDojezdKm, vwKm. Poloha se nesbírá. Úkol: spotřeba i5 a VW na 100 km podle teploty, ztráta baterie stáním, kdy se jezdí a kolik nabíjet.',
     'ŽROUTI V DOMĚ (`dum`): `dny` = každý den spotřeba domu bez aut a bazénu rozdělená na změřené části (kWh): bojleryKwh, saunaKwh, prackyKwh, obehKwh (oběhové čerpadlo), tvKwh, svetlaKwh, topeniKwh a vodaKwh (tepelné čerpadlo z Comfort Cloudu), klimaKwh = klimatizace, zbytekKwh = co zůstalo neměřené; topeniCekanoKwh = kolik topení odpovídá venkovní teplotě (kontrola), nocMinW = nejnižší hodina mezi 1. a 5. (stálý odběr + případně TČ). `po5min` (od 25. 12. 2026, 60 dní) = { d, w: 288 hodnot po 5 minutách od půlnoci, W zaokrouhlené na 10, null = nevíme }, dům bez aut, bazénu a všeho s vlastním měřákem, ale S tepelným čerpadlem. obehW, tvW a svetlaW jsou od 25. 12. 2026 i hodinově v `zaznamy`. Úkol: najít největší neměřené žrouty — stálý odběr (lednice, mrazák, síť, čerpadla), opakované cykly, večerní vaření, skoky podle velikosti a hodiny; navrhnout, co změřit zásuvkou.',
@@ -5983,7 +5984,8 @@ function analyzaPayload(now = Date.now()) {
     nabijeni: nabijeniPayload(NAB_MAX, true),
     bazen: { objemM3: typeof BAZEN_OBJEM_M3 !== 'undefined' ? BAZEN_OBJEM_M3 : null, dny: [...(state.bazenDny || []),
       ...(state.bazenDnes ? [{ ...bazenDen(state.bazenDnes.d, state.runtime && state.runtime.ms), neuplny: true }] : [])],
-      zapisy: kopie(state.bazenZapisy) },
+      zapisy: kopie(state.bazenZapisy), rady: kopie(state.bazenRady), upravyCasu: kopie(state.bazenUpravy),
+      uceni: typeof bazenModel === 'function' ? { vychozi: BAZEN_VYCHOZI, ...bazenModel() } : null },
     auta: typeof autaExport === 'function' ? autaExport() : null,
     dum: { dny: dumDny(), po5min: kopie(state.dum5) },
     zaznamy: topeniExportZaznamy()
@@ -6084,7 +6086,8 @@ function analyzaKratce(p, now = Date.now()) {
     spotreba: { ...p.spotreba, mesice: analyzaTabulka(p.spotreba.mesice) },
     dny: Object.fromEntries(Object.entries(p.dny).map(([k, a]) => [k, po(a, od60)])),
     nabijeni: { ...p.nabijeni, nabijeni: nab.map(({ krivka, ...o }, i) => analyzaZaokr(krivka && i >= nab.length - 10 ? { ...o, krivka } : o)) },
-    bazen: { ...p.bazen, dny: po(p.bazen.dny, od60), zapisy: analyzaTabulka(p.bazen.zapisy) },
+    bazen: { ...p.bazen, dny: po(p.bazen.dny, od60), zapisy: analyzaTabulka(p.bazen.zapisy.slice(-120)),
+      rady: analyzaTabulka((p.bazen.rady || []).slice(-60)), upravyCasu: analyzaTabulka((p.bazen.upravyCasu || []).slice(-60).map(({ klic, model, ...o }) => o)) },
     auta: p.auta ? { i5: auto(p.auta.i5), vw: auto(p.auta.vw), zpravyDny: po(p.auta.zpravyDny, od14) } : null,
     dum: { dny: po(p.dum.dny, od60), po5min: p.dum.po5min.filter(r => r.d >= od14).map(r => r.d + ': ' + r.w.map(v => (v === null ? '' : v)).join(',')) }
   };
@@ -7206,7 +7209,7 @@ function fmtDur(ms) {
 // Kolik má solinátor dnes celkem odběhnout. boostMs může být i záporný (tlačítko −1 h
 // ubírá i ze základu a přirážky), pod nulu ale cíl nikdy nejde.
 function solinatorRawTargetMs() {
-  return SOLINATOR_BASE_MS + state.solinator.bonusMs + state.solinator.boostMs;
+  return SOLINATOR_BASE_MS + state.solinator.bonusMs + (state.solinator.upravaMs || 0) + state.solinator.boostMs;
 }
 function solinatorTargetMs() {
   return Math.max(0, solinatorRawTargetMs());
@@ -7294,14 +7297,18 @@ function solinatorRollDay(today) {
   state.solinator.bonusTempC = null;
   state.solinator.bonusSrc = null;
   state.solinator.bonusFloored = false;
+  state.solinator.upravaMs = 0;      // úprava podle vody se počítá každý den znovu (bazenUpravCas)
+  state.solinator.upravaDuvod = null;
 }
 
 // Zimní přelom dne: den se jen přepíše, nic se nepřenáší a nikde se o tom nepíše.
 // Po návratu ze zimy tak solinátor začíná s čistým štítem.
 function solinatorFreezeDay(today) {
   const s = state.solinator;
-  if (s.date === today && !s.bonusMs && !s.boostMs && !s.carryMs) return;
+  if (s.date === today && !s.bonusMs && !s.boostMs && !s.carryMs && !s.upravaMs) return;
   s.date = today;
+  s.upravaMs = 0;
+  s.upravaDuvod = null;
   s.bonusMs = 0;
   s.bonusTempC = null;
   s.bonusSrc = null;
@@ -7338,9 +7345,13 @@ function solinatorPlan() {
 
   // Zákaz platný ještě zítra v poledne = zítra se neběží vůbec
   const disabled = state.solinator.disabledUntil > now - minutesIn + hoursMs(24 + SOLINATOR_START_HOUR);
-  const targetMs = disabled ? 0 : Math.max(0, SOLINATOR_BASE_MS + (bonusMs || 0) + carryMs);
+  const zitra = pragueDateString(now + hoursMs(24));
+  const voda = typeof bazenPotreba === 'function' && !isWinter()
+    ? bazenPotreba({ datum: zitra, venkuMax: maxTempC, zakladMs: SOLINATOR_BASE_MS + (bonusMs || 0), now }) : null;
+  const upravaMs = voda ? voda.ms : 0;
+  const targetMs = disabled ? 0 : Math.max(0, SOLINATOR_BASE_MS + (bonusMs || 0) + upravaMs + carryMs);
 
-  return { date: pragueDateString(now + hoursMs(24)), targetMs, bonusMs, carryMs, maxTempC, disabled };
+  return { date: zitra, targetMs, bonusMs, upravaMs, carryMs, maxTempC, disabled };
 }
 
 // ---------- Korekce prahů podle předpovědi výroby (Infigy SP_FORECAST_PV) ----------
@@ -8009,7 +8020,7 @@ function applyTempBonus(weather) {
     // Math.min proti současné přirážce: kdyby odběhnutý čas cíl přerostl, vyšlo by dno
     // nad ni a přirážku by to omylem ZVEDLO. Při ran = 0 neomezuje nic — jinak by velké
     // záporné ubrání (cíl je stejně 0) vyrobilo nesmyslné dno.
-    const dno = ran > 0 ? ran - SOLINATOR_BASE_MS - state.solinator.boostMs : -Infinity;
+    const dno = ran > 0 ? ran - SOLINATOR_BASE_MS - (state.solinator.upravaMs || 0) - state.solinator.boostMs : -Infinity;
     next = Math.max(next, Math.min(state.solinator.bonusMs, dno));
   }
   if (next === state.solinator.bonusMs) return;
@@ -8056,6 +8067,7 @@ async function runSolinatorAutomation(now, prague, weather) {
   // odhad na zítřek se mají znát od rána, ne až od poledne.
   await refreshForecast();
   applyTempBonus(weather);
+  bazenUpravCas(now);            // podle pH/chloru, teplot a otevřeného zastřešení
   broadcastSolinator();
 
   // −1d/−2d: úplně zakázáno (ať klesne chlor) — rozpočet se ten den vůbec neřeší
@@ -12089,6 +12101,7 @@ function bazenVzorek(now = Date.now()) {
     state.bazenDnes = { d, vN: 0, vSum: 0, vMin: null, vMax: null, tMin: null, tMax: null };
   }
   const x = state.bazenDnes;
+  if (typeof bazenDavkaPricti === 'function') bazenDavkaPricti(now);
   const pt = state.poolTemp;
   if (pt && typeof pt.c === 'number' && typeof pt.at === 'number' && now - pt.at <= 2 * 3600000) {
     x.vN++; x.vSum += pt.c;
@@ -12124,6 +12137,9 @@ function bazenDen(datum, ms, kdy = Date.now()) {
     filtraceMin: min(ms && ms.pool),
     solinatorCilMin: typeof solinatorTargetMs === 'function' ? Math.round(solinatorTargetMs() / 60000) : null,
     solinatorPct: bazenSolinatorPct(kdy),
+    // Plné minuty = minuty × % platné v tu chvíli (null = běžel a % nikdo nezapsal); úprava času podle vody
+    davkaMin: x && x.bezPct ? null : x && typeof x.davka === 'number' ? Math.round(x.davka * 10) / 10 : min(ms && ms.solinator) === 0 ? 0 : null,
+    upravaMin: Math.round(((state.solinator && state.solinator.upravaMs) || 0) / 60000),
     vodaC: x && x.vN ? r(x.vSum / x.vN) : null, vodaMinC: r(x && x.vMin), vodaMaxC: r(x && x.vMax),
     venkuMinC: r(x && x.tMin), venkuMaxC: r(x && x.tMax),
     // Zastřešení otevřené (z kamery); null = rozpoznání ještě neběží
@@ -12141,7 +12157,8 @@ function zapisBazenDen(datum, ms) {
 }
 
 function bazenPayload() {
-  return { zapisy: state.bazenZapisy.slice(-10), solPct: bazenSolinatorPct(), kryt:typeof krytPayload === 'function' ? krytPayload() : null };
+  return { zapisy: state.bazenZapisy.slice(-10), solPct: bazenSolinatorPct(), kryt:typeof krytPayload === 'function' ? krytPayload() : null,
+    ...(typeof bazenRadyPayload === 'function' ? bazenRadyPayload() : {}) };
 }
 
 // Ruční zápis: pH, volný chlor (mg/l) a nastavení Solinátoru (%). Stačí vyplnit cokoli.
@@ -12159,17 +12176,280 @@ app.post('/api/bazen/zapis', (req, res) => {
   }
   if (z.ph === null && z.cl === null && z.solPct === null) return res.status(400).json({ error: 'Vyplň aspoň jednu hodnotu.' });
   for (const k of ['ph', 'cl', 'solPct']) if (z[k] === null) delete z[k];
+  if (typeof bazenStavDnes === 'function') Object.assign(z, bazenStavDnes(z.t));   // před zápisem: dnešek dosud patří starému %
   state.bazenZapisy.push(z);
   if (state.bazenZapisy.length > BAZEN_ZAPISU_MAX) state.bazenZapisy = state.bazenZapisy.slice(-BAZEN_ZAPISU_MAX);
   const txt = [z.ph !== undefined && `pH ${z.ph}`, z.cl !== undefined && `Cl ${z.cl} mg/l`,
     z.solPct !== undefined && `Solinátor ${z.solPct} %`].filter(Boolean).join(', ');
   addLog(`Bazén: zapsáno ${txt}`);
+  if (typeof bazenPoZapisu === 'function') bazenPoZapisu(z, z.t);
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   broadcast('bazen', bazenPayload());
   res.json(bazenPayload());
 });
 app.get('/api/bazen', (req, res) => {
   if (!requireAuth(req, res)) return;
+  res.json(bazenPayload());
+});
+
+// ---------- Bazén: rady a učení ----------
+// Zadání uživatele 31. 12. 2026. Po zápisu pH a chloru appka poradí (% na Solinátoru, pH dávkou)
+// a sama upraví dnešní čas Solinátoru. Změnu % a pH dělá člověk → v appce ji potvrdí; dokud
+// nepotvrdí, počítá se se starým %.
+//
+// Model: za den Cl nového = Cl + vyroba·D − Cl·(zaklad + teplo + otevreno + venku), kde
+//   D = „plné hodiny" = hodiny Solinátoru × % / 100. Pět čísel (BAZEN_VYCHOZI) začíná odhadem, který
+//   dá zhruba dosavadní 1–3 h denně, a z dvojic měření se samo opravuje (nejmenší čtverce
+//   přitažené k výchozím hodnotám). Meze úpravy času jsou pevné a s počtem měření se rozšíří.
+const BAZEN_CL_MIN = 0.5, BAZEN_CL_MAX = 1, BAZEN_CL_CIL = 0.8;   // volný chlor mg/l
+const BAZEN_CL_STOP = 2, BAZEN_CL_NEKOUPAT = 3;                   // nad 2 Solinátor ten den nejede
+const BAZEN_PH_MIN = 7, BAZEN_PH_MAX = 7.4, BAZEN_PH_CIL = 7.2;
+// Běžné granuláty: 100 g na 10 m³ posune pH zhruba o 0,1. Jiný přípravek → proměnná prostředí.
+const BAZEN_PH_G_NA_M3 = Number(process.env.BAZEN_PH_G_NA_M3) || 10;
+const BAZEN_PH_NAJEDNOU = 0.3;
+const BAZEN_MERENI_PLATI_MS = 5 * 86400000;      // starší měření už čas neřídí
+const BAZEN_UCENI_OD = 8;                        // od kolika dvojic měření smí úprava až 2 h
+const BAZEN_UPRAVA_MS = [1 * 3600000, 2 * 3600000], BAZEN_KROK_MS = 15 * 60000;
+//                       výroba mg/l za plnou hodinu; úbytek za den: vždy, na 10 °C vody nad 20, na hodinu otevření, na 10 °C venku nad 20
+const BAZEN_VYCHOZI = [0.35,0.25, 0.15, 0.05, 0.1];
+if (!Array.isArray(state.bazenRady)) state.bazenRady = [];
+if (!Array.isArray(state.bazenUpravy)) state.bazenUpravy = [];
+
+const bazenNad20 = c => (typeof c === 'number' ? Math.max(0, c - 20) / 10 : 0);
+const bazenCastDne = t => { const p = pragueTime(t); return (p.hour + p.minute / 60) / 24; };
+const bazenCesky = v => String(Math.round(v * 100) / 100).replace('.', ',');
+// Plné minuty Solinátoru za dnešek: přírůstek běhu × právě nastavené %
+function bazenDavkaPricti(now = Date.now()) {
+  const x = state.bazenDnes, ms = state.runtime && state.runtime.ms && state.runtime.ms.solinator;
+  if (!x || !state.runtime || state.runtime.date !== x.d || typeof ms !== 'number') return;
+  const pct = bazenSolinatorPct(now), bylo = x.solMs || 0;
+  if (ms <= bylo) return;
+  if (pct === null) x.bezPct = true;
+  else x.davka = (x.davka || 0) + (ms - bylo) / 60000 * pct / 100;
+  x.solMs = ms;
+}
+// Stav dneška ve chvíli měření, ať se den mezi dvě měření rozdělí přesně
+function bazenStavDnes(now = Date.now()) {
+  bazenDavkaPricti(now);
+  const x = state.bazenDnes && state.bazenDnes.d === pragueDateString(now) ? state.bazenDnes : {};
+  return { davkaDnes: Math.round((x.davka || 0) * 10) / 10, solDnes: Math.round((x.solMs || 0) / 60000), otevDnes: Math.round(x.otevrenoMin || 0) };
+}
+const bazenDalsiDen = d => new Date(Date.parse(d + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
+// Co se dělo od okamžiku a (zápis) do b (zápis, nebo { t, konecDne }). null = chybí den nebo nastavené %
+function bazenUsek(a, b, mapa) {
+  const dny = [], d1 = pragueDateString(b.t);
+  for (let d = pragueDateString(a.t), i = 0; d <= d1; d = bazenDalsiDen(d), i++) {
+    if (i > 20) return null;
+    const r = mapa.get(d);
+    if (!r) return null;
+    const davka = typeof r.davkaMin === 'number' ? r.davkaMin
+      : r.solinatorMin === 0 ? 0 : typeof r.solinatorPct === 'number' && typeof r.solinatorMin === 'number' ? r.solinatorMin * r.solinatorPct / 100 : null;
+    if (davka === null) return null;
+    const od = i === 0 ? bazenCastDne(a.t) : 0, po = d === d1 && !b.konecDne ? bazenCastDne(b.t) : 1, cast = Math.max(0, po - od);
+    const kus = (celkem, klic) => Math.max(0, (d === d1 && !b.konecDne ? (typeof b[klic] === 'number' ? b[klic] : celkem * po) : celkem)
+      - (i === 0 ? (typeof a[klic] === 'number' ? a[klic] : celkem * od) : 0));
+    dny.push({ davkaH: kus(davka, 'davkaDnes') / 60, otevH: kus(r.otevrenoMin || 0, 'otevDnes') / 60, dnu: cast,
+      teplo: cast * bazenNad20(typeof r.vodaC === 'number' ? r.vodaC : r.venkuMaxC), venku: cast * bazenNad20(r.venkuMaxC) });
+  }
+  return dny;
+}
+const bazenUbytek = (m, s) => m[1] * s.dnu + m[2] * s.teplo + m[3] * s.otevH + m[4] * s.venku;
+// Den po dni: chlor ubývá úměrně tomu, kolik ho je, a výroba se rozloží do celého dne
+const bazenPo = (m, cl, dny) => dny.reduce((c, s) => {
+  const u = bazenUbytek(m, s), zbude = Math.exp(-u);
+  return c * zbude + m[0] * s.davkaH * (u > 1e-6 ? (1 - zbude) / u : 1);
+}, cl);
+function bazenMapaDnu() {
+  const mapa = new Map((state.bazenDny || []).map(x => [x.d, x]));
+  if (state.bazenDnes) mapa.set(state.bazenDnes.d, bazenDen(state.bazenDnes.d, state.runtime && state.runtime.date === state.bazenDnes.d ? state.runtime.ms : null));
+  return mapa;
+}
+// Soustava A·x = b (Gauss s výběrem prvku)
+function bazenSoustava(A, b) {
+  const n = b.length, M = A.map((r, i) => [...r, b[i]]);
+  for (let i = 0; i < n; i++) {
+    let p = i;
+    for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+// Naučený model ze všech dvojic po sobě jdoucích měření chloru (posledních 60, mezera půl dne až 8 dní)
+let bazenModelCache = { klic: '', model: null };
+function bazenModel() {
+  const mer = state.bazenZapisy.filter(z => typeof z.cl === 'number');
+  const klic = mer.length + ':' + (mer.length ? mer[mer.length - 1].t : 0) + ':' + (state.bazenDny || []).length;
+  if (bazenModelCache.klic === klic) return bazenModelCache.model;
+  const mapa = bazenMapaDnu(), radky = [];
+  let a = null;
+  for (const b of mer) {
+    if (!a || b.t - a.t < 12 * 3600000) { a = b; continue; }     // dvě měření krátce po sobě: platí novější
+    const s = b.t - a.t <= 8 * 86400000 ? bazenUsek(a, b, mapa) : null;
+    // Skok, který Solinátor udělat nemohl (chlor nasypaný ručně), se neučí
+    if (s && b.cl - bazenPo(BAZEN_VYCHOZI, a.cl, s) <= 2) radky.push({ a, b, s });
+    a = b;
+  }
+  const uc = radky.slice(-60), w = 1 / (0.25 * 0.25);           // chyba měření ~0,25 mg/l
+  // Gauss–Newton: kousek po kousku k nejmenší chybě, tah k výchozím hodnotám drží čísla rozumná
+  let p = [...BAZEN_VYCHOZI];
+  for (let krok = 0; krok < 12 && uc.length; krok++) {
+    const A = p.map((_, i) => p.map((__, j) => (i === j ? 1 / (0.6 * BAZEN_VYCHOZI[i]) ** 2 : 0)));
+    const v = p.map((x, i) => (BAZEN_VYCHOZI[i] - x) * A[i][i]);
+    for (const r of uc) {
+      const f = bazenPo(p, r.a.cl, r.s), g = p.map((x, i) => (bazenPo(p.map((y, j) => (j === i ? y * 1.001 : y)), r.a.cl, r.s) - f) / (x * 0.001));
+      for (let i = 0; i < p.length; i++) { v[i] += w * g[i] * (r.b.cl - f); for (let j = 0; j < p.length; j++) A[i][j] += w * g[i] * g[j]; }
+    }
+    const zmena = bazenSoustava(A, v);
+    p = p.map((x, i) => Math.min(3 * BAZEN_VYCHOZI[i], Math.max(0.3 * BAZEN_VYCHOZI[i], x + zmena[i])));
+  }
+  p = p.map(x => Math.round(x * 10000) / 10000);
+  const chyba = m => (uc.length ? Math.round(uc.reduce((q, r) => q + Math.abs(r.b.cl - bazenPo(m, r.a.cl, r.s)), 0) / uc.length * 100) / 100 : null);
+  const model = { p, mereni: uc.length, chyba: chyba(p), chybaVychozi: chyba(BAZEN_VYCHOZI) };
+  bazenModelCache = { klic, model };
+  return model;
+}
+// Jak dlouho bývá otevřeno (průměr stejného druhu dne — víkend / všední — z posledních tří týdnů)
+function bazenOtevrenoCekano(datum) {
+  const vikend = d => [0, 6].includes(new Date(d + 'T12:00:00Z').getUTCDay());
+  const dny = (state.bazenDny || []).slice(-21).filter(x => typeof x.otevrenoMin === 'number' && x.d < datum);
+  const stejne = dny.filter(x => vikend(x.d) === vikend(datum)), z = stejne.length >= 2 ? stejne : dny;
+  return z.length ? z.reduce((q, x) => q + x.otevrenoMin, 0) / z.length : 0;
+}
+// Kolik má Solinátor den běžet a o kolik to je jinak než základ + přirážka za teplotu.
+// null = nemá se z čeho počítat (zima, staré měření, neznámé nebo nulové %)
+function bazenPotreba({ datum = pragueDateString(), venkuMax = null, zakladMs, now = Date.now() }) {
+  if (isWinter()) return null;
+  const pct = bazenSolinatorPct(now);
+  const z = [...state.bazenZapisy].reverse().find(x => typeof x.cl === 'number');
+  if (!z || !(pct > 0) || now - z.t > BAZEN_MERENI_PLATI_MS) return null;
+  const { p: m, mereni } = bazenModel(), mapa = bazenMapaDnu(), dnes = pragueDateString(now), merenoDnes = pragueDateString(z.t) === datum;
+  let cl = z.cl;
+  if (!merenoDnes) {
+    // Odhad na začátek dne: od měření do poslední půlnoci (u zítřka jako by dnešek dojel na cíl)
+    const vcera = pragueDateString(now - 86400000);
+    if (datum > dnes) cl = (cl + BAZEN_CL_CIL) / 2;
+    else {
+      const s = pragueDateString(z.t) <= vcera ? bazenUsek(z, { t: Date.parse(vcera + 'T12:00:00Z'), konecDne: true }, mapa) : null;
+      if (!s) return null;
+      cl = bazenPo(m, cl, s);
+    }
+  }
+  const x = datum === dnes ? mapa.get(dnes) || {} : {};
+  const voda = typeof x.vodaC === 'number' ? x.vodaC : state.poolTemp && typeof state.poolTemp.c === 'number' ? state.poolTemp.c : venkuMax;
+  const otevreno = Math.max(bazenOtevrenoCekano(datum), x.otevrenoMin || 0);
+  const od = merenoDnes ? bazenCastDne(z.t) : 0, cast = 1 - od;
+  const den = (podil, otevMin) => ({ dnu: podil, teplo: podil * bazenNad20(voda), otevH: otevMin / 60, venku: podil * bazenNad20(venkuMax) });
+  const drzet = BAZEN_CL_CIL * bazenUbytek(m, den(1, otevreno)) / m[0];                     // plné hodiny, aby chlor zůstal na cíli
+  const zbytek = BAZEN_CL_CIL * bazenUbytek(m, den(cast, Math.max(0, otevreno - (merenoDnes ? z.otevDnes || 0 : 0)))) / m[0];
+  const srovnat = (BAZEN_CL_CIL - cl) * (cl < BAZEN_CL_MIN ? 1 : 0.5);      // nízký chlor hned, jinak napůl dnes a napůl zítra
+  const hodin = Math.max(0, (merenoDnes ? (z.solDnes || 0) / 60 : 0) + (zbytek + srovnat / m[0]) * 100 / pct);
+  const strop = BAZEN_UPRAVA_MS[mereni >= BAZEN_UCENI_OD ? 1 : 0];
+  let ms = Math.max(-strop, Math.min(strop, hodin * 3600000 - zakladMs));
+  if (cl > BAZEN_CL_MAX) ms = Math.min(0, ms);          // vysoký chlor čas vždycky ubírá, nízký nikdy
+  if (cl < BAZEN_CL_MIN) ms = Math.max(0, ms);
+  if (cl >= BAZEN_CL_STOP) ms = -zakladMs;
+  ms = Math.max(-zakladMs, Math.round(ms / BAZEN_KROK_MS) * BAZEN_KROK_MS);
+  return { ms, cl: Math.round(cl * 100) / 100, merenoCl: z.cl, merenoKdy: z.t, pct, hodin: Math.round(hodin * 100) / 100,
+    drzetH: Math.round(drzet * 100 / pct * 100) / 100, plnychH: drzet, stropMs: strop, vodaC: typeof voda === 'number' ? Math.round(voda * 10) / 10 : null,
+    venkuC: typeof venkuMax === 'number' ? Math.round(venkuMax) : null, otevrenoMin: Math.round(otevreno), mereni };
+}
+const bazenDuvod = r => [`chlor ${r.cl === r.merenoCl ? '' : '~'}${bazenCesky(r.cl)} mg/l`, r.vodaC !== null && `voda ${bazenCesky(r.vodaC)} °C`,
+  r.venkuC !== null && `venku až ${r.venkuC} °C`, r.otevrenoMin >= 30 && `otevřeno ~${bazenCesky(Math.round(r.otevrenoMin / 30) / 2)} h`].filter(Boolean).join(', ');
+// Dnešní úprava času. Přepočítá se s každým cyklem, ale mění se jen po novém zápisu, nový den,
+// nebo když by se lišila aspoň o půl hodiny — a nikdy ne pod to, co už Solinátor odběhl.
+function bazenUpravCas(now = Date.now()) {
+  const s = state.solinator, d = pragueDateString(now), zaklad = SOLINATOR_BASE_MS + s.bonusMs;
+  bazenDavkaPricti(now);
+  const posl = state.bazenUpravy[state.bazenUpravy.length - 1];
+  const klic = d + ':' + state.bazenZapisy.length;
+  // Po nasazení se navazuje na poslední zapsanou úpravu dne, ať se nezapíše podruhé
+  if (s.upravaKlic === undefined && posl && posl.d === d) { s.upravaMs = posl.min * 60000; s.upravaDuvod = posl.duvod; s.upravaKlic = posl.klic; }
+  const r = bazenPotreba({ datum: d, venkuMax: typeof s.bonusTempC === 'number' ? s.bonusTempC : forecastTodayTemp(), zakladMs: zaklad, now });
+  const bylo = s.upravaMs || 0;
+  let ms = r ? r.ms : 0;
+  const ran = solinatorRanMs();
+  if (ms < bylo && ran > 0) ms = Math.max(ms, Math.min(bylo, ran - zaklad - s.boostMs));
+  if (s.upravaKlic === klic && Math.abs(ms - bylo) < 30 * 60000) return;
+  s.upravaKlic = klic;
+  s.upravaMs = ms;
+  s.upravaDuvod = r ? bazenDuvod(r) : null;
+  if (!r || (ms === bylo && !(posl && posl.d !== d))) return;
+  if (!ms && !bylo) return;
+  state.bazenUpravy.push({ t: now, d, klic, min: Math.round(ms / 60000), byloMin: Math.round(bylo / 60000), zakladMin: Math.round(zaklad / 60000), duvod: s.upravaDuvod,
+    clOdhad: r.cl, clMereno: r.merenoCl, pct: r.pct, potrebaH: r.hodin, vodaC: r.vodaC, venkuC: r.venkuC, otevrenoMin: r.otevrenoMin, mereni: r.mereni, model: bazenModel().p });
+  state.bazenUpravy = state.bazenUpravy.slice(-600);
+  addLog(`Solinátor: podle vody dnes ${ms ? `${ms > 0 ? '+' : '−'}${fmtDur(Math.abs(ms))}` : 'beze změny'} (${s.upravaDuvod})`);
+}
+function bazenRadaPridej(r, now) { state.bazenRady.push({ id: now.toString(36) + state.bazenRady.length, t: now, stav: 'ceka', ...r }); }
+// Po zápisu: uzavřít staré rady a z nového měření udělat nové
+function bazenPoZapisu(z, now = Date.now()) {
+  if (isWinter()) return;
+  bazenCasHned(now);
+  // Nastavené % zapsané ručně v kartě vyřídí i čekající radu
+  if (typeof z.solPct === 'number') for (const r of state.bazenRady) if (r.stav === 'ceka' && r.typ === 'pct') { r.stav = z.solPct === r.na ? 'hotovo' : 'jinak'; r.kdy = now; r.nastaveno = z.solPct; }
+  if (typeof z.cl === 'number' || typeof z.ph === 'number') {
+    for (const r of state.bazenRady) if (r.stav === 'ceka' && (r.typ === 'pct' ? typeof z.cl === 'number' : r.typ === 'ph' ? typeof z.ph === 'number' : true)) { r.stav = 'neprovedeno'; r.kdy = now; }
+  }
+  if (typeof z.ph === 'number' && (z.ph < BAZEN_PH_MIN || z.ph > BAZEN_PH_MAX)) {
+    const dolu = z.ph > BAZEN_PH_MAX, o = Math.min(BAZEN_PH_NAJEDNOU, Math.round(Math.abs(z.ph - BAZEN_PH_CIL) * 10) / 10);
+    const g = Math.round(o * 10 * BAZEN_PH_G_NA_M3 * BAZEN_OBJEM_M3 / 50) * 50;
+    bazenRadaPridej({ typ: 'ph', smer: dolu ? 'minus' : 'plus', g, z: z.ph,
+      text: `pH ${bazenCesky(z.ph)} je ${dolu ? 'vysoké' : 'nízké'}: přidej asi ${g} g pH ${dolu ? 'minus' : 'plus'} (granulát, dávku ověř na obalu) a za 6 h změř znovu.` }, now);
+  }
+  if (typeof z.cl === 'number') {
+    const pct = bazenSolinatorPct(now), s = state.solinator, zaklad = SOLINATOR_BASE_MS + s.bonusMs;
+    const r = bazenPotreba({ venkuMax: typeof s.bonusTempC === 'number' ? s.bonusTempC : forecastTodayTemp(), zakladMs: zaklad, now });
+    if (z.cl >= BAZEN_CL_STOP) bazenRadaPridej({ typ: 'info', text: `Chlor ${bazenCesky(z.cl)} mg/l je vysoko: Solinátor dnes už dál nepojede.${z.cl >= BAZEN_CL_NEKOUPAT ? ' Nekoupat se, dokud neklesne pod 3.' : ''} Změř zítra znovu.` }, now);
+    if (!(pct > 0)) bazenRadaPridej({ typ: 'info', text: 'Zapiš, kolik % je na Solinátoru nastaveno. Bez toho čas podle chloru upravit nejde.' }, now);
+    else if (r) {
+      // % se mění, až když by sám čas nestačil: na udržení chloru je potřeba víc / míň, než kam smí úprava
+      const h = r.drzetH * 3600000, bezny = 2 * 3600000;
+      let na = pct;
+      if (h > Math.max(zaklad, bezny) + r.stropMs) na = Math.min(100, Math.ceil(r.plnychH / (Math.max(zaklad, bezny) / 3600000) * 10) * 10);
+      else if (h < 0.5 * 3600000 && z.cl > BAZEN_CL_MIN) na = Math.max(10, Math.ceil(r.plnychH / (zaklad / 3600000) * 10) * 10);
+      if (na !== pct && (na > pct) === (h > zaklad)) bazenRadaPridej({ typ: 'pct', z: pct, na, text: `Nastav Solinátor z ${pct} % na ${na} %.` }, now);
+      else if (pct === 100 && h > 6 * 3600000) bazenRadaPridej({ typ: 'info', text: 'Solinátor na 100 % nestačí. Přidej chlor ručně a zkontroluj sůl a celu.' }, now);
+    }
+  }
+  if (!state.bazenRady.some(r => r.t === now) && (typeof z.cl === 'number' || typeof z.ph === 'number')) {
+    const mimo = typeof z.cl === 'number' && (z.cl < BAZEN_CL_MIN || z.cl > BAZEN_CL_MAX), u = state.solinator.upravaMs || 0;
+    bazenRadaPridej({ typ: 'info', text: mimo ? `Chlor ${bazenCesky(z.cl)} mg/l je ${z.cl < BAZEN_CL_MIN ? 'nízko' : 'výš'}: ${u ? `Solinátor dnes pojede o ${fmtDur(Math.abs(u))} ${u > 0 ? 'déle' : 'míň'}` : 'dnešní čas Solinátoru na to stačí'}, ty nedělej nic.`
+      : 'Voda je v pořádku, nedělej nic.' }, now);
+  }
+  state.bazenRady = state.bazenRady.slice(-400);
+}
+// Upravit čas hned (jinak s dalším cyklem automatiky). Vypnutí / zapnutí si řídí rozpočet.
+function bazenCasHned(now = Date.now()) {
+  if (isWinter() || state.solinator.date !== pragueDateString(now)) return;
+  bazenUpravCas(now);
+  broadcastSolinator();
+}
+// Co ukázat v kartě: rady, které čekají, a k nim informace z posledního zápisu
+function bazenRadyPayload(now = Date.now()) {
+  if (isWinter()) return { rady: [], uceni: null };
+  const m = bazenModel();
+  return { rady: state.bazenRady.filter(r => r.stav === 'ceka' && now - r.t < BAZEN_MERENI_PLATI_MS).map(({ id, typ, text, t }) => ({ id, typ, text, t })),
+    uceni: { mereni: m.mereni, od: BAZEN_UCENI_OD, chyba: m.chyba } };
+}
+app.post('/api/bazen/rada', (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const b = req.body || {}, r = state.bazenRady.find(x => x.id === b.id && x.stav === 'ceka');
+  if (!r || typeof b.hotovo !== 'boolean') return res.status(400).json({ error: 'Tahle rada už neplatí.' });
+  const now = Date.now();
+  if (b.hotovo && r.typ === 'pct') {
+    const stav = bazenStavDnes(now);      // co už dnes odběhlo, patří starému %
+    r.stav = 'hotovo';
+    state.bazenZapisy.push({ t: now, solPct: r.na, zRady: r.id, ...stav });
+    addLog(`Bazén: Solinátor nastaven z ${r.z} % na ${r.na} % (potvrzeno)`);
+    bazenCasHned(now);
+  } else {
+    r.stav = r.typ === 'info' || b.hotovo ? 'hotovo' : 'odmitnuto';
+    if (r.typ !== 'info') addLog(`Bazén: ${r.typ === 'ph' ? `pH ${r.smer} ${r.g} g` : `Solinátor na ${r.na} %`} — ${b.hotovo ? 'přidáno (potvrzeno)' : 'neuděláno'}`);
+  }
+  r.kdy = now;
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+  broadcast('bazen', bazenPayload());
   res.json(bazenPayload());
 });
 
@@ -18937,6 +19217,8 @@ function storeSnapshot() {
     // Bazén: denní řada, ruční zápisy vody (pH, Cl, Solinátor %) a rozběhnutý dnešek
     bazenDny: state.bazenDny || [],
     bazenZapisy: state.bazenZapisy || [],
+    bazenRady: state.bazenRady || [],
+    bazenUpravy: state.bazenUpravy || [],
     bazenDnes: state.bazenDnes || null,
     bazenKryt: state.bazenKryt || null,
     bazenKrytVzorky: state.bazenKrytVzorky || [],
@@ -19079,6 +19361,12 @@ function storeApplyPrimo(p) {
     const ma = new Set((state.bazenZapisy || []).map(x => x.t));
     state.bazenZapisy = [...p.bazenZapisy.filter(x => x && Number.isFinite(x.t) && !ma.has(x.t)), ...(state.bazenZapisy || [])]
       .sort((a, b) => a.t - b.t).slice(-1000);
+  }
+  // Rady a úpravy času: co server po startu přidal, zůstane za tím ze zálohy
+  for (const k of ['bazenRady', 'bazenUpravy']) {
+    if (!Array.isArray(p[k])) continue;
+    const ma = new Set((state[k] || []).map(x => x.t));
+    state[k] = [...p[k].filter(x => x && Number.isFinite(x.t) && !ma.has(x.t)), ...(state[k] || [])].sort((a, b) => a.t - b.t).slice(-600);
   }
   if (Array.isArray(p.bazenKrytVzorky) && !(state.bazenKrytVzorky || []).length) {
     // Jen vzorky z aktuální verze (výřez) — starší z celého záběru by rozpoznání mátly

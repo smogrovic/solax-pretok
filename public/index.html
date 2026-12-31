@@ -2891,6 +2891,9 @@
     background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23888' stroke-width='2'/%3E%3C/svg%3E");
     background-repeat:no-repeat;background-position:right 10px center;}
   #bazenVodaKarta .sek-btn{width:100%;}
+  #bazenRady{width:100%;display:flex;flex-direction:column;gap:8px;} #bazenRady:not(:empty){margin-top:8px;}
+  .bazen-rada{border-radius:14px;padding:11px 13px;background:rgba(var(--ink),0.08);font-size:15px;font-weight:600;line-height:1.35;text-align:left;}
+  .bazen-rada div{display:flex;gap:8px;margin-top:9px;}
   .kryt-radek{display:flex;align-items:center;gap:10px;width:100%;font-size:16px;}
   .kryt-tecka{width:14px;height:14px;border-radius:50%;background:#9aa0a6;flex:0 0 14px;}
   .kryt-tecka.otevreno{background:#2f9bd6;box-shadow:0 0 0 4px rgba(47,155,214,.2);}
@@ -3239,11 +3242,11 @@
   [data-vzhled="obloha"] .node-label{font-size:14px;font-weight:400;}
   /* Teď: výroba nahoře přes celou šířku, pod ní zbytek 2 × 3 (přání uživatele) */
   [data-vzhled="obloha"] .node.full{grid-column:auto;} [data-vzhled="obloha"] .node:has(#fveValue){grid-column:1 / -1;align-items:center;text-align:center;}
-  [data-vzhled="obloha"] #fveValue{font-size:42px;font-weight:700;}
+  [data-vzhled="obloha"] #fveValue{font-size:calc(42px * var(--fve-z, 1));font-weight:700;}
   /* Vedle výkonu dnešní výroba: stejná barva, ne tučně (přání uživatele 31. 12. 2026) */
   #fveDnes{display:none;}
-  [data-vzhled="obloha"] .fve-radek{order:-1;display:flex;justify-content:center;align-items:baseline;gap:16px;white-space:nowrap;}
-  [data-vzhled="obloha"] #fveDnes:not(:empty){display:block;font-size:30px;font-weight:400;color:var(--slunce);}
+  [data-vzhled="obloha"] .fve-radek{order:-1;width:100%;display:flex;justify-content:center;align-items:baseline;gap:calc(26px * var(--fve-z, 1));white-space:nowrap;}
+  [data-vzhled="obloha"] #fveDnes:not(:empty){display:block;font-size:calc(21px * var(--fve-z, 1));font-weight:400;color:var(--slunce);}
   [data-vzhled="obloha"] #fveValue{color:var(--slunce);} [data-vzhled="obloha"] #batteryValue{color:#7ff0ac;} [data-vzhled="obloha"] #feedinValue{color:var(--pretok-text);}
   [data-vzhled="obloha"] :is(.boiler-temp,.hp-temp,.sauna-power,.sek-baterie){font-size:29px;font-weight:300;letter-spacing:-.025em;}
   [data-vzhled="obloha"] .boiler-name{font-size:13.5px;}
@@ -4520,6 +4523,7 @@
           <label>Solinátor %<select id="bazenSol"><option value="">–</option><option value="0">0 %</option><option value="10">10 %</option><option value="20">20 %</option><option value="30">30 %</option><option value="40">40 %</option><option value="50">50 %</option><option value="60">60 %</option><option value="70">70 %</option><option value="80">80 %</option><option value="90">90 %</option><option value="100">100 %</option></select></label>
         </div>
         <button class="sek-btn" id="bazenZapsat" type="button">Zapsat</button>
+        <div id="bazenRady"></div>
         <div class="rezim-hint" id="bazenZapisy"></div>
       </div>
 
@@ -5099,6 +5103,7 @@
           <div class="logic-h">Solinátor — denní rozpočet hodin</div>
           <ul class="logic-list">
             <li><b>Cíl</b> = 1 h + 1 h nad 20 °C + 1 h nad 25 °C předpovědi, nejvýš <b>3 h</b>.</li>
+            <li>Po zápisu chloru se čas upraví až o <b>1 h</b> (od 8 měření <b>2 h</b>) podle teplot a zastřešení. Nad <b>2 mg/l</b> stojí.</li>
             <li>Okno <b>11:00</b> → hodina před západem. <b>Jede s bazénem</b>, nejpozději ve <b>13:00</b>.</li>
             <li><b>+1 h / −1 h</b> se sčítají (nejvýš 8 h), <b>−1 den</b> až na 3 dny.</li>
           </ul>
@@ -7122,7 +7127,7 @@ function renderSolinator() {
     txt = 'Vypnuto do ' + fmtSolTime(s.disabledUntil);
   } else {
     const boost = s.boostMs || 0;
-    const target = Math.max(0, 3600000 + (s.bonusMs || 0) + boost);
+    const target = Math.max(0, 3600000 + (s.bonusMs || 0) + (s.upravaMs || 0) + boost);
     const ran = (runtimeData && runtimeData.ms && runtimeData.ms.solinator) || 0;
     txt = `Dnes ${fmtSolDur(ran)} / ${fmtSolDur(target)}`;
     if (solinatorCatchup) txt += ' · po restartu čekám na dopočet z telefonu';
@@ -7149,6 +7154,7 @@ function renderSolinatorPlan() {
   parts.push(p.bonusMs === null || p.bonusMs === undefined
     ? 'bez předpovědi'
     : `teplo +${fmtSolDur(p.bonusMs)}`);
+  if (p.upravaMs) parts.push(`voda ${p.upravaMs < 0 ? '−' : '+'}${fmtSolDur(Math.abs(p.upravaMs))}`);
   solinatorPlanEl.textContent = `Zítra ~${fmtSolDur(p.targetMs)} · ${parts.join(' + ')}`;
 }
 
@@ -7202,6 +7208,7 @@ function renderSolinatorCalc() {
     row('Základ', hm(3600000), 'každý den');
     row('Přirážka za teplotu', noFc ? '?' : '+' + hm(p.bonusMs),
       noFc ? 'předpověď zatím není' : `z předpovědi ${Math.round(p.maxTempC)} °C`);
+    if (p.upravaMs) row('Úprava podle vody', sign(p.upravaMs), 'odhad');
     row('Přenos z dneška', sign(p.carryMs || 0),
       p.carryMs > 0 ? 'nevyužitý boost' : (p.carryMs < 0 ? 'dnes namačkáno ubrat' : 'nic se nepřenáší'));
     row('Cíl na zítřek', hm(p.targetMs), '', true);
@@ -7224,7 +7231,8 @@ function renderSolinatorCalc() {
   const cm = s.carryMs || 0;
   const carry = boost >= 0 ? Math.min(Math.max(cm, 0), boost) : Math.max(Math.min(cm, 0), boost);
   const manual = boost - carry;
-  const target = Math.max(0, 3600000 + bonus + boost);
+  const uprava = s.upravaMs || 0;
+  const target = Math.max(0, 3600000 + bonus + uprava + boost);
   const ran = (runtimeData && runtimeData.ms && runtimeData.ms.solinator) || 0;
 
   row('Základ', hm(3600000), 'každý den');
@@ -7239,12 +7247,15 @@ function renderSolinatorCalc() {
     : `${s.bonusSrc === 'now' ? 'naměřeno' : 'z předpovědi'} ${bt} °C`
       + (s.bonusFloored ? ' · drženo, už se odběhlo' : '');
   row('Přirážka za teplotu', '+' + hm(bonus), duvod);
+  row('Úprava podle vody', sign(uprava), s.upravaDuvod || 'bez čerstvého měření chloru a % Solinátoru');
   row('Boost tlačítky', sign(manual), manual ? 'mačkáno po hodině' : 'nemačkáno');
   row('Přeneseno ze včerejška', sign(carry),
     carry > 0 ? 'nevyužitý boost ze včerejška' : (carry < 0 ? 'včera namačkáno ubrat' : 'nic nezbylo'));
   row('Cíl na dnešek', hm(target), '', true);
   row('Odběhnuto', hm(ran));
   row('Zbývá', ran >= target ? 'hotovo' : hm(target - ran));
+  const uc = bazenData && bazenData.uceni;
+  if (uc) row('Učení z měření', String(uc.mereni), uc.mereni >= uc.od ? 'úprava smí až 2 h' : `úprava smí až 1 h, od ${uc.od} měření 2 h`);
   planRows();
 
   const foot = document.createElement('div');
@@ -11354,6 +11365,7 @@ if (document.getElementById('parkZpet')) {
 
 function renderBazenZapisy() {
   bezpecne(renderBazenKryt);
+  bezpecne(renderBazenRady);
   // Solinátor: předvolená poslední zapsaná hodnota (zaokrouhlená na desítky)
   const sel = document.getElementById('bazenSol');
   const posledni = bazenData && typeof bazenData.solPct === 'number' ? String(Math.round(bazenData.solPct / 10) * 10) : '';
@@ -11368,6 +11380,36 @@ function renderBazenZapisy() {
       x.solPct !== undefined && 'Solinátor ' + c(x.solPct) + ' %'].filter(Boolean).join(', ');
   });
   el.textContent = radky.length ? 'Naposledy: ' + radky.join(' · ') : 'Zatím nic nezapsáno. Stačí vyplnit, co zrovna víš.';
+}
+// Rady po zápisu. Co dělá člověk (% na Solinátoru, pH), se potvrzuje — teprve pak to platí i v datech
+function renderBazenRady() {
+  const el = document.getElementById('bazenRady');
+  if (!el) return;
+  el.replaceChildren(...((bazenData && bazenData.rady) || []).map(r => {
+    const k = termEl('div', 'bazen-rada', r.text), t = termEl('div');
+    const tl = (text, hotovo) => { const b = termEl('button', 'sek-btn', text); b.type = 'button'; b.addEventListener('click', () => bazenRadaPosli(r.id, hotovo, t)); t.appendChild(b); };
+    if (r.typ === 'pct') { tl('Nastaveno', true); tl('Neudělám', false); }
+    else if (r.typ === 'ph') { tl('Přidáno', true); tl('Neudělám', false); }
+    else tl('Rozumím', true);
+    k.appendChild(t);
+    return k;
+  }));
+}
+async function bazenRadaPosli(id, hotovo, tlacitka) {
+  for (const b of tlacitka.children) b.disabled = true;
+  try {
+    const res = await fetch('/api/bazen/rada', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken }, body: JSON.stringify({ id, hotovo }) });
+    const j = await res.json().catch(() => ({}));
+    if (res.status === 401) { setLocked(true); throw new Error(j.error || 'Ovládání je zamčené.'); }
+    if (!res.ok) throw new Error(j.error || 'Nepovedlo se.');
+    bazenData = j;
+    renderBazenZapisy();
+    errorEl.classList.remove('show');
+  } catch (err) {
+    errorEl.textContent = 'Bazén: ' + err.message;
+    errorEl.classList.add('show');
+    for (const b of tlacitka.children) b.disabled = false;
+  }
 }
 async function bazenZapis(btn) {
   const pole = { ph: 'bazenPh', cl: 'bazenCl', solPct: 'bazenSol' };
@@ -14912,10 +14954,20 @@ function drawSmoothPath(ctx, p) {
 const prodForecastEl = document.getElementById('prodForecast');
 const prodActualEl = document.getElementById('prodActual');
 function fmtKwh(v) { return typeof v === 'number' ? v.toFixed(1).replace('.', ',') + ' kWh' : '– kWh'; }
+// Výkon a dnešní výroba vedle sebe: když se dlouhá čísla (léto, úzký telefon) nevejdou, obě se zmenší
+function fveVejdi() {
+  const r = document.querySelector('.fve-radek');
+  if (!OBLOHA || !r || !r.clientWidth) return;
+  r.style.setProperty('--fve-z', 1);
+  const sirka = [...r.children].reduce((q, x) => q + x.offsetWidth, 0) + (r.lastElementChild.offsetWidth ? 26 : 0);
+  if (sirka > r.clientWidth) r.style.setProperty('--fve-z', Math.floor(r.clientWidth / sirka * 100) / 100);
+}
+window.addEventListener('resize', () => bezpecne(fveVejdi));
 function renderProduction() {
   if (prodForecastEl) prodForecastEl.textContent = fmtKwh(infigyData && typeof infigyData.forecastPv === 'number' ? infigyData.forecastPv : null);
   const dnes = lastSolaxData && lastSolaxData.yieldToday;
   document.getElementById('fveDnes').textContent = typeof dnes === 'number' ? fmtKwh(dnes) : '';
+  bezpecne(fveVejdi);
   if (prodActualEl) prodActualEl.textContent = fmtKwh(lastSolaxData && typeof lastSolaxData.yieldToday === 'number' ? lastSolaxData.yieldToday : null);
 }
 
@@ -15820,6 +15872,8 @@ function applySnapshot(snap) {
     bonusTempC: typeof serverSol.bonusTempC === 'number' ? serverSol.bonusTempC : null,
     bonusSrc: serverSol.bonusSrc || null,
     bonusFloored: !!serverSol.bonusFloored,
+    upravaMs: serverSol.upravaMs || 0,
+    upravaDuvod: serverSol.upravaDuvod || null,
     boostMs: serverSol.boostMs || 0,
     carryMs: serverSol.carryMs || 0,
     disabledUntil: serverSol.disabledUntil || 0

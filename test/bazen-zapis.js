@@ -3,7 +3,7 @@
 const { between, suite } = require('./zdroj');
 const { check, nadpis, konec } = suite('bazén');
 
-const CODE = between('// ---------- Bazén: denní řada a zápisy vody', '// ---------- Wallbox s BMW i5');
+const CODE = between('// ---------- Bazén: denní řada a zápisy vody', '// ---------- Bazén: rady a učení');
 
 function build() {
   const h = { state: { bazenDny: [], bazenZapisy: [] }, routy: {}, log: [], zpravy: [] };

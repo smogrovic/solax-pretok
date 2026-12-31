@@ -16,7 +16,7 @@ const check = (jmeno, got, want) => {
   R.push((ok ? '  OK   ' : 'CHYBA  ') + jmeno.padEnd(50) + ' → ' + got + (ok ? '' : '   (čekáno ' + want + ')'));
 };
 window.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) });
-setTimeout(() => {
+setTimeout(async () => {
  try {
   const T = Date.now(), MIN = 60000;
   const karta = document.getElementById('heatpumpCard');
@@ -191,6 +191,17 @@ setTimeout(() => {
   check('  poslední zápisy s čárkou', /Solinátor 60 %.*pH 7,2, Cl 1 mg\\/l/.test(document.getElementById('bazenZapisy').textContent), true);
   let poslano = null;
   window.fetch = async (url, opts) => { poslano = { url, body: JSON.parse(opts.body) }; return { ok: true, status: 200, json: async () => ({ zapisy: [] }) }; };
+  bazenData = { zapisy: [], rady: [{ id: 'a', typ: 'pct', text: 'Nastav Solinátor z 20 % na 40 %.' }, { id: 'b', typ: 'ph', text: 'pH' }, { id: 'c', typ: 'info', text: 'V pořádku' }] };
+  renderBazenZapisy();
+  const rady = [...document.querySelectorAll('#bazenRady .bazen-rada')];
+  check('rady s tlačítky na potvrzení', rady.map(r => [...r.querySelectorAll('button')].map(b => b.textContent).join('+')).join(' | '), 'Nastaveno+Neudělám | Přidáno+Neudělám | Rozumím');
+  rady[0].querySelector('button').click(); await new Promise(r => setTimeout(r, 50));
+  check('  Nastaveno se pošle a rada zmizí', poslano.url + ' ' + JSON.stringify(poslano.body) + ' ' + document.querySelectorAll('.bazen-rada').length, '/api/bazen/rada {"id":"a","hotovo":true} 0');
+  const psd = solinatorData, pam = autoModeData; autoModeData = 'summer';
+  bazenData = { zapisy: [], uceni: { mereni: 3, od: 8 } };
+  solinatorData = { bonusMs: 7200000, upravaMs: -2700000, upravaDuvod: 'chlor 1,3 mg/l', boostMs: 0 }; renderSolinatorCalc();
+  check('rozpis: úprava podle vody i cíl s ní', /Úprava podle vody chlor 1,3 mg\\/l−0:45/.test(solinatorCalcEl.textContent) + ' ' + /Cíl na dnešek\\s*2:15/.test(solinatorCalcEl.textContent), 'true true');
+  solinatorData = psd; autoModeData = pam; renderSolinatorCalc();
   document.getElementById('bazenPh').value = '7,1';
   document.getElementById('bazenZapsat').click();
   bazenData = { zapisy: [], kryt: { stav: 'otevreno', od: Date.now(), kdy: Date.now(), dnesMin: 75, kamera: true, vzorky: { otevreno: 2, zavreno: 3 } } };

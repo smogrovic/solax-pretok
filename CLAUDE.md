@@ -102,16 +102,12 @@
   solinatorZap, filtraceZap, krytOtevreno (podíl hodiny). Úkol do léta: z exportu odvodit potřebné
   minuty Solinátoru podle teploty / otevření / slunce, predikci podle předpovědi počasí a dne v týdnu
   (víkend = déle otevřeno) a dávat doporučení k % Solinátoru a úpravě pH (dávka na objem).
-- **Rady a učení k bazénu – zadání uživatele 31. 12. 2026, postavit před sezónou (jaro 2027), zatím NENÍ hotové:**
-  1. Po zápisu pH a Cl appka hned poradí, co udělat (změnit % na Solinátoru, upravit pH dávkou na 25 m³, nebo nic).
-  2. **Změnu % dělá uživatel ručně na přístroji** → u rady tlačítko, kterým potvrdí, že to nastavil (čas, z kolika na kolik).
-     Dokud nepotvrdí, platí v datech staré %. Potvrzení i nepotvrzené rady jdou do analýzy.
-  3. **Čas Solinátoru upravuje appka sama** podle pH/Cl, venkovní teploty, teploty vody a jak dlouho bylo otevřené zastřešení. Každou
-     úpravu vypsat do karty „Jak vyšel čas solinátoru“ (`solinatorCalc`) i do Logu a do analýzy (o kolik, proč, z jakých hodnot).
-  4. Postupně se to má **naučit samo** (na rozdíl od sauny, kde se nic samo neučí): napřed jen radit a sbírat, automaticky měnit
-     až s dost daty a v pevných mezích; vysoký chlor vždy čas ubírá.
-  5. Všechno do balíku k analýze (`analyzaPayload` i `analyzaKratce`, popsat v `analyzaNavod`).
-  Od uživatele ještě chybí: cílové rozmezí pH a Cl a čím upravuje pH (přípravek, síla).
+- **Rady a učení k bazénu** (zadání uživatele 31. 12. 2026, `bazenPoZapisu`, `bazenPotreba`, `bazenUpravCas`, `bazenModel`, test/bazen-rady.js; v zimním režimu mlčí): po zápisu pH a Cl
+  appka poradí (karta „Voda v bazénu“, `state.bazenRady`) a sama upraví dnešní čas Solinátoru. **% na Solinátoru a pH dělá uživatel** a potvrdí tlačítkem (Nastaveno / Přidáno);
+  do potvrzení platí v datech staré %. Úprava času (`solinator.upravaMs`) je v „Jak vyšel čas solinátoru“, v Logu a v `state.bazenUpravy`.
+  Model: výroba na plnou hodinu (hodina na 100 %) a úbytek podle teploty vody, venku a hodin otevření; začíná odhadem `BAZEN_VYCHOZI` a z dvojic měření se **učí sám** (na rozdíl od sauny).
+  Meze pevné: 1 h, od 8 dvojic 2 h; nad 1 mg/l jen ubírá, nad 2 stojí; měření platí 5 dní. Vše v `/api/analyza` → `bazen` (`rady`, `upravyCasu`, `uceni`). Cíl Cl 0,5–1 (0,8), pH 7,0–7,4.
+  Výchozí čísla jsou jen odhad: po prvních ~10 měřeních v létě ověřit `uceni.chyba`. Od uživatele chybí, čím upravuje pH (dávka = běžný granulát 10 g/m³ na 0,1; `BAZEN_PH_G_NA_M3`).
 - **VW ze zásuvky** (od 19. 12. 2026): Shelly Plug M Gen3 `VW_ZASUVKA_DEVICE_ID` (70af09fab148), druhá
   nabíječka VW. Měří (`pollPracky` → `state.vwZasuvka`, denní kWh `state.vwZasuvkaDny` z počítadla).
   Příkon se přičítá k autům (`autoW` v `updateRuntimes` → wbDays, hodiny24, měsíce 'wb') a odečítá z domu;
@@ -229,7 +225,7 @@
   Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): poslední 4 dny s FVE / NT / VT a Kč, ceník za kWh je jen u aut, po klepnutí stejné okno jako auta.
   Velké okno Teplota v pokojích ukazuje 7 dní (`/api/pokoje/tyden`, hodinové `zaznamy`), na stránce je půl dne.
   Velké okno Výkon a režimy ukazuje 48 h (`velkeOkno`), na stránce je 24 h; posouvání prstem v obou.
-  FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, vedle ní dnešní kWh stejnou barvou netučně (`#fveDnes`), pod tím zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
+  FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, vedle ní dnešní kWh stejnou barvou netučně a menší (21 px, `#fveDnes`), pod tím zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.
 - **Novinky 28. 12. 2026** (uživatel vybral z návrhů):
   - *Ráno podle služeb* (`nocniPrilet`, `cestaObeh`, `ticheRanoTik`, test/rano.js): po příletu mezi 0:00 a 5:00 se ložnice ráno neotevře; 30 min před Cestou do práce jede oběh i mimo rozvrh;
