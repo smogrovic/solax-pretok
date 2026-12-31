@@ -95,44 +95,23 @@ setTimeout(async () => {
   check('stránka roluje svisle sama', getComputedStyle(slides[0]).overflowY, 'auto');
   check('  a pás jen vodorovně', getComputedStyle(wrap).overflowY, 'hidden');
   check('přichytává se po stránkách', getComputedStyle(slides[0]).scrollSnapAlign, 'start');
-  R.push('\\n7) Když běží sauna, je výchozí Sauna uprostřed');
-  // Plynulé rolování headless nedojede — posun se provede hned
+  R.push('\\n7) Kalendář zůstává i při sauně');
   const plynule = wrap.scrollTo;
-  wrap.scrollTo = o => { wrap.scrollLeft = o.left; };
-  const viditelne = () => [...wrap.querySelectorAll('.slide:not([hidden])')];
-  const iSauna = viditelne().indexOf(document.getElementById('saunaSlide'));
-  const prvni = () => Math.round(wrap.scrollLeft / sirkaStranky());
+  wrap.scrollTo = o => { wrap.scrollLeft = o.left; };   // plynulé rolování headless nedojede
+  huumData = { enabled: true, statusCode: 231, heating: true, temperature: 60, targetTemperature: 80, fetchedAt: new Date().toISOString() };
   kalOtevri(true);
   ipadDotekAt = 0;
-  saunaTopilaAt = 0; saunaZapnutoData = null;
-  huumData = { enabled: true, statusCode: 231, heating: true, temperature: 60, targetTemperature: 80,
-               fetchedAt: new Date().toISOString() };
   renderHuum();
-  check('rozjetá sauna zavře kalendář', document.getElementById('kalPanel').hidden, true);
-  check('  a Sauna je prostřední ze tří', prvni() + 1, iSauna);
-  // Kdo na iPad sahá, tomu se nic nepřepíná
-  kalOtevri(true);
+  ipadKontrola();
+  check('rozjetá sauna kalendář nezavře', document.getElementById('kalPanel').hidden, false);
+  kalOtevri(false);
   ipadDotekAt = Date.now();
-  renderHuum();
-  check('pod rukama se nepřepíná', document.getElementById('kalPanel').hidden, false);
+  renderHuum(); ipadKontrola();
+  check('pod rukama se nepřepíná', document.getElementById('kalPanel').hidden, true);
   ipadDotekAt = 0;
-  // Dotopeno: 29 min po posledním topení pořád sauna, po 31 min kalendář
-  huumData = { ...huumData, heating: false, statusCode: 232, fetchedAt: new Date().toISOString() };
-  saunaTopilaAt = Date.now() - 29 * 60000;
-  renderHuum();
-  check('29 min po topení pořád Sauna', document.getElementById('kalPanel').hidden + ',' + (prvni() + 1), 'true,' + iSauna);
-  saunaTopilaAt = Date.now() - 31 * 60000;
   ipadKontrola();
-  check('po 31 min zase kalendář', document.getElementById('kalPanel').hidden, false);
-  // Po otevření appky se čas posledního topení vezme ze serveru
-  kalOtevri(true);
-  saunaTopilaAt = 0;
-  saunaZapnutoData = { od: Date.now() - 60 * 60000, naposledy: Date.now() - 10 * 60000 };
-  ipadKontrola();
-  check('poslední topení ze serveru (před 10 min) → Sauna', document.getElementById('kalPanel').hidden, true);
-  saunaZapnutoData = null;
-  ipadKontrola();
-  check('  bez něj kalendář', document.getElementById('kalPanel').hidden, false);
+  check('po klidu zpátky kalendář, i když sauna topí', document.getElementById('kalPanel').hidden, false);
+  huumData = null;
   // Otevřený recept z jídelníčku: iPad drží stránku, dokud se recept nezavře
   jidelnicekData = { tyden: '2026-11-02', vytvoreno: 1, nakup: [], kontrola: [], upozorneni: [], recepty: [{ kategorie: 'vecere', typ: 'pracovni', nazev: 'Test',
     vlastni: true, zdroj: null, porce: '5', cas: '', suroviny: [{ nazev: 'Rýže', mnozstvi: 300, jednotka: 'g' }], postup: ['Uvařit.'], vyziva: {}, stitky: [] }] };

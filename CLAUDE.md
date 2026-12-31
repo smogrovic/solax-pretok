@@ -82,7 +82,7 @@
   Tlačítko Full není — plná appka je Lukáš; uložené „full“ i neznámé se načte jako Lukáš.
   Lukáš a Zuzka jsou plná appka (`rezimApky = 'full'`, profil v `rezimProfil` / `body[data-profil]`):
   Výchozí stránka na telefonu (`VYCHOZI_STRANKA`, přání uživatele 29. 12. 2026): Lukáš Auta/Wallbox, Zuzka Recepty/Nákup; po otevření, po 5 min na pozadí i po 5 min bez doteku.
-  iPad (i na výšku a v dětském režimu) se vrací na kalendář, při běžící sauně na Saunu. Zuzka nevidí v
+  iPad (i na výšku a v dětském režimu) se vrací na kalendář, i při běžící sauně (přání uživatele 31. 12. 2026; kroužek sauny ukazuje, za jak dlouho bude nahřátá, `huumDohrati`). Zuzka nevidí v
   Log/Nastavení třídu `.ne-zuzka` (log, záloha, analýza, velikost, kamery, BMW pole, logika, zkratky).
 - **Kód pro přihlášení má každý svůj** (přání uživatele 29. 12. 2026, `AUTH_OSOBY`, Log/Nastavení → Přihlášení): Lukáš, Zuzka, Miky, Elenka. Rodič vytvoří
   komukoli, dítě jen sobě (hlídá server). Zařízení se přihlásí pod účtem dané osoby a appka se otevře v jejím režimu, v logu je jméno.

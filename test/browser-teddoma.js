@@ -16,7 +16,7 @@ window.fetch = async u => { dotazy.push(String(u)); return { ok: true, status: 2
 setTimeout(async () => {
  try {
   document.body.classList.remove('stav-z-minula');
-  huumTopiTed = false; saunaTopilaAt = 0; saunaZapnutoData = null; huumData = null; saunaData = null;
+  huumTopiTed = false; saunaZapnutoData = null; huumData = null; saunaData = null;
   R.push('1) V noci stejně jako ve dne');
   check('žádná noční obrazovka ani tlačítko', !document.getElementById('noc') && !document.getElementById('nocVolnoBtn') && typeof nocKontrola, 'undefined');
   bmwData = { pripojeno: true, ev: { stav: { socPct: 72 } } }; autoData = { kdy: 1, stav: { soc: 64 } };

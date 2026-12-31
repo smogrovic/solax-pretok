@@ -373,7 +373,7 @@
   .kruh svg{position:absolute;inset:6px 0 0;width:100%;height:calc(100% - 6px);display:block;}
   .kruh b{position:absolute;inset:8px 0 0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:400;letter-spacing:-.02em;}
   .kruh small{font-size:14px;font-weight:500;letter-spacing:0;margin:9px 0 0 3px;}
-  .kruh span{font-size:13px;opacity:.9;white-space:nowrap;} .kruh span.topi{color:#ffb088;font-weight:600;opacity:1;}
+  .kruh span{font-size:13px;opacity:.9;white-space:pre;} .kruh span.topi{color:#ffb088;font-weight:600;opacity:1;}
   .kal-kamera{border:0;padding:0;margin:0;min-width:0;background:var(--card);border-radius:12px;overflow:hidden;cursor:pointer;
     box-shadow:0 1px 4px rgba(0,0,0,0.08);font-family:inherit;display:flex;flex-direction:column;}
   .kal-kamera-obraz{position:relative;aspect-ratio:4/3;background:#000;}
@@ -3531,7 +3531,7 @@
     .kal-kamery:not([hidden]) ~ #kalKruhy .kruh > div{grid-row:1 / 3;grid-column:1;height:69px;}
     .kal-kamery:not([hidden]) ~ #kalKruhy .kruh svg{inset:0;height:100%;}
     .kal-kamery:not([hidden]) ~ #kalKruhy .kruh b{inset:0;flex-direction:column;font-size:22px;font-weight:600;line-height:1;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh small{font-size:11px;margin:2px 0 0;}
-    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh h4{align-self:end;font-size:12.5px;white-space:nowrap;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh span{align-self:start;font-size:12px;line-height:1.2;white-space:normal;}
+    .kal-kamery:not([hidden]) ~ #kalKruhy .kruh h4{align-self:end;font-size:12.5px;white-space:nowrap;} .kal-kamery:not([hidden]) ~ #kalKruhy .kruh span{align-self:start;font-size:12px;line-height:1.2;white-space:pre-line;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera{position:relative;border-radius:16px;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-obraz{aspect-ratio:auto;flex:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamera-nazev{position:absolute;left:0;right:0;bottom:0;text-align:left;padding:14px 11px 6px;background:linear-gradient(transparent,rgba(0,0,0,.6));}
@@ -12150,6 +12150,26 @@ function odhadNabehuJs(m, venkuC, tStartC, cilC, now = Date.now()) {
   return { minut, hotovoV: Math.round((now + minut * 60000) / 60000) * 60000, dosazitelne: true };
 }
 
+// Rozjetá sauna: „za 24 min", „Nahřáto", „Nad možnosti kamen" nebo prázdno (odhad není).
+// Ukazuje to řádek pod číselníkem i kroužek v kalendáři iPadu.
+function huumDohrati(now = Date.now()) {
+  const d = huumData || {}, o = d.odhad;
+  if (!o) return '';
+  const cilC = typeof d.targetTemperature === 'number' ? d.targetTemperature : huumCil();
+  const cile = o.cile || [];
+  // Po změně cíle za běhu (než server pošle nový odhad) se přepočítá tady: od
+  // teploty v sauně k novému cíli, rozjezd už je za námi, dojezd se přičte
+  let c = cile.find(x => x.c === cilC);
+  if (!c && typeof cilC === 'number' && typeof d.temperature === 'number') {
+    const r = odhadNabehuJs({ ...o.model, rozjezd: 0 }, o.venkuC, d.temperature, cilC, now);
+    if (r) c = { c: cilC, ...r };
+  }
+  if (!c) c = cile[0];
+  return huumSaunaNahrata() ? 'Nahřáto'
+    : (c && c.dosazitelne === false ? 'Nad možnosti kamen'
+    : (c && typeof c.hotovoV === 'number' ? huumOdpocetText(c.hotovoV - now) : ''));
+}
+
 // Jediný stavový řádek pod číselníkem: jak dlouho potrvá nahřátí. Před zapnutím
 // v barvě nastavované cílové teploty, po zapnutí v barvě teploty, kam už sauna došla.
 function renderHuumOdhad(now = Date.now()) {
@@ -12158,20 +12178,7 @@ function renderHuumOdhad(now = Date.now()) {
   const o = huumData && huumData.odhad;
   if (!o) { el.textContent = ''; return; }
   if (huumTopiTed === true) {
-    const d = huumData || {};
-    const cilC = typeof d.targetTemperature === 'number' ? d.targetTemperature : huumCil();
-    const cile = o.cile || [];
-    // Po změně cíle za běhu (než server pošle nový odhad) se přepočítá tady: od
-    // teploty v sauně k novému cíli, rozjezd už je za námi, dojezd se přičte
-    let c = cile.find(x => x.c === cilC);
-    if (!c && typeof cilC === 'number' && typeof d.temperature === 'number') {
-      const r = odhadNabehuJs({ ...o.model, rozjezd: 0 }, o.venkuC, d.temperature, cilC, now);
-      if (r) c = { c: cilC, ...r };
-    }
-    if (!c) c = cile[0];
-    el.textContent = huumSaunaNahrata() ? 'Nahřáto'
-      : (c && c.dosazitelne === false ? 'Nad možnosti kamen'
-      : (c && typeof c.hotovoV === 'number' ? huumOdpocetText(c.hotovoV - now) : ''));
+    el.textContent = huumDohrati(now);
     el.style.color = huumBarvaTeploty(huumTeplotaTed);
     return;
   }
@@ -12206,15 +12213,12 @@ function renderHuumTopeni(d, cerstve) {
     e.slider.value = String(d.targetTemperature);
   }
   huumTopiTed = cerstve && d ? !!d.heating : null;
-  if (huumTopiTed === true) saunaTopilaAt = Date.now();
   huumTeplotaTed = cerstve && d && typeof d.temperature === 'number' ? d.temperature : null;
   e.btn.classList.toggle('topi', huumTopiTed === true);
   e.btn.classList.toggle('vypnuto', huumTopiTed === false);
   e.btn.setAttribute('aria-label', huumTopiTed === true ? 'Vypnout saunu' : 'Zapnout saunu');
   dialKresli();
   bezpecne(() => renderHuumVypnout(d));
-  // iPad na zdi: rozjetá sauna má přednost před kalendářem
-  bezpecne(ipadKontrola);
 }
 
 // Časovač vypnutí (karta „Saunu vypnout za"): výběr 5–30 min a tlačítko; nastaveno →
@@ -14154,12 +14158,13 @@ let kruhyKlic = '';
 function kruhyData(now = Date.now()) {
   const cerstva = (d, ms) => !!(d && d.fetchedAt) && now - new Date(d.fetchedAt).getTime() <= ms, je = x => typeof x === 'number', des = x => x.toFixed(1).replace('.', ',');
   const s = cerstva(lastSolaxData, 20 * 60000) ? lastSolaxData : {}, h = huumData && huumData.enabled && cerstva(huumData, DEVICE_STALE_MS) ? huumData : null;
+  const dohrati = h && h.heating === true ? huumDohrati(now) : '';      // „za 24 min"
   const topi = !!h && h.heating === true, t = h && je(h.temperature) ? Math.round(h.temperature) : null, cil = h && je(h.targetTemperature) ? Math.round(h.targetTemperature) : null;
   return [
     { nazev: 'Výroba FVE', kam: 'FVE', cislo: je(s.fveKw) ? (s.fveKw < 0.05 ? '0' : des(s.fveKw)) : '–', jedn: 'kW', podil: je(s.fveKw) ? s.fveKw / KRUH_FVE_KW : 0,
       barva: '#ffc433', text: je(s.yieldToday) ? 'dnes ' + des(s.yieldToday) + ' kWh' : 'offline' },
     { nazev: 'Sauna', kam: 'Sauna', cislo: t === null ? '–' : String(t), jedn: '°C', podil: t === null ? 0 : t / KRUH_SAUNA_C, barva: topi ? '#ff8a4c' : '#8fa3b8', topi,
-      text: !h ? 'offline' : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
+      text: !h ? 'offline' : dohrati === 'Nahřáto' ? 'nahřátá' : dohrati.startsWith('za ') && cil ? `do ${cil} °C\n${dohrati}` : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
   ];
 }
 function renderKruhy() {
@@ -21020,25 +21025,11 @@ document.addEventListener('visibilitychange', () => {
 // kolem nikdo nestojí. Kdo si odskočí na Ovládání, nemusí nic vracet: po pěti
 // minutách bez doteku se panel přepne zpátky sám.
 // Platí pro každý režim i pro iPad na výšku. Telefon se vrací na svou stránku (telefonVychozi).
-// Když běží sauna, je výchozí místo kalendáře stránka Sauna — uprostřed tří
-// viditelných. Půl hodiny po posledním topení se výchozím stane zase kalendář.
+// Zůstává i při rozjeté sauně (přání uživatele 31. 12. 2026): teplotu a za jak dlouho bude
+// nahřátá ukazuje její kroužek v kalendáři.
 const KAL_VYCHOZI_MS = 5 * 60 * 1000;
-const IPAD_SAUNA_DOBEH_MS = 30 * 60 * 1000;
 let kalNavratTimer = null;
 let ipadDotekAt = 0;            // 0 = od otevření appky na displej nikdo nesáhl
-let saunaTopilaAt = 0;          // kdy appka naposledy viděla kamna topit
-
-function saunaBezi(now = Date.now()) {
-  if (huumTopiTed === true) return true;
-  const naposledy = Math.max(saunaTopilaAt, (saunaZapnutoData && Number(saunaZapnutoData.naposledy)) || 0);
-  return naposledy > 0 && now - naposledy < IPAD_SAUNA_DOBEH_MS;
-}
-
-// Index Sauny mezi viditelnými stránkami (v dětském režimu chybí → -1)
-function ipadSaunaIndex() {
-  const slides = [...sliderWrap.querySelectorAll('.slide:not([hidden])')];
-  return slides.indexOf(document.getElementById('saunaSlide'));
-}
 
 // Výchozí kalendář = dnes a zítra: bez Přehledu, bez otevřeného detailu
 function kalNaDnesek() {
@@ -21053,32 +21044,26 @@ function kalJeNaDnesku() {
   return kalDenIndex === kalVychoziDen() && kalWx === null && !(kalPanelEl && kalPanelEl.scrollTop > 4) && !kalPrehledZap && !(kalDetailEl && !kalDetailEl.hidden);
 }
 
-function ipadVychozi(now = Date.now()) {
+function ipadVychozi() {
   if (!naIpadu() || ipadDrzi()) return;
   spCelaObrazovka(false);
-  const i = ipadSaunaIndex();
-  if (!saunaBezi(now) || i < 0) { kalNaDnesek(); kalOtevri(true); return; }
-  kalOtevri(false);
-  // Sauna uprostřed: první viditelná je ta před ní
-  sliderWrap.scrollTo({ left: stranaNaStred(i), behavior: 'smooth' });
+  kalNaDnesek();
+  kalOtevri(true);
 }
 
 // Ukazuje iPad právě to, co má být výchozí? Jen tehdy se nemusí nic přepínat.
-function ipadJeVychozi(now = Date.now()) {
-  const kal = !!(kalPanelEl && !kalPanelEl.hidden);
-  const i = ipadSaunaIndex();
+function ipadJeVychozi() {
   // Prolistovaný den, Přehled nebo otevřený detail výchozí nejsou
-  if (!saunaBezi(now) || i < 0) return kal && kalJeNaDnesku();
-  return !kal && Math.round(sliderWrap.scrollLeft / sirkaStranky()) === Math.round(stranaNaStred(i) / sirkaStranky());
+  return !!(kalPanelEl && !kalPanelEl.hidden) && kalJeNaDnesku();
 }
 
-// Změnil se stav sauny, nebo uběhla minuta: přepnout, ale jen když na displej
+// Uběhla minuta: přepnout, ale jen když na displej
 // nikdo nesahá — pod rukama se stránka měnit nesmí.
 function ipadKontrola(now = Date.now()) {
   const dotek = Math.max(ipadDotekAt, kamOtevrenoAt);   // otevření z notifikace se počítá jako dotek
   if (dotek && now - dotek < KAL_VYCHOZI_MS) return;
   if (!naIpadu()) { if (dotek) telefonVychozi(); return; }
-  if (!ipadJeVychozi(now)) ipadVychozi(now);
+  if (!ipadJeVychozi()) ipadVychozi();
 }
 
 // Prolistovaný kalendář se na dnešek vrátí už po 2 minutách klidu (přání uživatele 31. 12. 2026);

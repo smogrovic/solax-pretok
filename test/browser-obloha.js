@@ -211,6 +211,9 @@ setTimeout(async () => {
     check('kroužky: FVE a zapnutá sauna', kr(0) + ' | ' + kr(1), 'Výroba FVE3,4kWdnes 11,8 kWh | Sauna62°Czapnutá, cíl 80');
     check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
     kalWx = true; renderKalDen(); check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
+    { const pt = huumTopiTed; huumTopiTed = true; const od = m => ({ model: { hotovoPod: 2 }, cile: [{ c: 80, dosazitelne: true, hotovoV: Date.now() + m * 60000 }] });
+      huumTeplotaTed = 62; huumData = { ...huumData, odhad: od(23.5) }; renderTedDoma(); check('  za jak dlouho bude nahřátá', kr(1), 'Sauna62°Cdo 80 °C\\nza 24 min');
+      huumTeplotaTed = 78; huumData = { ...huumData, temperature: 78 }; renderTedDoma(); check('  a nahřátá', kr(1), 'Sauna78°Cnahřátá'); huumTopiTed = pt; delete huumData.odhad; }
     huumData = { ...huumData, heating: false, temperature: 16 }; lastSolaxData = { ...lastSolaxData, fveKw: 0.01 }; renderTedDoma();
     check('  v noci a vypnutá', kr(0).slice(0, 13) + ' | ' + kr(1), 'Výroba FVE0kW | Sauna16°Cvypnutá');
     huumData = { ...huumData, fetchedAt: '2020-01-01' }; renderTedDoma(); check('  stará data = offline', kr(1), 'Sauna–°Coffline');
