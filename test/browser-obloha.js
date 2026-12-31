@@ -216,11 +216,11 @@ setTimeout(async () => {
     huumData = { ...huumData, fetchedAt: '2020-01-01' }; renderTedDoma(); check('  stará data = offline', kr(1), 'Sauna–°Coffline');
     if (siroko) {   // Teď doma v kalendáři: hodně věcí najednou nesmí ubrat kamerám
       const pt = tedDoma, V = [['Garáž', 'otevřená 1 h 12 min', 1], ['BMW i5', '78 %, nabíjí 3,7 kW'], ['VW', '81 %, nabíjí 3,5 kW'], ['Pračka', 'běží 34 min'], ['Sušička', 'běží 1 h 5 min'], ['Sekačka', 'seká'], ['Vysavač', 'uklízí']]
-        .map(x => ({ ikona: '🧺', nazev: x[0], text: x[1], pozor: !!x[2], kam: 'FVE' })), el = id('kalTed'), sl = () => getComputedStyle(el).gridTemplateColumns.split(' ').length;
-      const ukaz = n => { tedDoma = () => V.slice(0, n); renderTedDoma(); return el.offsetHeight; };
-      const v4 = ukaz(4), s4 = sl(), v6 = ukaz(6), s6 = sl(), v7 = ukaz(7);
-      check('  Teď doma: do čtyř po dvou, od pěti po třech', s4 + ' ' + s6, '2 3');
-      check('  šest věcí není vyšší než čtyři, sedm skoro stejně', (v6 <= v4) + ' ' + (v7 <= v4 + 12), 'true true');
+        .map(x => ({ ikona: '🧺', nazev: x[0], text: x[1], pozor: !!x[2], kam: 'FVE' })), el = id('kalTed'), mr = id('kalMrizka');
+      const ukaz = n => { tedDoma = () => V.slice(0, n); renderTedDoma(); return { h: mr.offsetHeight, rad: new Set([...el.children].map(b => b.offsetTop)).size, pod: !n || el.getBoundingClientRect().top >= mr.getBoundingClientRect().bottom }; };
+      const v0 = ukaz(0), v1 = ukaz(1), v5 = ukaz(5), v7 = ukaz(7);
+      check('  Teď doma: pod kalendářem, vždy v jednom řádku', [v1, v5, v7].map(x => x.rad + ' ' + x.pod).join(', '), '1 true, 1 true, 1 true');
+      check('  kalendář se zmenší, a bez věcí je zase celý', (v0.h > v1.h) + ' ' + (Math.abs(v1.h - v7.h) < 8) + ' ' + (ukaz(0).h === v0.h) + ' ' + (ukaz(7).h > 300), 'true true true true');
       check('  text se vejde celý', [...el.querySelectorAll('b,span')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent).join(), '');
       tedDoma = pt;
     }
