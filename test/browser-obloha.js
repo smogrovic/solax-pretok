@@ -234,7 +234,13 @@ setTimeout(async () => {
 
   { obOknoZavri(); if (!kalPanelEl.hidden) kalOtevri(false);
     const n = [...document.querySelectorAll('.nodes > .node')].filter(e => e.offsetHeight).map(e => ({ y: e.offsetTop, fve: !!e.querySelector('#fveValue') })), rady = [...new Set(n.map(x => x.y))].sort((a, b) => a - b).map(y => n.filter(x => x.y === y));
-    check('FVE: výroba sama nahoře, zbytek 2 × 3', rady.map(r => r.length).join(',') + ' ' + rady[0][0].fve, '1,2,2,2 true'); }
+    check('FVE: výroba sama nahoře, zbytek 2 × 3', rady.map(r => r.length).join(',') + ' ' + rady[0][0].fve, '1,2,2,2 true');
+    const ps = lastSolaxData, st = x => getComputedStyle(id(x)), box = x => id(x).getBoundingClientRect();
+    lastSolaxData = { ...(ps || {}), yieldToday: 102.84 }; renderProduction();
+    check('  vedle výkonu dnešní výroba, stejná barva, ne tučně', id('fveDnes').textContent + ' ' + (st('fveDnes').color === st('fveValue').color) + ' ' + st('fveDnes').fontWeight + ' ' + (box('fveDnes').left > box('fveValue').right), '102,8 kWh true 400 true');
+    check('  popisek FVE je pod čísly', document.querySelector('.node:has(#fveValue) .node-label').getBoundingClientRect().top >= box('fveValue').bottom - 4, true);
+    lastSolaxData = { ...(ps || {}), yieldToday: null }; renderProduction(); check('  bez údaje nic', st('fveDnes').display, 'none');
+    lastSolaxData = ps; renderProduction(); }
 
   { const st = [saunaData, vwZasData, wbPowerKw], ted = new Date().toISOString();
     saunaData = { powerW: 9000, fetchedAt: ted }; vwZasData = { online: true, powerW: 2300 }; wbPowerKw = () => 7;

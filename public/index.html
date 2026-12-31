@@ -3240,6 +3240,10 @@
   /* Teď: výroba nahoře přes celou šířku, pod ní zbytek 2 × 3 (přání uživatele) */
   [data-vzhled="obloha"] .node.full{grid-column:auto;} [data-vzhled="obloha"] .node:has(#fveValue){grid-column:1 / -1;align-items:center;text-align:center;}
   [data-vzhled="obloha"] #fveValue{font-size:42px;font-weight:700;}
+  /* Vedle výkonu dnešní výroba: stejná barva, ne tučně (přání uživatele 31. 12. 2026) */
+  #fveDnes{display:none;}
+  [data-vzhled="obloha"] .fve-radek{order:-1;display:flex;justify-content:center;align-items:baseline;gap:16px;white-space:nowrap;}
+  [data-vzhled="obloha"] #fveDnes:not(:empty){display:block;font-size:30px;font-weight:400;color:var(--slunce);}
   [data-vzhled="obloha"] #fveValue{color:var(--slunce);} [data-vzhled="obloha"] #batteryValue{color:#7ff0ac;} [data-vzhled="obloha"] #feedinValue{color:var(--pretok-text);}
   [data-vzhled="obloha"] :is(.boiler-temp,.hp-temp,.sauna-power,.sek-baterie){font-size:29px;font-weight:300;letter-spacing:-.025em;}
   [data-vzhled="obloha"] .boiler-name{font-size:13.5px;}
@@ -3619,7 +3623,7 @@
               </svg>
             </div>
             <div class="node-label">FVE</div>
-            <div class="node-value" id="fveValue">– kW</div>
+            <div class="fve-radek"><div class="node-value" id="fveValue">– kW</div><div class="node-value" id="fveDnes"></div></div>
           </div>
 
           <div class="node">
@@ -14910,6 +14914,8 @@ const prodActualEl = document.getElementById('prodActual');
 function fmtKwh(v) { return typeof v === 'number' ? v.toFixed(1).replace('.', ',') + ' kWh' : '– kWh'; }
 function renderProduction() {
   if (prodForecastEl) prodForecastEl.textContent = fmtKwh(infigyData && typeof infigyData.forecastPv === 'number' ? infigyData.forecastPv : null);
+  const dnes = lastSolaxData && lastSolaxData.yieldToday;
+  document.getElementById('fveDnes').textContent = typeof dnes === 'number' ? fmtKwh(dnes) : '';
   if (prodActualEl) prodActualEl.textContent = fmtKwh(lastSolaxData && typeof lastSolaxData.yieldToday === 'number' ? lastSolaxData.yieldToday : null);
 }
 

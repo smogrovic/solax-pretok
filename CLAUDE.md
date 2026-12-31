@@ -219,7 +219,7 @@
   Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): poslední 4 dny s FVE / NT / VT a Kč, ceník za kWh je jen u aut, po klepnutí stejné okno jako auta.
   Velké okno Teplota v pokojích ukazuje 7 dní (`/api/pokoje/tyden`, hodinové `zaznamy`), na stránce je půl dne.
   Velké okno Výkon a režimy ukazuje 48 h (`velkeOkno`), na stránce je 24 h; posouvání prstem v obou.
-  FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, pod ní zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
+  FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, vedle ní dnešní kWh stejnou barvou netučně (`#fveDnes`), pod tím zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.
 - **Novinky 28. 12. 2026** (uživatel vybral z návrhů):
   - *Ráno podle služeb* (`nocniPrilet`, `cestaObeh`, `ticheRanoTik`, test/rano.js): po příletu mezi 0:00 a 5:00 se ložnice ráno neotevře; 30 min před Cestou do práce jede oběh i mimo rozvrh;
