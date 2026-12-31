@@ -533,6 +533,7 @@
     text-overflow:ellipsis;
   }
   .kal-osa{position:relative;min-height:0;}
+  .kal-podkres{display:none;}   /* jen iPad ve vzhledu Obloha */
   .kal-hod{
     position:absolute;
     right:6px;
@@ -3505,9 +3506,14 @@
     [data-vzhled="obloha"] .kal-wx .kal-den-telo > .kal-mrizka{grid-column:1;grid-row:3;}
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
+    /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
+    [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
+    [data-vzhled="obloha"] .kal-podkres{display:flex;position:absolute;inset:0 0 auto;height:20.8%;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.2);white-space:nowrap;}
+    .kal-podkres b{font-size:54px;line-height:1;font-weight:700;letter-spacing:-.03em;} .kal-podkres span{font-size:23px;font-weight:600;margin-top:4px;}
+    [data-vzhled="obloha"] .kal-podkres.dnes{color:rgba(255,178,92,.38);}
     /* Teď doma: jeden řádek pod kalendářem, kalendář se o něj zmenší (přání uživatele 31. 12. 2026) */
-    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:8px;padding:0;margin:10px 0 0;background:none;border:0;border-radius:0;-webkit-backdrop-filter:none;backdrop-filter:none;}
-    [data-vzhled="obloha"] #kalTed .ted-dl{flex:1 1 0;max-width:calc((100% - 16px) / 3);padding:7px 11px;background:var(--card);border:1px solid rgba(255,255,255,.17);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
+    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:8px;padding:8px;margin:10px 0 0;border-radius:20px;}
+    [data-vzhled="obloha"] #kalTed .ted-dl{flex:1 1 0;max-width:calc((100% - 16px) / 3);padding:6px 11px;border-radius:13px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
     [data-vzhled="obloha"] #kalTed.hodne .ted-dl{display:block;position:relative;padding:6px 9px;}
     [data-vzhled="obloha"] #kalTed.hodne .ted-dl i{position:absolute;right:7px;top:7px;font-size:13px;line-height:1;}
     [data-vzhled="obloha"] #kalTed.hodne .ted-dl b{font-size:13px;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
@@ -20241,6 +20247,15 @@ function renderKalDen() {
   };
   // Předěl mezi dny: první sloupec druhého dne dostane silnější čáru vlevo
   const predel = (e, j, i) => { if (j > 0 && i === 0) e.classList.add('kal-den-predel'); };
+
+  // Podkres: který je to den. Absolutně v oblasti mřížky, ať nezabírá buňky ostatním
+  vidim.forEach((den, j) => {
+    const p = div('kal-podkres' + (kalDenIndex + j === 0 ? ' dnes' : '')), t = new Date(den.d + 'T12:00:00');
+    p.style.gridArea = `3 / ${2 + j * N} / 4 / span ${N}`;
+    const jmeno = t.toLocaleDateString('cs-CZ', { weekday: 'long' }), datum = t.toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' });
+    const blizko = ['Dnes', 'Zítra'][kalDenIndex + j];
+    p.append(termEl('b', '', blizko || jmeno.charAt(0).toUpperCase() + jmeno.slice(1)), termEl('span', '', blizko ? jmeno + ' ' + datum : datum));
+  });
 
   // 1. řádek: názvy kalendářů
   div('kal-hlava-prazdna');

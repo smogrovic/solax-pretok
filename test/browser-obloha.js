@@ -221,6 +221,12 @@ setTimeout(async () => {
       const v0 = ukaz(0), v1 = ukaz(1), v5 = ukaz(5), v7 = ukaz(7);
       check('  Teď doma: pod kalendářem, vždy v jednom řádku', [v1, v5, v7].map(x => x.rad + ' ' + x.pod).join(', '), '1 true, 1 true, 1 true');
       check('  kalendář se zmenší, a bez věcí je zase celý', (v0.h > v1.h) + ' ' + (Math.abs(v1.h - v7.h) < 8) + ' ' + (ukaz(0).h === v0.h) + ' ' + (ukaz(7).h > 300), 'true true true true');
+      const pd = kalData, D0 = new Date().setHours(0, 0, 0, 0), dn = n => ({ d: new Date(D0 + (n * 24 + 12) * 3600000).toISOString().slice(0, 10), od: D0 + n * 86400000, udalosti: [] });
+      kalData = { enabled: true, kalendare: [{ nazev: 'A', barva: '#34c759' }], days: [dn(0), dn(1), dn(2)] }; kalDenIndex = 0; renderKalDen();
+      const pk = [...mr.querySelectorAll('.kal-podkres')];
+      check('  den a datum jsou podkres, lišta se šipkami není', getComputedStyle(document.querySelector('.kal-den-lista')).display + ' ' + pk.map(x => x.firstChild.textContent + /\\d+\\. ?\\d+\\.$/.test(x.textContent) + getComputedStyle(x).pointerEvents).join(' '), 'none Dnestruenone Zítratruenone');
+      kalPrehod(1); check('  po posunu o den ukáže správné dny', mr.querySelector('.kal-podkres').textContent.startsWith('Zítra') + ' ' + mr.querySelectorAll('.kal-podkres.dnes').length, 'true 0');
+      kalDenIndex = 0; kalData = pd; renderKalDen();
       check('  text se vejde celý', [...el.querySelectorAll('b,span')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent).join(), '');
       tedDoma = pt;
     }
