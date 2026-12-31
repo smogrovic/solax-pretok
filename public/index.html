@@ -5811,7 +5811,7 @@ function formatKw(value) {
 
 function formatBatPower(kw) {
   if (typeof kw !== 'number' || Number.isNaN(kw)) return '– kW';
-  if (Math.abs(kw) < 0.05) return 'nečinná';
+  if (Math.abs(kw) < 0.05) return '0 kW';   // + nabíjení, − vybíjení
   return (kw > 0 ? '+' : '') + kw.toFixed(1).replace('.', ',') + ' kW';
 }
 

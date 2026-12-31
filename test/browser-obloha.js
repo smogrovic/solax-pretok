@@ -238,6 +238,7 @@ setTimeout(async () => {
     const ps = lastSolaxData, st = x => getComputedStyle(id(x)), box = x => id(x).getBoundingClientRect();
     lastSolaxData = { ...(ps || {}), yieldToday: 102.84 }; renderProduction();
     check('  vedle výkonu dnešní výroba, stejná barva, ne tučně', id('fveDnes').textContent + ' ' + (st('fveDnes').color === st('fveValue').color) + ' ' + st('fveDnes').fontWeight + ' ' + (box('fveDnes').left > box('fveValue').right), '102,8 kWh true 400 true');
+    check('  tok baterie: + nabíjení, − vybíjení, jinak 0 kW', [1.24, -0.8, 0.02, null].map(formatBatPower).join(' | '), '+1,2 kW | -0,8 kW | 0 kW | – kW');
     check('  popisek FVE je pod čísly', document.querySelector('.node:has(#fveValue) .node-label').getBoundingClientRect().top >= box('fveValue').bottom - 4, true);
     lastSolaxData = { ...(ps || {}), yieldToday: null }; renderProduction(); check('  bez údaje nic', st('fveDnes').display, 'none');
     lastSolaxData = ps; renderProduction(); }
