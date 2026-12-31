@@ -3499,6 +3499,12 @@
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 4;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
     [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){display:grid;order:1;padding:11px;}
+    /* Od pěti věcí menší dlaždice po třech, ať kamery zůstanou vysoké (přání uživatele 31. 12. 2026) */
+    [data-vzhled="obloha"] .kal-wx #kalTed.hodne:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:8px;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl{display:block;position:relative;padding:4px 8px 5px;border-radius:11px;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl i{position:absolute;right:7px;top:5px;font-size:12px;line-height:1;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl b{font-size:12px;line-height:1.2;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    [data-vzhled="obloha"] #kalTed.hodne .ted-dl span{font-size:11px;line-height:1.2;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
     /* Auta a kroužky o kus vyšší, kamery nižší (přání uživatele 29. 12. 2026) */
@@ -14130,6 +14136,8 @@ function renderTedDoma() {
   if (!el) continue;
   // V kalendáři iPadu má sauna vlastní kroužek
   const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna') : v;
+  const hodne = id === 'kalTed' && w.length > 4;
+  el.classList.toggle('hodne', hodne);
   el.hidden = !w.length;
   el.replaceChildren(...w.map(x => {
     const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : ''));
@@ -14137,7 +14145,7 @@ function renderTedDoma() {
     b.appendChild(termEl('i', '', x.ikona));
     const t = termEl('div');
     t.appendChild(termEl('b', '', x.nazev));
-    t.appendChild(termEl('span', '', x.text));
+    t.appendChild(termEl('span', '', hodne ? x.text.replace(/(otevřená|nabíjí|běží) /, '') : x.text));
     b.appendChild(t);
     b.addEventListener('click', () => (x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam)));
     return b;

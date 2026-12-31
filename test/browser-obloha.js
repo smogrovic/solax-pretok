@@ -214,6 +214,16 @@ setTimeout(async () => {
     huumData = { ...huumData, heating: false, temperature: 16 }; lastSolaxData = { ...lastSolaxData, fveKw: 0.01 }; renderTedDoma();
     check('  v noci a vypnutá', kr(0).slice(0, 13) + ' | ' + kr(1), 'Výroba FVE0kW | Sauna16°Cvypnutá');
     huumData = { ...huumData, fetchedAt: '2020-01-01' }; renderTedDoma(); check('  stará data = offline', kr(1), 'Sauna–°Coffline');
+    if (siroko) {   // Teď doma v kalendáři: hodně věcí najednou nesmí ubrat kamerám
+      const pt = tedDoma, V = [['Garáž', 'otevřená 1 h 12 min', 1], ['BMW i5', '78 %, nabíjí 3,7 kW'], ['VW', '81 %, nabíjí 3,5 kW'], ['Pračka', 'běží 34 min'], ['Sušička', 'běží 1 h 5 min'], ['Sekačka', 'seká'], ['Vysavač', 'uklízí']]
+        .map(x => ({ ikona: '🧺', nazev: x[0], text: x[1], pozor: !!x[2], kam: 'FVE' })), el = id('kalTed'), sl = () => getComputedStyle(el).gridTemplateColumns.split(' ').length;
+      const ukaz = n => { tedDoma = () => V.slice(0, n); renderTedDoma(); return el.offsetHeight; };
+      const v4 = ukaz(4), s4 = sl(), v6 = ukaz(6), s6 = sl(), v7 = ukaz(7);
+      check('  Teď doma: do čtyř po dvou, od pěti po třech', s4 + ' ' + s6, '2 3');
+      check('  šest věcí není vyšší než čtyři, sedm skoro stejně', (v6 <= v4) + ' ' + (v7 <= v4 + 12), 'true true');
+      check('  text se vejde celý', [...el.querySelectorAll('b,span')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent).join(), '');
+      tedDoma = pt;
+    }
     lastSolaxData = ps; huumData = ph; kalWx = null; renderKalDen(); renderTedDoma(); }
   autaOtevri('i5Karta'); await pauza(60);
   check('auto z kalendáře: okno přes kalendář, stránka se nepřesune', !kalPanelEl.hidden + ' ' + !!(id('obOkno') && id('obOkno').contains(id('i5Karta')) && id('i5Karta').offsetHeight > 100), 'true true');
