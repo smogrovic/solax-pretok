@@ -102,6 +102,16 @@
   solinatorZap, filtraceZap, krytOtevreno (podíl hodiny). Úkol do léta: z exportu odvodit potřebné
   minuty Solinátoru podle teploty / otevření / slunce, predikci podle předpovědi počasí a dne v týdnu
   (víkend = déle otevřeno) a dávat doporučení k % Solinátoru a úpravě pH (dávka na objem).
+- **Rady a učení k bazénu – zadání uživatele 31. 12. 2026, postavit před sezónou (jaro 2027), zatím NENÍ hotové:**
+  1. Po zápisu pH a Cl appka hned poradí, co udělat (změnit % na Solinátoru, upravit pH dávkou na 25 m³, nebo nic).
+  2. **Změnu % dělá uživatel ručně na přístroji** → u rady tlačítko, kterým potvrdí, že to nastavil (čas, z kolika na kolik).
+     Dokud nepotvrdí, platí v datech staré %. Potvrzení i nepotvrzené rady jdou do analýzy.
+  3. **Čas Solinátoru upravuje appka sama** podle pH/Cl, venkovní teploty, teploty vody a jak dlouho bylo otevřené zastřešení. Každou
+     úpravu vypsat do karty „Jak vyšel čas solinátoru“ (`solinatorCalc`) i do Logu a do analýzy (o kolik, proč, z jakých hodnot).
+  4. Postupně se to má **naučit samo** (na rozdíl od sauny, kde se nic samo neučí): napřed jen radit a sbírat, automaticky měnit
+     až s dost daty a v pevných mezích; vysoký chlor vždy čas ubírá.
+  5. Všechno do balíku k analýze (`analyzaPayload` i `analyzaKratce`, popsat v `analyzaNavod`).
+  Od uživatele ještě chybí: cílové rozmezí pH a Cl a čím upravuje pH (přípravek, síla).
 - **VW ze zásuvky** (od 19. 12. 2026): Shelly Plug M Gen3 `VW_ZASUVKA_DEVICE_ID` (70af09fab148), druhá
   nabíječka VW. Měří (`pollPracky` → `state.vwZasuvka`, denní kWh `state.vwZasuvkaDny` z počítadla).
   Příkon se přičítá k autům (`autoW` v `updateRuntimes` → wbDays, hodiny24, měsíce 'wb') a odečítá z domu;
