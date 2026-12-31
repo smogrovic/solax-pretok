@@ -3516,11 +3516,10 @@
     [data-vzhled="obloha"] .kal-podkres.dnes{color:rgba(255,178,92,.38);}
     /* Teď doma: jeden řádek pod kalendářem, kalendář se o něj zmenší (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:7px;padding:5px;margin:10px 0 0;border-radius:17px;}
-    [data-vzhled="obloha"] #kalTed .ted-dl{flex:1 1 0;max-width:calc((100% - 14px) / 3);padding:3px 11px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
-    [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;} [data-vzhled="obloha"] #kalTed .ted-dl i{font-size:19px;}
-    [data-vzhled="obloha"] #kalTed.hodne .ted-dl{display:block;position:relative;padding:3px 9px;}
-    [data-vzhled="obloha"] #kalTed.hodne .ted-dl i{position:absolute;right:7px;top:5px;font-size:13px;line-height:1;}
-    [data-vzhled="obloha"] #kalTed.hodne .ted-dl b{font-size:13px;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    /* Dlaždice je vždy sedmina řádku, ať se vedle sebe vejde všech sedm (přání uživatele 31. 12. 2026) */
+    [data-vzhled="obloha"] #kalTed .ted-dl{flex:0 0 calc((100% - 42px) / 7);display:block;position:relative;padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
+    [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;}
+    [data-vzhled="obloha"] #kalTed .ted-dl i{position:absolute;right:7px;top:5px;font-size:13px;line-height:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
     /* Auta a kroužky o kus vyšší, kamery nižší (přání uživatele 29. 12. 2026) */
@@ -14196,8 +14195,7 @@ function renderTedDoma() {
   if (!el) continue;
   // V kalendáři iPadu má sauna vlastní kroužek
   const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna') : v;
-  const hodne = id === 'kalTed' && w.length > 5;
-  el.classList.toggle('hodne', hodne);
+  const male = id === 'kalTed';      // malé dlaždice v kalendáři mají kratší text
   el.hidden = !w.length;
   el.replaceChildren(...w.map(x => {
     const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : ''));
@@ -14205,7 +14203,7 @@ function renderTedDoma() {
     b.appendChild(termEl('i', '', x.ikona));
     const t = termEl('div');
     t.appendChild(termEl('b', '', x.nazev));
-    t.appendChild(termEl('span', '', hodne ? x.text.replace(/(otevřená|nabíjí|běží) /, '') : x.text));
+    t.appendChild(termEl('span', '', male ? x.text.replace(/(otevřená|nabíjí|běží) /, '') : x.text));
     b.appendChild(t);
     b.addEventListener('click', () => (x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam)));
     return b;
