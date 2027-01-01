@@ -3373,7 +3373,7 @@
   [data-vzhled="obloha"] .boilers-card{flex-wrap:wrap;}
   [data-vzhled="obloha"] .boilers-card .ob-nadpis{flex:0 0 100%;}
   [data-vzhled="obloha"] .boiler-cell{align-items:flex-start;text-align:left;}
-  [data-vzhled="obloha"] #wbChart{width:100%;margin:0;}
+  [data-vzhled="obloha"] #wbChart{width:100%;margin:0;touch-action:auto;} [data-vzhled="obloha"] #obOkno #wbChart{touch-action:pan-y;}
   /* Karta, která se klepnutím otevře velká */
   [data-vzhled="obloha"] .ob-zvetsit{cursor:pointer;position:relative;}
   [data-vzhled="obloha"] .ob-zvetsit:not(.ob-auto):not(#obOkno *)::after{content:"";position:absolute;right:14px;top:14px;width:13px;height:13px;opacity:.7;
@@ -6222,13 +6222,15 @@ function panNextTick(t) {
 function makePanChart(canvas, opts) {
   const stav = { end: null, dragging: false, timer: null, raf: 0 };
   // okno = šířka v ms, dopredu = o kolik jde prstem odjet za „teď" (výchozí pohled na něm končí), padL/padR = okraje plochy
-  // Ve velkém okně (vzhled Obloha) jde ukázat delší úsek (`velkeOkno`); posouvání prstem zůstává
+  // Ve velkém okně (vzhled Obloha) jde ukázat delší úsek (`velkeOkno`); prstem se posouvá jen tam, na stránce graf stojí (přání uživatele 1. 1. 2027)
+  const stoji = () => OBLOHA && !!opts.velkeOkno && !!canvas && !canvas.closest('#obOkno');
   const oknoTed = () => (opts.velkeOkno && canvas && canvas.closest('#obOkno') ? opts.velkeOkno : opts.okno || PAN_WINDOW_MS), DOPREDU = opts.dopredu || 0;
   const PAD_L = opts.padL ?? PAN_PAD_L, PAD_R = opts.padR ?? PAN_PAD_R;
   if (!canvas) return { draw() {}, stav };
 
   function draw() {
     stav.raf = 0;
+    if (stoji()) stav.end = null;
     const now = Date.now(), OKNO = oknoTed();
     const live = stav.end === null;
     const end = live ? now : stav.end;
@@ -6254,8 +6256,11 @@ function makePanChart(canvas, opts) {
 
     // Svislé značky přes všechny panely + popisky dole. Půlnoc dostane den.
     ctx.textAlign = 'center';
-    const poHodine = OKNO <= 6 * 3600000;   // krátké okno: značky po hodině, jinak po 6 h
-    for (let t = poHodine ? Math.ceil(start / 3600000) * 3600000 : panNextTick(start); t <= end; t += (poHodine ? 1 : 6) * 3600000) {
+    // Krátké okno: značky po hodině, 12 h po dvou, jinak po 6 h
+    const krok = OKNO <= 6 * 3600000 ? 1 : OKNO <= 12 * 3600000 ? 2 : 6;
+    let znacka = krok === 6 ? panNextTick(start) : Math.ceil(start / 3600000) * 3600000;
+    if (krok === 2 && new Date(znacka).getHours() % 2) znacka += 3600000;
+    for (let t = znacka; t <= end; t += krok * 3600000) {
       const pulnoc = new Date(t).getHours() === 0;
       ctx.strokeStyle = pulnoc ? `rgba(${INK},0.18)` : `rgba(${INK},0.08)`;
       ctx.lineWidth = 1;
@@ -6321,7 +6326,7 @@ function makePanChart(canvas, opts) {
   }
 
   canvas.addEventListener('pointerdown', e => {
-    if (e.button) return;
+    if (e.button || stoji()) return;
     pointerId = e.pointerId;
     startX = e.clientX;
     startEnd = stav.end === null ? Date.now() : stav.end;
@@ -11780,7 +11785,7 @@ const WB_PANELS = [
 
 function renderWallboxChart() {
   renderWbToday();
-  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { okno: 6 * 3600000, velkeOkno: 48 * 3600000, panels: WB_PANELS, footer: wbFooter,
+  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { okno: 6 * 3600000, velkeOkno: 12 * 3600000, panels: WB_PANELS, footer: wbFooter,
     dopredu: 24 * 3600000, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);

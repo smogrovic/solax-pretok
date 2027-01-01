@@ -201,8 +201,10 @@ setTimeout(async () => {
     blinds = db; garazData = dg; renderBlinds();
     if (siroko) check('  na iPadu nad Bojlerem 1', id('nukiCard').parentElement === id('onBtn').closest('.ob-sl') && !!(id('nukiCard').compareDocumentPosition(id('onBtn')) & 4), true); }
   { renderWallboxChart(); const k = id('wbChart').closest('.card'), H = 3600000, sirka = () => { let g; const p = WB_PANELS[0].draw; WB_PANELS[0].draw = (c, x) => { g = x; p(c, x); }; wbChart.draw(); WB_PANELS[0].draw = p; return Math.round((g.end - g.start) / H); };
-    const na = sirka(); k.click(); await pauza(60); const v = sirka(); wbChart.stav.end = Date.now() - 30 * H; const zpet = sirka(); wbChart.stav.end = null; obOknoZavri(); await pauza(60);
-    check('Výkon a režimy: na stránce 6 h, v okně 48 h', [na, v, zpet, sirka()].join(), '6,48,48,6'); }
+    const tah = () => { const c = id('wbChart'), o = { bubbles: true, pointerId: 5, button: 0, clientY: 300 }; c.dispatchEvent(new PointerEvent('pointerdown', { ...o, clientX: 100 })); c.dispatchEvent(new PointerEvent('pointermove', { ...o, clientX: 180 })); const e = wbChart.stav.end; c.dispatchEvent(new PointerEvent('pointerup', { ...o, clientX: 180 })); clearTimeout(wbChart.stav.timer); wbChart.stav.end = null; return e === null ? 'stojí' : e < Date.now() ? 'historie' : 'dopředu'; };
+    const naMale = tah(), na = sirka(); k.click(); await pauza(60); const v = sirka(), veVelkem = tah(); wbChart.stav.end = Date.now() - 30 * H; const zpet = sirka(); wbChart.stav.end = null; obOknoZavri(); await pauza(60);
+    check('Výkon a režimy: na stránce 6 h, v okně 12 h', [na, v, zpet, sirka()].join(), '6,12,12,6');
+    check('  prstem se posouvá jen ve velkém okně', naMale + ' ' + veVelkem, 'stojí historie'); }
   { const drive = kalData, zitra = new Date(); zitra.setDate(zitra.getDate() + 1); zitra.setHours(1, 20, 0, 0); const r = document.querySelector('.rozvrh-prilet');
     kalData = { ...(kalData || {}), nocniPrilety: [zitra.getTime()] }; priletUkaz();
     check('noční přílet je vidět v rozvrhu žaluzií', r.hidden + ' ' + r.textContent, 'false 🛬 Noční přílet v 1:20: zítra ráno zůstane ložnice zavřená, do 12:00.');

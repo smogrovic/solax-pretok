@@ -67,7 +67,7 @@
   Než upozorní, zkusí to appka sama (`EV_POBIDKY_MS`, od 1. 1. 2027, kdy i5 po VT ve 20:14 stála ve FAST na 0 kW): po 4 min FAST znovu, po 9 min STOP a FAST, po 14 min FAST; je to v Logu.
   „Má nabíjet, ale nebere“ (`evHlidejNenabiji`): 20 min ve FAST pod limitem z auta → push, červeně na kartě, Log problémů (surový
   `hvpmFinishReason` v `kod`; zatím viděno CHARGING_GOAL_REACHED = dobito na limit, END_REQUESTED_BY_DRIVER = ukončil řidič). % na kartě: číslo z auta, dopočet světleji.
-  Stránka Auta/Wallbox: i5 a VW v jednom boxu, graf Výkon a režimy je na stránce na 6 h (přání uživatele 1. 1. 2027, značky po hodině), ve velkém okně na 48 h, s „teď“ vpravo, prstem jde i 24 h dopředu,
+  Stránka Auta/Wallbox: i5 a VW v jednom boxu, graf Výkon a režimy je na stránce na 6 h (přání uživatele 1. 1. 2027, značky po hodině), prstem se tam nehýbe; ve velkém okně na 12 h, s „teď“ vpravo, prstem do historie i 24 h dopředu (přání 1. 1. 2027),
   kde je jen odhad režimu (`rezimy`; `makePanChart` okno/dopredu),
   kWh BMW / VW po dnech jsou jen v kartě Nabíjení auta (denní řada obou aut − wallbox = VW).
   **Wallbox nabíjí většinou BMW i5** (od 19. 12. 2026, přepínač VW | i5 zrušen, `evAktivni()` = vždy). **VW na wallboxu** (od 26. 12. 2026, `wbKdo`):
@@ -236,7 +236,7 @@
   **Síť × slunce po hodinách se měří až od 13. 12. 2026** (`importW`); starší dny domu, sauny a bazénu se proto neukazují (`HISTORIE_OD`), chybějící `importW` nikdy nebrat jako 0. Denní řady domu a bazénu se drží 62 dní.
   Karty spotřeby bazénu a sauny vypadají jako Nabíjení auta (`obSpotKresli`, přání uživatele 29. 12. 2026): poslední 4 dny s FVE / NT / VT a Kč, ceník za kWh je jen u aut, po klepnutí stejné okno jako auta.
   Velké okno Teplota v pokojích ukazuje 7 dní (`/api/pokoje/tyden`, hodinové `zaznamy`), na stránce je půl dne.
-  Velké okno Výkon a režimy ukazuje 48 h (`velkeOkno`), na stránce je 6 h; posouvání prstem v obou.
+  Velké okno Výkon a režimy ukazuje 12 h (`velkeOkno`), na stránce je 6 h; prstem se posouvá jen velké.
   FVE, box Teď (přání uživatele): výroba sama nahoře uprostřed, větší a tučně, vedle ní dnešní kWh stejnou barvou netučně a menší (21 px, `#fveDnes`), pod tím zbytek 2 × 3; „Auta“ = wallbox + zásuvka VW, „Sauna + bazén“ = součet (`renderNodySoucty`), obojí se odečítá ze Spotřeby domu.
 - **Srážky** (stránka Závlaha, `srazkyStahni`): 7 dní zpátky a 7 dopředu z Open-Meteo, stahuje appka sama ze své adresy nejvýš jednou za hodinu.
 - **Novinky 28. 12. 2026** (uživatel vybral z návrhů):
