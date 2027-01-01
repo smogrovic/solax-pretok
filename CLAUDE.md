@@ -60,6 +60,8 @@
   posuvný cíl, 5% rezerva, 60 % při Jsme pryč a tlačítka 100 % jsou zrušené, nevracet. Limit z auta bere `evLimit`
   (`…stateOfCharge.target`; když nechodí, 80 %; v appce „limit v autě“ = opravdu z auta).
   Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`), jen pro informaci a plán před cestou.
+  **Procenta i5 jsou v celé appce jedno číslo** (přání uživatele 1. 1. 2027, bylo 74 / 79 / 77): appka je bere jen z `i5Stav()` (`wbEvData.soc`, dojezd přepočtený), nikdy rovnou z `bmwData.ev.stav.socPct`.
+  Dopočet nepřeleze limit v autě. Při nabíjení se server ptá BMW po 15 min (`bmwDotazPo`, nejvýš 35 dotazů denně z 50), protože stream procenta skoro neposílá; z dalších dat ověřit, o kolik se dopočet (účinnost 0,9) v zimě plete.
   Po zvednutí limitu v autě se režim pošle znovu (wallbox po dobití spadne do STOP). Proužek na kartě: 12 h historie + 24 h výhled
   (`evVyhled` = jen kdy se opravdu bude nabíjet, ne rezerva), barvy GREEN zelená, ECO modrá, FAST červená.
   Než upozorní, zkusí to appka sama (`EV_POBIDKY_MS`, od 1. 1. 2027, kdy i5 po VT ve 20:14 stála ve FAST na 0 kW): po 4 min FAST znovu, po 9 min STOP a FAST, po 14 min FAST; je to v Logu.

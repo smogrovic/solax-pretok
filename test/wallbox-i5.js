@@ -286,6 +286,10 @@ nadpis('5) Baterie dopočítaná z wallboxu');
   const h = build({ now: t0, soc: 50, socT: t0 - 60 * MIN });
   h.state.wallboxHistory = Array.from({ length: 31 }, (_, i) => ({ t: t0 - 60 * MIN + i * 2 * MIN, w: 10800 }));
   check('hodinu starý údaj + 10,8 kWh = 62 %', Math.round(h.api.evSocOdhad().pct), 62);
+  h.limit = 60; h.w = 11000;
+  check('dopočet nepřeleze limit v autě, dokud nabíjí (59 %, není nabito)', h.api.evSocOdhad().pct + ' ' + h.api.evPayload().nabito, '59 false');
+  h.w = 0;
+  check('  dobito → limit', h.api.evSocOdhad().pct, 60);
 }
 
 konec();

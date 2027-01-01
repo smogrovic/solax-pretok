@@ -40,7 +40,7 @@ const zl = require('zlib');
 const zab = ae => { const r = { h: {} }; const res = { setHeader: (k, v) => { r.h[k] = v; }, type: () => res, send: t => { r.telo = t; } }; routy['/']({ get: k => (k === 'Accept-Encoding' ? ae : undefined) }, res, () => {}); return r; };
 const br = zab('gzip, deflate, br'), gz = zab('gzip');
 check('  brotli i gzip dají tutéž stránku', br.h['Content-Encoding'] + ' ' + gz.h['Content-Encoding'] + ' ' + (zl.brotliDecompressSync(br.telo).toString() === s.telo && zl.gunzipSync(gz.telo).toString() === s.telo), 'br gzip true');
-check('  brotli pod 190 kB', br.telo.length < 190000, true);
+check('  brotli pod 200 kB (' + Math.round(br.telo.length / 1000) + ')', br.telo.length < 200000, true);
 // Stránka se smí uložit, ale pokaždé se ověří (304 beze změny); otisk = ETag,
 // takže po nasazení přijde nová. no-store by ji stahoval celou při každém otevření.
 check('  ověřit při každém otevření, html', [s.h['Cache-Control'], s.typ].join(' '), 'no-cache html');

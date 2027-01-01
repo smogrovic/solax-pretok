@@ -123,6 +123,11 @@ function stav(d) {
   check('  údaj z auta plně', !!document.querySelector('#wbEvSoc i'), false);
   stav({ ev: { ...wbEvData, soc: 48, socOdhad: true } });
   check('  odhad světleji, bez slova odhad', document.querySelector('#wbEvSoc i').textContent + ' ' + document.getElementById('wbEvSoc').textContent, '48 % Baterie 48 %');
+  renderBmw({ pripojeno: true, ev: { model: 'i5', stav: { socPct: 40, dojezdKm: 200, servis: [], otevreno: [] } } });
+  check('  na fotce, v nadpisu i v kalendáři stejné číslo, dojezd podle něj', [document.querySelector('#i5Obsah .i5-mrizka').textContent, oblohaVeta('Auta/Wallbox').join(' ')].map(x => /48 %/.test(x) && !/40 %/.test(x)).join() + ' ' + i5Stav().dojezdKm, 'true,true 240');
+  stav({ ev: { ...wbEvData, soc: 49 } });
+  check('    nové procento překreslí i fotku', /49 %/.test(document.querySelector('#i5Obsah .i5-mrizka').textContent), true);
+  stav({ ev: { ...wbEvData, soc: 48 } }); renderBmw(null);
   stav({ ev: { ...wbEvData, chyba: 'Auto nebere proud.' } });
   check('  chyba nabíjení na kartě červeně', document.getElementById('wbEvPlan').className + ' ' + document.getElementById('wbEvPlan').textContent, 'wb-ev-plan chyba NenabíjíAuto nebere proud.');
   stav({ ev: { ...wbEvData, chyba: null } });

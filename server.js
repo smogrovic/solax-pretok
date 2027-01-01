@@ -11713,6 +11713,7 @@ async function pollWallbox() {
         broadcast('wallboxHistory', { point });
       }
     }
+    if (typeof evSocPosli === 'function') evSocPosli();
   } catch (err) {
     state.wallbox = { ...state.wallbox, error: err.message };
     broadcast('wallbox', { wallbox: state.wallbox });
@@ -12534,7 +12535,10 @@ function evSocOdhad(at = Date.now()) {
     kwh = evKwhOd(r.t, at);
     if (kwh === null) kwh = energie !== null && typeof r.kwh === 'number' && energie >= r.kwh ? energie - r.kwh : 0;
   } else if (!s) return null;
-  const pct = Math.min(100, r.pct + kwh * EV_UCINNOST / evAuto().kapacita * 100);
+  // Dopočet nepřeleze limit, na kterém auto samo skončí; dokud bere proud, zůstane 1 % pod ním
+  const lim = evLimit();
+  const strop = lim.zAuta && r.pct < lim.pct ? Math.max(r.pct, lim.pct - (typeof wallboxWatts === 'function' && wallboxWatts() > 300 ? 1 : 0)) : 100;
+  const pct = Math.min(strop, r.pct + kwh * EV_UCINNOST / evAuto().kapacita * 100);
   return { pct, odhad: pct - r.pct >= 0.5 || at - r.t > EV_SOC_CERSTVE_MS, auto: r.pct, t: r.t };
 }
 // Kolik kWh dal wallbox od času `od` (z historie výkonu, vzorek po ~2 min); null = historie chybí
@@ -12672,6 +12676,15 @@ function evPayload(at = Date.now()) {
     nt: evNt(at), hdoNt: typeof HDO_NT !== 'undefined' ? HDO_NT : null,
     auto: evAuto().nazev, kapacita: evAuto().kapacita
   };
+}
+
+// Procenta i5 ukazuje celá appka z `wbAuto.ev.soc`: poslat hned, jak se změní (i s vypnutou automatikou)
+let evSocPoslano = null;
+function evSocPosli() {
+  const p = evPayload(), klic = p.soc + '|' + p.socOdhad;
+  if (klic === evSocPoslano) return;
+  evSocPoslano = klic;
+  broadcast('wbAuto', wbSwitchPayload());
 }
 
 function evRucneZrus(proc) {
@@ -17142,7 +17155,10 @@ function bmwPrijmi(data, now = Date.now(), vin = null, zdroj = 'stream') {
     n++;
   }
   if (typeof storeUlozBrzy === 'function' && Object.keys(data).length) storeUlozBrzy(5 * 60000);   // za jízdy chodí zprávy pořád → jedno uložení po 5 min
-  if (n) broadcast('bmw', { bmw: bmwPayload() });
+  if (n) {
+    broadcast('bmw', { bmw: bmwPayload() });
+    if (typeof evSocPosli === 'function') evSocPosli();
+  }
   return n;
 }
 
@@ -17480,6 +17496,19 @@ function bmwStreamPripoj() {
   });
 }
 
+// Při nabíjení i5 posílá stream baterii jen občas (23. 12. 2026 mezi 66 a 75 % nic) → ptát se po 15 min,
+// když je údaj starší než 10 min. BMW dovolí 50 dotazů za den, samo se jich použije nejvýš 35.
+// Po chybě dotazu zase až po 3 h.
+const BMW_DOTAZ_NABIJENI_MS = 15 * 60 * 1000, BMW_DOTAZU_DENNE = 35;
+let bmwDotazyNabijeni = [];
+function bmwDotazPo(now) {
+  if (bmwChyba || typeof wallboxWatts !== 'function' || !(wallboxWatts() > 300)) return BMW_DOTAZ_MS;
+  if (typeof evNaVw === 'function' && evNaVw(now)) return BMW_DOTAZ_MS;
+  const s = evSoc();
+  if (!s || now - s.t < 10 * 60000 || bmwDotazyNabijeni.filter(t => now - t < 24 * 3600000).length >= BMW_DOTAZU_DENNE) return BMW_DOTAZ_MS;
+  return BMW_DOTAZ_NABIJENI_MS;
+}
+
 // Pravidelně: token, stream, občas dotaz
 async function bmwTik(now = Date.now()) {
   if (!bmwPrihlasen() || bmwBezi) return;
@@ -17487,7 +17516,8 @@ async function bmwTik(now = Date.now()) {
   try {
     if (!(await bmwObnovToken(now))) return;
     if (!bmwStream) bmwStreamPripoj();
-    if (now - (bmwPosledniDotaz || state.bmwPosledniDotaz || 0) >= BMW_DOTAZ_MS) {
+    if (now - (bmwPosledniDotaz || state.bmwPosledniDotaz || 0) >= bmwDotazPo(now)) {
+      bmwDotazyNabijeni = bmwDotazyNabijeni.filter(t => now - t < 24 * 3600000).concat(now);
       try { await bmwDotaz(now); if (bmwChyba) { bmwChyba = null; broadcast('bmw', { bmw: bmwPayload() }); } }
       catch (e) { bmwPosledniDotaz = now; bmwNastavChybu(String(e.message).slice(0, 160)); }
     }

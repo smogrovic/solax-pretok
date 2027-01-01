@@ -36,13 +36,13 @@ function build() {
   };
   const storeDecode = t => (t ? JSON.parse(t) : null);
   h.api = new Function('state', 'app', 'requireAuth', 'addLog', 'broadcast', 'storeUlozBrzy', 'fetch', 'require', 'setTimeout', 'clearTimeout',
-    'storeFetch', 'storeEnabled', 'STORE_KEY', 'storeDecode',
+    'storeFetch', 'storeEnabled', 'STORE_KEY', 'storeDecode', 'wallboxWatts',
     CODE + '\n; return { bmwPrijmi, bmwShrnuti, bmwPayload, bmwPrihlasitStart, bmwPrihlasitCekej, bmwObnovToken, bmwDotaz, bmwTik, bmwStreamPripoj,'
       + ' bmwHodnota, bmw420Uklid, bmwShrnutiEv, evSoc, bmwJeEv, BMW_DOTAZ_MS, BMW_EV_HLEDEJ_MS, BMW_ZALOHA_CEKEJ_MS, nastavPosledni: t => { bmwPosledniDotaz = t; } };'
   )(h.state, { post: (c, f) => { h.routy[c] = f; }, get: (c, f) => { h.routy[c] = f; } }, () => true, t => h.log.push(t),
     (typ, d) => h.zpravy.push([typ, d]), () => { h.ulozeni++; }, h.fetch, req,
     (f, ms) => { h.casovace.push([f, ms]); if (ms === 12000) f(); return h.casovace.length; }, () => {},
-    storeFetch, true, 'solax:state', storeDecode);
+    storeFetch, true, 'solax:state', storeDecode, () => h.w || 0);
   h.volej = async (cesta, body) => {
     let out = null;
     const res = { status(s) { this.s = s; return this; }, json(j) { out = { s: this.s || 200, ...j }; return this; } };
@@ -284,6 +284,20 @@ nadpis('5) Tik: limit dotazů a stream');
   check('  znovu s čerstvým id_token', h.mqtt.length + ' ' + h.mqtt[1].opt.password, '2 IDT2');
   await h.api.bmwTik(now + h.api.BMW_DOTAZ_MS + 1000);
   check('za 3 h zase dotaz', h.dotazy.length, 2);
+  // Nabíjení: stream baterii skoro neposílá → dotaz po 15 min, nejvýš 35 za den
+  let t = now + h.api.BMW_DOTAZ_MS + 1000;
+  h.state.bmwOauth.exp = t + 9 * 3600e3;
+  for (let i = 0; i < 20; i++) h.odpovedi.push({ status: 200, j: { telematicData: {} } });
+  await h.api.bmwTik(t);      // předchozí kolo jen obnovilo token
+  const pred = h.dotazy.length;
+  await h.api.bmwTik(t + 16 * 60e3);
+  check('nenabíjí → po 15 min nic', h.dotazy.length - pred, 0);
+  h.w = 11000;
+  await h.api.bmwTik(t + 16 * 60e3); await h.api.bmwTik(t + 21 * 60e3); await h.api.bmwTik(t + 32 * 60e3);
+  check('nabíjí → dotaz po 15 min', h.dotazy.length - pred, 2);
+  h.state.bmwHodnotyEv['vehicle.drivetrain.batteryManagement.header'].t = t + 45 * 60e3;
+  await h.api.bmwTik(t + 48 * 60e3);
+  check('  čerstvý údaj ze streamu → neptá se', h.dotazy.length - pred, 2);
 }
 {
   const h = build();

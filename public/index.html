@@ -10781,7 +10781,12 @@ if (wbMorningSwitchEl) {
 function applyWbSwitches(d) {
   if (!d) return;
   if (typeof d.wbAuto === 'boolean') wbAutoData = d.wbAuto;
-  if ('ev' in d) wbEvData = d.ev || null;
+  if ('ev' in d) {
+    const klic = e => (e ? e.soc + '|' + e.socOdhad : '');
+    const jine = klic(wbEvData) !== klic(d.ev);
+    wbEvData = d.ev || null;
+    if (jine) bezpecne(renderBmw);
+  }
   if (typeof d.wbDayType === 'string') {
     wbMorningData = {
       dayType: d.wbDayType,
@@ -10838,6 +10843,13 @@ async function maybeRestoreWbMorning(serverManual) {
 const wbEvBoxEl = document.getElementById('wbEvBox');
 // Na wallboxu je VW (rozhoduje server, wbKdo)
 let wbKdoKlic = false;
+// Baterie a dojezd i5 jsou všude stejné číslo: při nabíjení dopočet serveru (auto samo posílá procenta jen občas), jinak údaj z auta
+function i5Stav() {
+  const s = bmwData && bmwData.ev && bmwData.ev.stav;
+  const soc = wbEvData && typeof wbEvData.soc === 'number' ? wbEvData.soc : null;
+  if (!s || soc === null || typeof s.socPct !== 'number' || s.socPct <= 0) return s || null;
+  return { ...s, socPct: soc, dojezdKm: typeof s.dojezdKm === 'number' && wbEvData.socOdhad ? Math.round(s.dojezdKm * soc / s.socPct) : s.dojezdKm };
+}
 const wbJeVw = () => !!(wbEvData && wbEvData.kdo === 'vw');
 // Výkon wallboxu rozdělený podle auta: nabíjení VW z wallboxu patří k VW, ne k i5
 function wbPodleAuta() {
@@ -14153,7 +14165,7 @@ function tedDoma(now = Date.now()) {
     const t = je(h.temperature) ? Math.round(h.temperature) + ' °C' : 'topí';
     v.push({ ikona: '🧖', nazev: 'Sauna', text: t + (je(h.targetTemperature) ? ', topí na ' + Math.round(h.targetTemperature) : ''), kam: 'Sauna' });
   }
-  const i5 = bmwData && bmwData.ev && bmwData.ev.stav, wb = wbPowerKw() || 0, w = wbJeVw() ? 0 : wb;
+  const i5 = i5Stav(), wb = wbPowerKw() || 0, w = wbJeVw() ? 0 : wb;
   if (w > 0.3) v.push({ ikona: '🚗', nazev: 'BMW i5', text: (i5 && je(i5.socPct) ? Math.round(i5.socPct) + ' %, ' : '') + 'nabíjí ' + kw(w), karta: 'i5Karta' });
   const vwKw = (vwZasData && vwZasData.online && vwZasData.powerW > 300 ? vwZasData.powerW / 1000 : 0) + (wbJeVw() && wb > 0.3 ? wb : 0);
   if (vwKw > 0) {
@@ -17489,7 +17501,7 @@ function renderI5() {
   if (!d || !d.pripojeno) { obal.replaceChildren(bmwPripojEl()); return; }
   const nacti = i5NactiEl();
   if (!d.ev) { obal.replaceChildren(meta('i5 zatím není napojené.'), nacti, bmwPataEl()); return; }
-  const s = d.ev.stav;
+  const s = i5Stav();
   if (!s) { obal.replaceChildren(meta('Napojeno, čeká na první data z auta.'), nacti, bmwPataEl()); return; }
   const mriz = termEl('div', 'i5-mrizka');
   const pole = (nazev, hodnota) => {
@@ -17563,7 +17575,7 @@ function renderKalAuta() {
   const cislo = v => typeof v === 'number';
   const km = v => Math.round(v).toLocaleString('cs-CZ') + ' km';
   // i5: nabíjí podle auta, nebo když bere wallbox (a nevisí na něm VW)
-  const s = bmwData && bmwData.pripojeno && bmwData.ev && bmwData.ev.stav;
+  const s = bmwData && bmwData.pripojeno && i5Stav();
   const i5 = [];
   if (s) {
     const nabiji = /charging.?active|^charging$/i.test(s.nabijeni || '') || (!wbJeVw() && (wbPowerKw() || 0) > 0.3);
@@ -22190,7 +22202,7 @@ function oblohaVeta(nazev) {
       return [garaz ? 'Garáž je otevřená' : n ? 'Doma se něco děje' : 'Doma je klid', spoj(garaz, ma(t('autoState')) || t('autoState').length > 1 ? 'automatika: ' + mala(t('autoState')) : '')];
     }
     case 'Auta/Wallbox': {
-      const s = bmwData && bmwData.ev && bmwData.ev.stav, soc = s && typeof s.socPct === 'number' ? Math.round(s.socPct) + ' %' : '', v = autoData && autoData.stav;
+      const s = i5Stav(), soc = s && typeof s.socPct === 'number' ? Math.round(s.socPct) + ' %' : '', v = autoData && autoData.stav;
       const vw = v && typeof v.soc === 'number' ? 'VW ' + Math.round(v.soc) + ' %' : '', kw = wbPowerKw() || 0;
       return kw > 0.3 ? [(wbJeVw() ? 'VW' : 'BMW') + ' nabíjí ' + kw.toFixed(1).replace('.', ',') + ' kW', spoj(soc && 'BMW ' + soc, vw)]
         : [soc ? 'BMW má ' + soc : 'Auta', spoj(soc && s.dojezdKm && 'dojezd ' + Math.round(s.dojezdKm) + ' km', vw)];
