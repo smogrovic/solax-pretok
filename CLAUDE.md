@@ -164,6 +164,7 @@
   Vpravo pod auty jsou jen kamery Vchod a Parkování, **nad sebou na šířku** (přání uživatele 29. 12. 2026, kroužky jsou proto nízké), a **kroužky** Výroba FVE (plný 10 kW) a Sauna (`renderKruhy`, výběr uživatele 28. 12. 2026); sauna proto v boxu Teď doma v kalendáři není. Mobil se nemění.
   **Spodní lišta iPadu** (`#kalTed`, přání uživatele 1. 1. 2027): co běží (`tedDoma`), košík, připomínky a krmení psa (`kalUpozorneni`) jsou dlaždice dole **na všech stránkách** přes celou šířku; v kalendáři se zprava plynule zasune, vpravo jsou kroužky FVE a sauna.
   Je připnutá na `body`, stránky pod ní nechávají místo přes `--lista` (`body.ma-listu`). Plovoucí záložky a karta Teď doma na Ovládání jsou už jen na telefonu.
+  Přání 1. 1. 2027: Ovládání má automatiku vpravo nahoře; na Žaluziích jsou Obývák a Dětské pokoje stejně vysoké a pruh s pergolou uprostřed mezery nad lištou.
   **Uživatelův iPad je iPad 9 (1080×810, iPadOS 27.3, stavový řádek 32 px)**: rozložení zkoušet i s `OKNO=1080,786` (test/browser-obloha.js), ne jen 1180×820. Světlo terasy stav nehlásí, přepínač ukazuje poslední povel z appky (`blindSpinacPovel`).
 - **Notifikace vedou na místo** (28. 12. 2026): každý `sendPushToAll` má `kam` = název stránky (`data-title`) nebo id prvku; `kamOtevri` v appce, hlídá `test/push.js`.
 - **Proč to běží** (`noteDuvod`, `state.duvody`, podržení řádku zařízení `procOtevri`): nový způsob přepnutí relé musí předat důvod.
