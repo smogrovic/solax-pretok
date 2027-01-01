@@ -3468,6 +3468,13 @@
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .bmw-meta{font-size:11px;line-height:1.25;margin-top:2px;}
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .stat-row{padding:3px 0;}
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] #airconChart{height:105px;}
+    /* Ovládání: televize vedle sebe a součty v řádku, ať se vpravo vejde i oběhové čerpadlo (přání uživatele 1. 1. 2027) */
+    [data-vzhled="obloha"] #tvMikyCard{display:grid;grid-template-columns:calc(50% - 7px) minmax(0,1fr) auto;gap:6px 7px;align-items:center;}
+    [data-vzhled="obloha"] #tvMikyCard > .device-block:first-child{border:0;padding:0;margin:0;flex-wrap:nowrap;grid-row:1;}
+    [data-vzhled="obloha"] #tvMikyCard > .device-block:first-child:has(> .manual-hold:not(:empty)){flex-wrap:wrap;} [data-vzhled="obloha"] #tvElenkaBlok{display:contents;}
+    [data-vzhled="obloha"] #tvElenkaBlok > :is(.shelly-row,.power-buttons){grid-row:1;margin:0;} [data-vzhled="obloha"] #tvElenkaBlok > :is(.manual-hold,canvas,.tv-soucty){grid-column:1 / -1;margin-top:0;} [data-vzhled="obloha"] #tvElenkaHold{text-align:right;}
+    [data-vzhled="obloha"] #tvSoucty:not(:empty){display:flex;flex-wrap:wrap;gap:0 16px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] #nukiCard{gap:3px;} [data-vzhled="obloha"] .ob-sl[data-tesne="3"] :is(#obehTimeline,#tvMikyTimeline){margin-top:0;}
     /* Žaluzie natěsno: čtyři okna dětí a „Všechny“ nad lištou (iPad 9, 1080×810) */
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-nadpis{font-size:20px !important;margin-bottom:5px !important;}
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-room-vse{padding:4px 9px 2px !important;margin-bottom:3px !important;}
@@ -21852,7 +21859,7 @@ const OB_ROZLOZENI = {
   'Spotřeba': [[0, 'prehledKarta'], [2, 'spGraf'], [2, 'dumKarta'], [1, 'spSouhrn'], [1, 'sbal:vyuct'], [0, 'sbal:sptabulka'], [1, 'sbal:mesicni']],
   'Klima': [[1, 'airconList'], [2, 'aquareaBox'], [0, 'tempAutoCard'], [0, 'sbal:klima'], [2, 'sbal:aqprogram'], [1, 'timerList']],
   'Žaluzie': [[0, 'blindsList1'], [1, 'blindsList2'], [2, 'blindsList3'], [3, 'blindsListDole'], [3, 'sbal:casovac-zaluzie1'], [3, 'sbal:rozvrh']],
-  'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [2, 'autoCard', 'ipad'], [1, 'obehCard', 'ipad'], [1, 'autoCard'], [2, 'nukiCard', 'ipad'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
+  'Ovládání': [[0, 'tedDoma'], [1, 'lightDoleOnBtn'], [0, 'planKarta'], [2, 'autoCard', 'ipad'], [1, 'autoCard'], [2, 'nukiCard', 'ipad'], [2, 'onBtn'], [2, 'obehCard'], [2, 'tvMikyCard'], [1, 'vysKarta'], [1, 'sekStav'],
     [0, 'nukiCard'], [0, 'relayTimerList']],
   'Auta/Wallbox': [[1, 'wbPower'], [0, 'i5Karta'], [0, 'vwKarta'], [0, 'gsKarta'], [2, 'wbChart'], [2, 'nabKarta']],
   'Bazén': [[0, 'heatpumpCard'], [1, 'poolOnBtn'], [0, 'lightBazenOnBtn2'], [0, 'bazenVodaKarta'], [2, 'sbal:bazen'], [2, 'sbal:solinator']],

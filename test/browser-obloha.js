@@ -40,6 +40,7 @@ setTimeout(async () => {
     oblohaTesne();
     const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].filter(c => !c.querySelector('.logic-card')).some(c => c.scrollHeight > c.clientHeight + 1));
     check('nic se neposouvá', pret.map(s => s.dataset.title + ' ' + [...s.querySelectorAll('.ob-sl')].filter(c => c.scrollHeight > c.clientHeight + 1).map(c => c.className + c.dataset.tesne + ' ' + c.scrollHeight + '/' + c.clientHeight + ' ' + [...c.children].filter(x => x.offsetHeight).map(x => (x.id || x.textContent.trim().slice(0, 15)) + ':' + x.offsetHeight).join())).join(', ') || 'nic', 'nic');
+    check('Ovládání: oběhové čerpadlo vpravo', id('obehCard').closest('.ob-sl').classList.contains('ob-sl2'), true);
     check('Ovládání: automatika vpravo nahoře', id('autoCard').closest('.ob-sl').classList.contains('ob-sl2') && id('autoCard').parentElement.firstElementChild === id('autoCard'), true);
     check('záložky se vejdou vedle sebe', pageTabsEl.scrollWidth <= pageTabsEl.clientWidth + 1, true);
     for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') && !b.classList.contains('ob-bez'))) {
