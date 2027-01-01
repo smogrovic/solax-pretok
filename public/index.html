@@ -3508,11 +3508,12 @@
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
     /* Kalendář vyplní celý displej až k dolnímu okraji; tlačítka (+ Událost, Přehled, Aktualizovat) jsou celá pod ním, tahem nahoru (přání uživatele 31. 12. 2026) */
-    /* Mezera 1 px nahoře pod záložkami i dole (přání uživatele 1. 1. 2027). Schválený stav: 3 px a --tabs-drop 30 px.
-       Záložky: 30 je v pořádku, 25 už iPad rozmazával, 27 je zkouška. */
-    [data-vzhled="obloha"] .page-tabs-bar{--tabs-drop:27px;}
+    /* Nahoře pod záložkami 1 px, dole až na okraj (přání uživatele 1. 1. 2027). Schválený stav: dole 1 px, --tabs-drop 27 px, záložka dole 8 px.
+       Záložky: 27 je v pořádku, 22 je zkouška (25 iPad dřív rozmazával). */
+    [data-vzhled="obloha"] .page-tab{padding-bottom:5px;}
+    [data-vzhled="obloha"] .page-tabs-bar{--tabs-drop:22px;}
     [data-vzhled="obloha"] .kal-panel{padding-top:1px;}
-    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 1px);}
+    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)));}
     [data-vzhled="obloha"] .kal-den-pohled ~ .kal-pata{margin-top:16px;}
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
