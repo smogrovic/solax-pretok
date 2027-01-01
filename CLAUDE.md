@@ -169,8 +169,8 @@
 - **Data z aut k analýze** (od 23. 12. 2026, `/api/analyza` → `auta`, `state.auta`): řada změn všeho, co i5 a VW posílají
   (`autaZBmw`, `autaZVw`; číslo nejvýš po 10 min), počty zpráv po dnech `zpravyDny`; ukládá se v klíči topení jednou za hodinu.
   Poloha, navigace a VIN se nesbírají (`AUTA_NEBRAT`). BMW stream posílá auto samo při změně, dotaz po 3 h; VW most po 3 min, cloud VW dodává asi po 15 min.
-- **Dořešit mosty na NASu (uživatel je pryč, připomenout 1.–2. 1. 2027):** VW = přihlášení (`AuthError` od 28. 12. 2026) → `auto-most.py` stažený 1. 1. 2027, zbývá konektor 0.4.0 (pip jen s `--no-deps`, Python 3.9), příkazy jsou v AUTA.md;
-  vysavač = běží most před 21. 12. (HTTP 426) → stáhnout `vysavac-test.js` i `vysavac-most.js`, `--prihlas`, `pkill -f vysavac-most.js`. Uživatel to 1. 1. 2027 udělal, přihlášení prošlo; zbývá ověřit v appce. Obojí pak hlídač do 5 min spustí. Po vyřešení tenhle bod smazat.
+- **Mosty na NASu:** VW od 1. 1. 2027 17:02 zase jede (konektor 0.4.0, aktualizace viz AUTA.md; díra v datech 28. 12. – 1. 1.). Vysavač: nový most i přihlášení 1. 1. 2027 hotové,
+  zbývá potvrzení od uživatele, že se v appce ukazuje. Pak tenhle bod smazat.
 - **Závlaha:** zóna 8 není zapojená, appka ji nikde neukazuje (`ZAVLAHA_NEZAPOJENE`); zóny se nemažou.
 - **Semafor „Zaparkované doma“** na kartách VW a i5 (`renderDoma`) z `state.parkovani`; starší než 20 min = nevím.
 - **Kalendář – přidání a mazání z appky:** dlouhý stisk (500 ms) do volného místa nebo „+ Událost“ →
