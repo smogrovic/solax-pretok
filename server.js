@@ -12718,6 +12718,10 @@ function evHlidejRucne(at = Date.now()) {
 // ani GREEN bez slunce chyba není. Hlásí-li chybu i auto (důvod ukončení, stav), nečeká se 20 min.
 const EV_STOJI_MS = 20 * 60000, EV_STOJI_CHYBA_MS = 4 * 60000;
 let evStojiOd = 0;
+// Než se upozorní, zkusí to appka sama: po 4 min FAST znovu (povel se mohl ztratit), po 9 min STOP
+// a v dalším kole FAST (probudí auto, které po přestávce ve VT usnulo), po 14 min ještě jednou FAST
+const EV_POBIDKY_MS = [4, 9, 14].map(m => m * 60000);
+let evPobidek = 0, evPoStop = false;
 function evHlidejNenabiji(at, t, limit) {
   const wb = state.wallbox || {}, s = evNaVw(at) ? null : evSocOdhad(at);
   const w = typeof wallboxWatts === 'function' ? wallboxWatts() : null;
@@ -12725,7 +12729,7 @@ function evHlidejNenabiji(at, t, limit) {
   const ma = porucha || (t.mode === 'fast' && state.wbLastTarget === 'fast' && [1, 2, 3].includes(wb.status) && !wb.error
     && w !== null && !!s && limit.zAuta && s.pct < limit.pct - 3);
   if (!ma || w > 300) {
-    evStojiOd = 0;
+    evStojiOd = 0; evPobidek = 0;
     if (state.evChyba) { state.evChyba = null; if (typeof problemOk === 'function') problemOk('i5-nabijeni', at); }
     return;
   }
@@ -12762,6 +12766,17 @@ async function evRizeni(at = Date.now()) {
   const klic = `${p.kdo}|${!!p.chyba}|${p.socOdhad}|${p.mode}|${p.proc}|${p.soc}|${!!p.rucne}|${p.plan && p.plan.od}|${p.cesta}|${p.limit}|${p.nabito}|${p.vyhled.map(x => x.mode).join()}`;
   if (klic !== evPrevKlic) { evPrevKlic = klic; broadcast('wbAuto', wbSwitchPayload()); }
   if (state.wbRucne) return;          // ručně: automatika nic neposílá
+  if (evPoStop) { evPoStop = false; state.wbLastTarget = null; }
+  else if (evStojiOd && t.mode === 'fast' && state.wallbox.status !== 4 && at - evStojiOd >= EV_POBIDKY_MS[evPobidek]) {
+    const pres = evPobidek++ === 1;
+    addLog(`Wallbox: auto pod limitem nebere, ${pres ? 'zkouší se STOP a znovu FAST' : 'FAST se posílá znovu'}`);
+    if (pres) {
+      evPoStop = true;
+      await wbSetMode('stop');
+      return;
+    }
+    state.wbLastTarget = null;
+  }
   if (t.mode && state.wbLastTarget !== t.mode) {
     await wbSetMode(t.mode);
     state.wbLastTarget = t.mode;

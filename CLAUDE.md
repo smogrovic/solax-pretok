@@ -62,6 +62,7 @@
   Baterie = poslední údaj z BMW + kWh z historie wallboxu od něj (`evSocOdhad`), jen pro informaci a plán před cestou.
   Po zvednutí limitu v autě se režim pošle znovu (wallbox po dobití spadne do STOP). Proužek na kartě: 12 h historie + 24 h výhled
   (`evVyhled` = jen kdy se opravdu bude nabíjet, ne rezerva), barvy GREEN zelená, ECO modrá, FAST červená.
+  Než upozorní, zkusí to appka sama (`EV_POBIDKY_MS`, od 1. 1. 2027, kdy i5 po VT ve 20:14 stála ve FAST na 0 kW): po 4 min FAST znovu, po 9 min STOP a FAST, po 14 min FAST; je to v Logu.
   „Má nabíjet, ale nebere“ (`evHlidejNenabiji`): 20 min ve FAST pod limitem z auta → push, červeně na kartě, Log problémů (surový
   `hvpmFinishReason` v `kod`; zatím viděno CHARGING_GOAL_REACHED = dobito na limit, END_REQUESTED_BY_DRIVER = ukončil řidič). % na kartě: číslo z auta, dopočet světleji.
   Stránka Auta/Wallbox: i5 a VW v jednom boxu, graf Výkon a režimy je na stránce na 6 h (přání uživatele 1. 1. 2027, značky po hodině), ve velkém okně na 48 h, s „teď“ vpravo, prstem jde i 24 h dopředu,

@@ -225,14 +225,19 @@ nadpis('4a3) Má nabíjet, ale nebere → upozornění');
   const jed = async (h, min) => { for (let m = 0; m < min; m += 2) { await h.api.evRizeni(h.ted()); h.posun(2 * MIN); } };
   const h = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80 });
   h.w = 11000; await jed(h, 40);
+  h.prikazy.length = 0;
   check('nabíjí → ticho', h.push.length, 0);
   h.w = 0; await jed(h, 16);
   check('15 min pauza → ještě ticho', h.push.length, 0);
   await jed(h, 60);
   check('přes 20 min → jedno upozornění', h.push.length + ' ' + h.push[0], '1 Baterie 50 %, limit 80 %, wallbox je ve FAST, ale auto nebere proud.');
+  check('  předtím to zkusí sama: FAST, STOP + FAST, FAST a dost', h.prikazy.join(), 'fast,stop,fast,fast');
   check('  na kartě i v Logu problémů', !!h.api.evPayload().chyba + ' ' + h.problemy.join(), 'true i5-nabijeni');
   h.w = 11000; await jed(h, 4);
   check('  rozjede se → zmizí', h.api.evPayload().chyba + ' ' + h.problemy.join(), 'null i5-nabijeni,i5-nabijeni ok');
+  const r = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80 });
+  r.state.wbRucne = { mode: 'fast', od: r.ted(), zdroj: 'appka' }; r.state.wbLastTarget = 'fast'; await jed(r, 18);
+  check('ručně → appka nic neposílá', r.prikazy.length, 0);
   const a = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80 });
   await jed(a, 4);
   a.state.bmwHodnotyEv = { 'vehicle.drivetrain.electricEngine.charging.status': { v: 'CHARGINGERROR', t: a.ted() } };
@@ -242,6 +247,7 @@ nadpis('4a3) Má nabíjet, ale nebere → upozornění');
     const t = build({ now: zitra('22:00'), soc: 50, zima: true, limit: 80, ...o });
     await jed(t, 50);
     check('  ' + co + ' → ticho', t.push.length, 0);
+    check('    a nic se neposílá znovu', t.prikazy.length, 1);
   }
 }
 
