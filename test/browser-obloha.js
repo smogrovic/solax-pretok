@@ -1,5 +1,6 @@
 // Vzhled Obloha (na všech zařízeních): karty jsou jinak poskládané, ale nic z ovládání nesmí zmizet.
 // Pouští se na telefonu; iPad: OKNO=1180,820 sh test/browser-run.sh test/browser-obloha.js
+// Uživatelův iPad 9 (1080×810, nahoře stavový řádek 32 px): OKNO=1080,786
 const fs = require('fs');
 const path = require('path');
 const zdroj = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
@@ -38,7 +39,7 @@ setTimeout(async () => {
     R.push('\\niPad: stránka se neposouvá, dlouhé části jsou v okně');
     oblohaTesne();
     const pret = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.scrollHeight > s.clientHeight + 1 || [...s.querySelectorAll('.ob-sl')].filter(c => !c.querySelector('.logic-card')).some(c => c.scrollHeight > c.clientHeight + 1));
-    check('nic se neposouvá', pret.map(s => s.dataset.title).join(', ') || 'nic', 'nic');
+    check('nic se neposouvá', pret.map(s => s.dataset.title + ' ' + [...s.querySelectorAll('.ob-sl')].filter(c => c.scrollHeight > c.clientHeight + 1).map(c => c.className + c.dataset.tesne + ' ' + c.scrollHeight + '/' + c.clientHeight + ' ' + [...c.children].filter(x => x.offsetHeight).map(x => (x.id || x.textContent.trim().slice(0, 15)) + ':' + x.offsetHeight).join())).join(', ') || 'nic', 'nic');
     check('záložky se vejdou vedle sebe', pageTabsEl.scrollWidth <= pageTabsEl.clientWidth + 1, true);
     for (const b of [...document.querySelectorAll('.sbal-btn[data-sbal]')].filter(b => obVOkne(b.dataset.sbal) && !b.closest('.card') && !b.classList.contains('ob-bez'))) {
       const k = b.dataset.sbal, obsah = [...document.querySelectorAll('[data-sbal-obsah="' + k + '"], [data-sbal-casovac="' + k + '"]')], pred = obsah.map(x => x.previousElementSibling), slide = b.closest('.slide');
@@ -188,7 +189,14 @@ setTimeout(async () => {
     check('zamknout + garáž: zeptá se a zavře', await stisk(true), 'true lock,command down | Zamčeno. Garáž se zavírá.');
     check('  odmítnutí garáže: zamkne se stejně', await stisk(false), 'true lock | Zamčeno. Garáž zůstala otevřená.');
     zavreni = 100; check('  zavřená garáž se neptá', await stisk(true), 'false lock | Zamčeno. Garáž je zavřená.');
-    window.fetch = F; blinds = db; garazData = dg; renderBlinds();
+    window.fetch = F;
+    { const Z = (label, o) => ({ deviceURL: label, label, room: 'Terasa', type: 'cover', ...o }), sv = Z('světlo terasa', { type: 'switch', uiClass: 'Light', onState: false, onStateOdhad: true });
+      blinds = [Z('pergola', { uiClass: 'Pergola' }), sv, Z('Garáž', { room: 'Garáž', uiClass: 'GarageDoor', hasClosure: true, closure: 100 })]; renderBlinds();
+      const akt = () => [...document.querySelectorAll('#blindsListDole .power-btn')].map(b => b.classList.contains('active-state')).join();
+      check('světlo terasy: přepínač podle posledního povelu (vypnuto)', akt(), 'false,true');
+      window.fetch = async () => ({ ok: true, status: 200, json: async () => ({ ok: true }) }); await blindSpinacPovel(sv, 'on', null); window.fetch = F; check('  po zapnutí se hned přehodí', akt(), 'true,false');
+      if (siroko) check('  pergola, světlo a garáž v jednom řádku', new Set([...document.querySelectorAll('#blindsListDole .blind-row')].map(r => { const q = r.getBoundingClientRect(); return Math.round((q.top + q.bottom) / 2 / 6); })).size, 1); }
+    blinds = db; garazData = dg; renderBlinds();
     if (siroko) check('  na iPadu nad Bojlerem 1', id('nukiCard').parentElement === id('onBtn').closest('.ob-sl') && !!(id('nukiCard').compareDocumentPosition(id('onBtn')) & 4), true); }
   { renderWallboxChart(); const k = id('wbChart').closest('.card'), H = 3600000, sirka = () => { let g; const p = WB_PANELS[0].draw; WB_PANELS[0].draw = (c, x) => { g = x; p(c, x); }; wbChart.draw(); WB_PANELS[0].draw = p; return Math.round((g.end - g.start) / H); };
     const na = sirka(); k.click(); await pauza(60); const v = sirka(); wbChart.stav.end = Date.now() - 30 * H; const zpet = sirka(); wbChart.stav.end = null; obOknoZavri(); await pauza(60);
@@ -209,8 +217,8 @@ setTimeout(async () => {
   { const ps = lastSolaxData, ph = huumData, is = new Date().toISOString(), kr = i => document.querySelectorAll('#kalKruhy .kruh')[i].textContent;
     lastSolaxData = { fveKw: 3.42, yieldToday: 11.84, fetchedAt: is }; huumData = { enabled: true, heating: true, temperature: 62, targetTemperature: 80, fetchedAt: is }; tedDomaKlic = ''; renderTedDoma();
     check('kroužky: FVE a zapnutá sauna', (kr(0) + ' | ' + kr(1)).replace(/\\u00a0/g, ' '), 'FVE3,4kW11,8 kWh | Sauna62°Czapnutá, cíl 80');
-    check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
-    kalWx = true; renderKalDen(); check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
+    kalWx = true; renderKalDen(); check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
+    check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
     { const pt = huumTopiTed; huumTopiTed = true; const od = m => ({ model: { hotovoPod: 2 }, cile: [{ c: 80, dosazitelne: true, hotovoV: Date.now() + m * 60000 }] });
       huumTeplotaTed = 62; huumData = { ...huumData, odhad: od(23.5) }; renderTedDoma(); check('  za jak dlouho bude nahřátá', kr(1), 'Sauna62°Cdo 80 °C\\nza 0:24 h'); check('  přes hodinu', kruhCas('za 1 h 26 min') + ' ' + kruhCas('za chvíli'), 'za 1:26 h za chvíli');
       huumTeplotaTed = 78; huumData = { ...huumData, temperature: 78 }; renderTedDoma(); check('  a nahřátá', kr(1), 'Sauna78°Cnahřátá'); huumTopiTed = pt; delete huumData.odhad; }
@@ -241,7 +249,11 @@ setTimeout(async () => {
         check('  klepnutí otevře panel s Hotovo nad dlaždicí', !pripPanelEl.hidden && r.bottom <= z.top && r.top > 0 && /Hotovo/.test(pripPanelEl.textContent), true);
         pripPanelOtevri(false); dl()[1].click(); check('  košík otevře nákupní seznam', kalPanelEl.hidden, true); kalOtevri(true); kalWx = true; renderKalDen();
         tedDoma = () => V; renderTedDoma(); check('  i s plnou řadou jeden řádek uvnitř boxu', new Set(dl().map(b => b.offsetTop)).size + ' ' + (dl().pop().getBoundingClientRect().right <= el.getBoundingClientRect().right), '1 true');
-        kalOtevri(false); check('  na jiné stránce zase plavou', getComputedStyle(pl).display, 'flex'); kalOtevri(true); kalWx = true;
+el.style.transition = 'none'; kalOtevri(false); await pauza(450);
+        { const r = el.getBoundingClientRect(); check('  na ostatních stránkách je lišta přes celou šířku dole', Math.round(r.left) + ' ' + Math.round(window.innerWidth - r.right) + ' ' + Math.round(window.innerHeight - r.bottom), '16 16 0');
+          check('  plovoucí záložky nejsou nikde', getComputedStyle(pl).display, 'none');
+          const sl = [...document.querySelectorAll('.slide:not([hidden])')].filter(s => s.clientHeight && [...s.querySelectorAll('.page > *')].some(x => x.offsetHeight && x.getBoundingClientRect().bottom > r.top + 1)).map(s => s.dataset.title); check('  a nic nezakrývá', sl.join(), ''); }
+        kalOtevri(true); kalWx = true; renderKalDen(); kalPanelEl.classList.remove('kal-panel-prichod'); await pauza(50); check('  v kalendáři se zprava zasune vedle kroužků', Math.abs(el.getBoundingClientRect().right + 11 - id('kalPravo').getBoundingClientRect().left) < 1.5, true); el.style.transition = ''; kalWx = true;
         kalUpozorneni = () => []; nakupData = pn; pripData = pp; pl.style.display = sty; pripZalozkaObnov(); renderKalDen(); }
       const pd = kalData, D0 = new Date().setHours(0, 0, 0, 0), dn = n => ({ d: new Date(D0 + (n * 24 + 12) * 3600000).toISOString().slice(0, 10), od: D0 + n * 86400000, udalosti: [] });
       kalData = { enabled: true, kalendare: [{ nazev: 'A', barva: '#34c759' }], days: [dn(0), dn(1), dn(2)] }; kalDenIndex = 0; renderKalDen();

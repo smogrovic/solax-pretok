@@ -3394,7 +3394,7 @@
   [data-vzhled="obloha"] #obOkno .ob-auto{overflow:visible;}
   [data-vzhled="obloha"] #nabKarta:not(#obOkno *) .wbsrc-row:nth-child(n+5){display:none;}
   /* Okno pro rozbalené části a velké grafy */
-  #obOkno{position:fixed;inset:0;z-index:70;background:rgba(4,10,24,.55);display:flex;align-items:center;justify-content:center;padding:12px 10px max(12px, env(safe-area-inset-bottom));}
+  #obOkno{position:fixed;inset:0;height:var(--vyska-appky, auto);z-index:70;background:rgba(4,10,24,.55);display:flex;align-items:center;justify-content:center;padding:12px 10px max(12px, env(safe-area-inset-bottom));}
   .ob-okno-box{width:560px;max-width:100%;max-height:100%;display:flex;flex-direction:column;background:var(--list);border:1px solid rgba(255,255,255,.18);border-radius:26px;overflow:hidden;}
   .ob-okno-box.siroke, .ob-okno-box.cele{width:1140px;} .ob-okno-box.cele{height:100%;}
   .ob-okno-hlava{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 20px;font-size:18px;}
@@ -3411,10 +3411,17 @@
   .ob-misto{width:100%;flex:none;}
   #kalTed{display:none;}
   @media (min-width: 1000px) {
-    /* Připomínky v řadě vedle hlavní věty, ne přes karty (kdo si je přetáhne, má je kde chce) */
-    [data-vzhled="obloha"] .prip-plovouci:not([style*="left"]){left:auto;right:18px;flex-direction:row-reverse;align-items:center;gap:14px;}
-    [data-vzhled="obloha"] .prip-plovouci .prip-emoji-sloupec{flex-direction:row;gap:14px;}
-    [data-vzhled="obloha"] .prip-zalozka, [data-vzhled="obloha"] .prip-zalozka.prip-emoji{font-size:22px;padding:4px 14px;}
+    /* Lišta dole na všech stránkách: co běží, košík, připomínky (přání uživatele 1. 1. 2027). Plovoucí záložky jsou jen na telefonu. */
+    [data-vzhled="obloha"]{--lista:0px;} [data-vzhled="obloha"] body.ma-listu{--lista:56px;}
+    [data-vzhled="obloha"] .prip-plovouci, [data-vzhled="obloha"] #tedDoma{display:none;}
+    [data-vzhled="obloha"] #kalTed:not([hidden]){position:fixed;z-index:40;top:calc(var(--vyska-appky, 100dvh) - var(--lista));height:var(--lista);left:16px;right:16px;max-width:none;width:auto;margin:0;
+      display:flex;flex-direction:row;align-items:stretch;gap:7px;padding:5px;border-radius:17px;transition:right .4s ease;}
+    /* Kalendář s počasím: lišta se zprava zasune, vpravo jsou kroužky FVE a sauna (stejné sloupce jako mřížka kalendáře) */
+    [data-vzhled="obloha"] body.kal-otevreny.kal-ma-wx #kalTed{right:calc(27px + (100vw - 43px) / 3.4);}
+    [data-vzhled="obloha"] .slide{padding-bottom:calc(var(--lista) + 8px);}
+    [data-vzhled="obloha"] .kal-panel:not(.kal-wx) .kal-den-pohled{padding-bottom:calc(var(--lista) + 8px);}
+    [data-vzhled="obloha"] .kal-panel.kal-v-prehledu{padding-bottom:calc(var(--lista) + 12px);}
+    [data-vzhled="obloha"] body.ma-listu .kal-wx .kal-den-telo > .kal-mrizka{margin-bottom:calc(var(--lista) + 10px);}
     [data-vzhled="obloha"] .slide{width:100vw;padding-left:max(16px, env(safe-area-inset-left));padding-right:max(16px, env(safe-area-inset-right));}
     [data-vzhled="obloha"] .ob-hl{display:flex;align-items:baseline;gap:16px;text-align:left;}
     [data-vzhled="obloha"] .page.ob-sloupce{max-width:1500px;flex-direction:row;flex-wrap:wrap;align-items:flex-start;gap:11px;}
@@ -3460,6 +3467,13 @@
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .sp-leg{line-height:1.15;font-size:12.5px;} [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .sp-celkem b{font-size:26px;}
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .bmw-meta{font-size:11px;line-height:1.25;margin-top:2px;}
     [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .stat-row{padding:3px 0;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] #airconChart{height:105px;}
+    /* Žaluzie natěsno: čtyři okna dětí a „Všechny“ nad lištou (iPad 9, 1080×810) */
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-nadpis{font-size:20px !important;margin-bottom:5px !important;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-room-vse{padding:4px 9px 2px !important;margin-bottom:3px !important;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-room:not(.blind-room-vse){padding:2px 0 0 !important;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-item{padding-bottom:0;} [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-item + .blind-item{padding-top:2px;}
+    [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-tilt{padding-bottom:2px;} [data-vzhled="obloha"] .ob-sl[data-tesne="3"] .blind-pos{line-height:1.15;}
     /* Připomínky a recepty: seznam přes dva sloupce */
     [data-vzhled="obloha"] :is(#pripominkySlide,#nakupSlide) .ob-sl0{flex:2 1 0;max-width:none;}
     [data-vzhled="obloha"] #pripSeznam{display:grid;grid-template-columns:1fr 1fr;column-gap:26px;}
@@ -3488,16 +3502,16 @@
     /* Pruh dole přes celou šířku (Žaluzie: terasa, garáž, časovač, rozvrh) */
     [data-vzhled="obloha"] .page.ob-s-dolem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:auto minmax(0,1fr) auto;}
     [data-vzhled="obloha"] .page.ob-s-dolem > .lock-panel{grid-column:1 / -1;} [data-vzhled="obloha"] .page.ob-s-dolem > .ob-sl{grid-row:2;}
-    .ob-dole{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:minmax(0,2.9fr) minmax(0,1fr) minmax(0,.8fr);gap:11px;align-items:stretch;}
-    [data-vzhled="obloha"] .ob-dole > .sbal-btn{height:100%;margin:0 !important;}
-    [data-vzhled="obloha"] #blindsListDole{display:flex;flex-direction:row;flex-wrap:wrap;gap:0 22px;align-items:center;justify-content:space-between;}
+    .ob-dole{grid-column:1 / -1;grid-row:3;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:11px;align-items:stretch;}
+    [data-vzhled="obloha"] .ob-dole > .sbal-btn{height:100%;width:auto;gap:12px;margin:0 !important;}
+    [data-vzhled="obloha"] #blindsListDole{display:flex;flex-direction:row;flex-wrap:nowrap;gap:0 16px;align-items:center;justify-content:space-between;}
     [data-vzhled="obloha"] #blindsListDole .blind-room{display:contents;} [data-vzhled="obloha"] #blindsListDole .blind-room-title{display:none;}
     [data-vzhled="obloha"] #blindsListDole .blind-item{border:0;padding:0;flex:0 1 auto;} [data-vzhled="obloha"] .ob-dole > .card{padding:8px 15px;justify-content:center;}
     [data-vzhled="obloha"] #blindsListDole .blind-row{padding:0;gap:9px;} [data-vzhled="obloha"] #blindsListDole .garage-state{display:none;} [data-vzhled="obloha"] #blindsListDole .garage-ind{width:auto;}
     /* Kalendář: počasí v pruhu nahoře, pod ním dnešek a zítřek, vpravo auta, Teď doma, kamery Vchod a Parkování a kroužky FVE a sauna */
     [data-vzhled="obloha"] .kal-panel.kal-wx .kal-den-pohled{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:11px;}
     [data-vzhled="obloha"] .kal-wx .kal-den-telo{display:contents;}
-    [data-vzhled="obloha"] .kal-wx .kal-pocasi{grid-column:1 / 3;grid-row:1;margin:0 0 9px;padding-right:calc(16px + min(var(--prip-sirka, 0px), 34%));}
+    [data-vzhled="obloha"] .kal-wx .kal-pocasi{grid-column:1 / 3;grid-row:1;margin:0 0 9px;padding-right:16px;}
     /* Pruh s datem je poloviční (přání uživatele 28. 12. 2026), místo dostal kalendář; šipky mají dotykovou plochu větší, než jsou vidět */
     [data-vzhled="obloha"] .kal-wx .kal-den-lista{grid-column:1;grid-row:2;margin:0 0 3px;min-height:0;}
     [data-vzhled="obloha"] .kal-wx .kal-den-lista .kal-sipka{width:18px;height:18px;min-height:0;font-size:13px;line-height:1;padding:0;z-index:1;}
@@ -3512,7 +3526,7 @@
        Záložky: 27 je v pořádku, 22 je zkouška (25 iPad dřív rozmazával). */
     [data-vzhled="obloha"] .page-tab{padding-bottom:5px;}
     [data-vzhled="obloha"] .page-tabs-bar{--tabs-drop:22px;}
-    [data-vzhled="obloha"] .kal-panel{padding-top:1px;}
+    [data-vzhled="obloha"] .kal-panel{padding-top:1px;scrollbar-width:none;} [data-vzhled="obloha"] .kal-panel::-webkit-scrollbar{display:none;}
     [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)));}
     [data-vzhled="obloha"] .kal-den-pohled ~ .kal-pata{margin-top:16px;}
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
@@ -3520,16 +3534,13 @@
     [data-vzhled="obloha"] .kal-podkres{display:flex;position:absolute;inset:0 0 auto;height:20.8%;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;color:rgba(255,255,255,.2);white-space:nowrap;}
     .kal-podkres b{font-size:42px;line-height:1;font-weight:700;letter-spacing:-.03em;} .kal-podkres span{font-size:18px;font-weight:600;margin-top:4px;}
     [data-vzhled="obloha"] .kal-podkres.dnes{color:rgba(255,178,92,.38);}
-    /* Teď doma: jeden řádek pod kalendářem, kalendář se o něj zmenší (přání uživatele 31. 12. 2026) */
-    [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:7px;padding:5px;margin:10px 0 0;border-radius:17px;}
-    /* Košík a připomínky jsou v tom boxu taky, plovoucí záložky by se zdvojily (přání uživatele 1. 1. 2027) */
-    [data-vzhled="obloha"] body.kal-otevreny.kal-ma-wx .prip-plovouci{display:none;}
     [data-vzhled="obloha"] #kalTed .ted-dl.upoz span{white-space:nowrap;} [data-vzhled="obloha"] #kalTed .ted-dl.nakup{background:rgba(46,157,87,.85);} [data-vzhled="obloha"] #kalTed .ted-dl.prip{background:rgba(226,122,34,.85);}
     [data-vzhled="obloha"] #kalTed .ted-dl.pes-rano{background:#ffd54a;} [data-vzhled="obloha"] #kalTed .ted-dl.pes-rano :is(b,span){color:#4a3200;} [data-vzhled="obloha"] #kalTed .ted-dl.pes-vecer{background:#2c3e70;}
     [data-vzhled="obloha"] #kalTed .ted-dl.ikonka{flex:none;display:flex;align-items:center;gap:5px;padding:3px 8px;} [data-vzhled="obloha"] #kalTed .ted-dl.ikonka i{position:static;font-size:17px;} [data-vzhled="obloha"] #kalTed .ted-dl.ikonka b{padding:0;}
     /* Dlaždice je vždy sedmina řádku, ať se vedle sebe vejde všech sedm (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] #kalTed .ted-dl{flex:0 1 calc((100% - 42px) / 7);display:block;position:relative;padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
-    [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;}
+    [data-vzhled="obloha"] body.kal-otevreny.kal-ma-wx #kalTed .ted-dl b{font-size:12.5px;letter-spacing:-.03em;} [data-vzhled="obloha"] body.kal-otevreny.kal-ma-wx #kalTed .ted-dl{padding-left:7px;padding-right:5px;}
+    [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;padding-right:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;}
     [data-vzhled="obloha"] #kalTed .ted-dl i{position:absolute;right:7px;top:5px;font-size:13px;line-height:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalKruhy{display:grid;order:3;flex:1;min-height:0;max-height:210px;grid-template-columns:1fr 1fr;gap:8px;}
@@ -8352,12 +8363,12 @@ function renderBlindRow(b) {
   if (b.type === 'switch') {
     // Světlo apod. — ON/OFF místo šipek; prostřední pozice zůstává prázdná,
     // aby tlačítka lícovala se sloupci šipek u rolet
-    const zap = makeBlindBtn('blind-btn blind-btn-txt', 'ON', btn => blindCommand(b.deviceURL, 'on', null, btn));
-    const vyp = makeBlindBtn('blind-btn blind-btn-txt', 'OFF', btn => blindCommand(b.deviceURL, 'off', null, btn));
-    if (OBLOHA) {   // jeden přepínač; odhadnutý stav nechá obě půlky
+    const zap = makeBlindBtn('blind-btn blind-btn-txt', 'ON', btn => blindSpinacPovel(b, 'on', btn));
+    const vyp = makeBlindBtn('blind-btn blind-btn-txt', 'OFF', btn => blindSpinacPovel(b, 'off', btn));
+    if (OBLOHA) {   // jeden přepínač; světlo terasy stav nehlásí, platí poslední povel z appky (přání uživatele 1. 1. 2027)
       btns.className = 'power-buttons';
-      zap.className = 'power-btn on-btn' + (!b.onStateOdhad && b.onState === true ? ' active-state' : '');
-      vyp.className = 'power-btn off-btn' + (!b.onStateOdhad && b.onState === false ? ' active-state' : '');
+      zap.className = 'power-btn on-btn' + (b.onState === true ? ' active-state' : '');
+      vyp.className = 'power-btn off-btn' + (b.onState === false ? ' active-state' : '');
       btns.append(zap, vyp);
     } else btns.append(zap, spacer(), vyp);
   } else {
@@ -8494,6 +8505,14 @@ function hideBlindsSlide2() {
 // takže se buňky staví až podle toho, co přijde.
 const tahomaSvetlaEl = document.getElementById('tahomaSvetla');
 
+async function blindSpinacPovel(b, povel, btn) {
+  const ok = await blindCommand(b.deviceURL, povel, null, btn);
+  // Světlo, které stav nehlásí, by se jinak nepřeplo nikdy — ukážeme povel hned (seznam mohl mezitím přijít nový)
+  for (const x of new Set([b, ...blinds.filter(y => y.deviceURL === b.deviceURL)])) {
+    if (ok && (x.onStateOdhad || x.onState === null || x.onState === undefined)) { x.onState = povel === 'on'; x.onStateOdhad = true; }
+  }
+  if (ok) { renderTahomaSvetla(); if (OBLOHA) bezpecne(renderBlinds); }
+}
 function renderTahomaSvetla() {
   if (!tahomaSvetlaEl) return;
   tahomaSvetlaEl.textContent = '';
@@ -8518,17 +8537,9 @@ function renderTahomaSvetla() {
     btns.className = 'power-buttons';
     for (const [popis, povel, trida] of [['ON', 'on', 'on-btn'], ['OFF', 'off', 'off-btn']]) {
       const btn = document.createElement('button');
-      btn.className = 'power-btn ' + trida + (OBLOHA && !b.onStateOdhad && b.onState === (povel === 'on') ? ' active-state' : '');
+      btn.className = 'power-btn ' + trida + (OBLOHA && b.onState === (povel === 'on') ? ' active-state' : '');
       btn.textContent = popis;
-      btn.addEventListener('click', async () => {
-        const ok = await blindCommand(b.deviceURL, povel, null, btn);
-        // Světlo, které stav nehlásí, by se jinak nepřeplo nikdy — ukážeme povel hned
-        if (ok && (b.onStateOdhad || b.onState === null || b.onState === undefined)) {
-          b.onState = povel === 'on';
-          b.onStateOdhad = true;
-          renderTahomaSvetla();
-        }
-      });
+      btn.addEventListener('click', () => blindSpinacPovel(b, povel, btn));
       btns.appendChild(btn);
     }
     cell.appendChild(row);
@@ -14213,8 +14224,8 @@ function renderKruhy() {
     return b;
   }));
 }
-// Košík a svítící připomínky jako dlaždice ve spodním boxu kalendáře (iPad, přání uživatele 1. 1. 2027).
-// Plovoucí záložky se tam schovají (CSS), na ostatních stránkách a na telefonu zůstávají.
+// Košík a svítící připomínky jako dlaždice ve spodní liště iPadu, na všech stránkách (přání uživatele 1. 1. 2027).
+// Plovoucí záložky jsou tam schované (CSS), na telefonu zůstávají.
 function kalUpozorneni(now = Date.now()) {
   const v = [];
   if (!OBLOHA || window.innerWidth < 1000) return v;
@@ -14238,17 +14249,19 @@ function kalUpozorneniKlik(x) {
 }
 function renderTedDoma() {
   if (OBLOHA) bezpecne(renderKruhy);
-  const v = tedDoma(), upoz = kalUpozorneni(), klic = JSON.stringify([v, upoz]);
+  const vKal = !!(kalPanelEl && !kalPanelEl.hidden && kalPanelEl.classList.contains('kal-wx'));
+  const v = tedDoma(), upoz = kalUpozorneni(), klic = JSON.stringify([v, upoz, vKal]);
   if (klic === tedDomaKlic) return;
   tedDomaKlic = klic;
-  // Na Ovládání, ve vzhledu Obloha i v kalendáři iPadu
+  // Na Ovládání (telefon) a ve spodní liště iPadu (`kalTed`, na všech stránkách)
   for (const id of ['tedDoma', 'kalTed']) {
   const el = document.getElementById(id);
   if (!el) continue;
   // V kalendáři iPadu má sauna vlastní kroužek
-  const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna').concat(upoz) : v;
-  const male = id === 'kalTed';      // malé dlaždice v kalendáři mají kratší text
+  const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => !vKal || x.nazev !== 'Sauna').concat(upoz) : v;
+  const male = id === 'kalTed';      // malé dlaždice v liště mají kratší text
   el.hidden = !w.length;
+  if (male && document.body.classList.contains('ma-listu') !== !!w.length) { document.body.classList.toggle('ma-listu', !!w.length); if (OBLOHA) setTimeout(() => bezpecne(oblohaTesne), 0); }
   const tesno = male && w.length > 7;      // nevejde se → košík a připomínky jen jako ikonka
   el.replaceChildren(...w.map(x => {
     const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : '') + (x.trida ? ' upoz ' + x.trida + (tesno ? ' ikonka' : '') : ''));
@@ -18243,7 +18256,7 @@ function pripZalozkaObnov(now = Date.now()) {
     el.hidden = !ipad || (!zpet && !pripominkaStav(def, pripData && pripData[def.id], now).sviti);
     el.textContent = zpet ? '↩︎ Zpět' : def.symbol;
   }
-  if (OBLOHA) bezpecne(renderTedDoma);
+  if (OBLOHA) { bezpecne(renderTedDoma); bezpecne(pripPanelPolohuj); }
   if (!pripPlovouciEl) return;
   pripPlovouciEl.hidden = [...pripPlovouciEl.children].every(e => e.hidden);
   if (pripPlovouciEl.hidden || pripPoziceUmisti()) return;
@@ -20264,6 +20277,7 @@ function renderKalDen() {
   if (kalDenTeloEl) kalDenTeloEl.classList.toggle('s-pocasim', pocasi);
   if (kalPanelEl) kalPanelEl.classList.toggle('kal-wx', pocasi);
   document.body.classList.toggle('kal-ma-wx', pocasi);
+  if (OBLOHA) bezpecne(renderTedDoma);      // sauna je v liště jen bez kroužků
   const zalozkaKal = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
   if (zalozkaKal) zalozkaKal.classList.toggle('wx', pocasi);
   if (kalPocasiEl) {
@@ -20899,11 +20913,13 @@ function kalOtevri(otevrit) {
   }
   sliderWrap.style.display = otevrit ? 'none' : '';
   document.body.classList.toggle('kal-otevreny', otevrit);
+  if (OBLOHA) { const l = document.getElementById('kalTed'); if (l) l.style.transform = ''; }
   // Grafy kreslené pod kalendářem neznaly šířku — ve třech sloupcích by zůstaly roztažené
   if (OBLOHA && !otevrit && zmena) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   const zalozka = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
   if (zalozka) zalozka.classList.toggle('active', otevrit);
   if (otevrit) renderKalendar();
+  if (OBLOHA) bezpecne(renderTedDoma);
   // I při otevření: záložky stránek pod kalendářem nesmí dál svítit jako aktivní
   updateDots();
 }
@@ -22190,11 +22206,6 @@ function oblohaVeta(nazev) {
   }
   return [nazev, ''];
 }
-// Kalendář nechá v pruhu počasí místo na připomínky (jen když stojí na výchozím místě)
-function obPripSirka() {
-  const pr = pripPlovouciEl, vychozi = pr && !pr.hidden && pr.offsetWidth > 0 && !pr.style.left && obSiroko.matches;
-  document.documentElement.style.setProperty('--prip-sirka', vychozi ? Math.round(pr.getBoundingClientRect().width) + 14 + 'px' : '0px');
-}
 function oblohaVety() {
   if (!OBLOHA) return;
   for (const { id, udaje } of kalAutaKarty) {
@@ -22220,7 +22231,9 @@ if (OBLOHA) {
   pravo.append(termEl('div', 'card ted-doma'), document.getElementById('kalKamery'), document.getElementById('kalAuta'));
   const kruhy = termEl('div'); kruhy.id = 'kalKruhy'; pravo.append(kruhy);
   const ted = pravo.firstChild; ted.id = 'kalTed'; ted.hidden = true;
-  document.getElementById('kalDenTelo').append(ted);
+  document.body.append(ted);
+  // Když se kalendář potáhne nahoru k tlačítkům, lišta jede s ním (v přehledu stojí)
+  kalPanelEl.addEventListener('scroll', () => { ted.style.transform = kalPanelEl.scrollTop && !kalPanelEl.classList.contains('kal-v-prehledu') && !kalPanelEl.hidden ? `translateY(${-kalPanelEl.scrollTop}px)` : ''; }, { passive: true });
   // Režim automatiky tlačítkem: stejná cesta jako posunutí jezdce
   autoModeScaleEls.forEach(el => {
     el.setAttribute('role', 'button'); el.tabIndex = 0;
@@ -22300,7 +22313,6 @@ if (OBLOHA) {
   const logika = document.querySelector('.logic-card');
   if (logika) { logika.prepend(termEl('div', 'ob-nadpis', 'Jak dům funguje')); sbalKarta(logika, 'logika', 'Jak dům funguje', 'ne-zuzka'); }
   obPripraveno = true;
-  if ('ResizeObserver' in window && pripPlovouciEl) new ResizeObserver(obPripSirka).observe(pripPlovouciEl);
   // Okna z minula zavřít
   for (const b of document.querySelectorAll('.sbal-btn[data-sbal]')) if (!b.classList.contains('ob-bez') && obVOkne(b.dataset.sbal)) sbalNastav(b.dataset.sbal, true);
   bezpecne(oblohaRozloz);
