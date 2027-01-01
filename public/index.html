@@ -6233,7 +6233,8 @@ function makePanChart(canvas, opts) {
 
     // Svislé značky přes všechny panely + popisky dole. Půlnoc dostane den.
     ctx.textAlign = 'center';
-    for (let t = panNextTick(start); t <= end; t += 6 * 3600000) {
+    const poHodine = OKNO <= 6 * 3600000;   // krátké okno: značky po hodině, jinak po 6 h
+    for (let t = poHodine ? Math.ceil(start / 3600000) * 3600000 : panNextTick(start); t <= end; t += (poHodine ? 1 : 6) * 3600000) {
       const pulnoc = new Date(t).getHours() === 0;
       ctx.strokeStyle = pulnoc ? `rgba(${INK},0.18)` : `rgba(${INK},0.08)`;
       ctx.lineWidth = 1;
@@ -11746,7 +11747,7 @@ const WB_PANELS = [
 
 function renderWallboxChart() {
   renderWbToday();
-  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { velkeOkno: 48 * 3600000, panels: WB_PANELS, footer: wbFooter,
+  if (!wbChart) wbChart = makePanChart(wbChartCanvas, { okno: 6 * 3600000, velkeOkno: 48 * 3600000, panels: WB_PANELS, footer: wbFooter,
     dopredu: 24 * 3600000, padL: 0, padR: 0 });
   renderWbModeLegend();
   wbEvPruh(wbEvData);
