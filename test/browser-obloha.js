@@ -226,7 +226,7 @@ setTimeout(async () => {
       check('  Teď doma: pod kalendářem, vždy v jednom řádku', [v1, v5, v7].map(x => x.rad + ' ' + x.pod).join(', '), '1 true, 1 true, 1 true');
       check('  kalendář se zmenší, a bez věcí je zase celý', (v0.h > v1.h) + ' ' + (Math.abs(v1.h - v7.h) < 8) + ' ' + (ukaz(0).h === v0.h) + ' ' + (ukaz(7).h > 300), 'true true true true');
       { const pb = kalPanelEl.getBoundingClientRect().bottom, kb = Math.max(el.getBoundingClientRect().bottom, id('kalPravo').getBoundingClientRect().bottom), t = document.querySelector('.kal-pata');
-        check('  kalendář až k dolnímu okraji, tlačítka celá pod ním', Math.round(pb - kb) + ' ' + (t.getBoundingClientRect().top >= pb), '3 true');
+        check('  kalendář až k dolnímu okraji, tlačítka celá pod ním', Math.round(pb - kb) + ' ' + (t.getBoundingClientRect().top >= pb), '1 true');
         check('  iPad: okno nižší o stavový řádek se dorovná na displej, jinak nic', [[1080, 778], [1080, 810], [1080, 500], [540, 778], [810, 1048]].map(x => vyskaAppky(x[0], x[1], { width: 810, height: 1080 })).join(), '810,,,,1080');
         kalPanelEl.scrollTop = 999; check('  tahem se k nim dá dostat', id('kalPridat').getBoundingClientRect().bottom <= pb, true);
         kalNaDnesek(); check('  a návrat na dnešek vrátí i nahoru', kalPanelEl.scrollTop, 0); kalWx = true; renderKalDen(); }

@@ -359,7 +359,7 @@
   .kal-auto-svetlo.stoji, .ob-svetlo.stoji{--sv:63,208,90;}
   .kal-auto-svetlo.nestoji, .ob-svetlo.nestoji{--sv:255,90,79;}
   .kal-auto-cislo{position:absolute;z-index:2;left:3%;bottom:7%;color:#fff;white-space:nowrap;line-height:1.2;font-size:3.2cqw;font-weight:600;}
-  .kal-auto + .kal-auto .kal-auto-cislo{left:auto;right:3%;}
+  .kal-auto + .kal-auto .kal-auto-cislo{left:51%;}   /* od šikmého předělu */
   .kal-auto-cislo b{font-size:5.4cqw;font-weight:700;margin-right:1.7cqw;}
   .kal-auto-cislo b:last-child{margin-right:0;}
   .kal-auto-cislo svg{width:0.8em;height:0.8em;fill:currentColor;vertical-align:-0.04em;margin-right:0.25em;}
@@ -3508,11 +3508,11 @@
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
     /* Kalendář vyplní celý displej až k dolnímu okraji; tlačítka (+ Událost, Přehled, Aktualizovat) jsou celá pod ním, tahem nahoru (přání uživatele 31. 12. 2026) */
-    /* Mezera 3 px nahoře pod záložkami i dole (přání uživatele 1. 1. 2027; původně 12 nahoře a 8 dole, pak 6 a 6).
-       Záložky o 4 px výš: 34 je ostré, 25 už iPad rozmazával, 30 je zkouška. */
-    [data-vzhled="obloha"] .page-tabs-bar{--tabs-drop:30px;}
-    [data-vzhled="obloha"] .kal-panel{padding-top:3px;}
-    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 3px);}
+    /* Mezera 1 px nahoře pod záložkami i dole (přání uživatele 1. 1. 2027). Schválený stav: 3 px a --tabs-drop 30 px.
+       Záložky: 30 je v pořádku, 25 už iPad rozmazával, 27 je zkouška. */
+    [data-vzhled="obloha"] .page-tabs-bar{--tabs-drop:27px;}
+    [data-vzhled="obloha"] .kal-panel{padding-top:1px;}
+    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 1px);}
     [data-vzhled="obloha"] .kal-den-pohled ~ .kal-pata{margin-top:16px;}
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
@@ -17523,8 +17523,7 @@ async function i5Nacti() {
 
 // Kalendář na iPadu: pod počasím jeden široký obraz s BMW i5 a VW — světlo pod autem podle
 // parkování, baterie (při nabíjení s bleskem) a dojezd. Jen ke čtení.
-const KAL_AUTO_IKONY = { blesk: 'M12 0 3 12h6l-2 8 10-12h-6z',
-  pumpa: 'M2 1h10v8h1.5c1 0 1.7.8 1.7 1.7V15a1 1 0 0 0 2 0V8l-3-3 1.2-1.3L19 7.2V15a2.8 2.8 0 0 1-5.6 0v-4H12v8H2zm2 2v5h6V3z' };
+const KAL_AUTO_IKONY = { blesk: 'M12 0 3 12h6l-2 8 10-12h-6z' };
 function kalAutoIkona(jm) {
   const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
   svg.setAttribute('viewBox', '0 0 20 20'); svg.dataset.ikona = jm;
@@ -17554,8 +17553,8 @@ function renderKalAuta() {
   if (sBaterii) {
     const nabiji = a.nabiji || (vwZasData && vwZasData.online && vwZasData.powerW > 0) || (wbJeVw() && (wbPowerKw() || 0) > 0.3);
     vw.push([nabiji ? 'blesk' : null, Math.round(a.soc) + ' %']);
-  } else if (a && cislo(a.palivoPct)) vw.push(['pumpa', Math.round(a.palivoPct) + ' %']);
-  if (a && cislo(a.dojezdKm)) vw.push([vw.length && !sBaterii ? null : 'pumpa', km(a.dojezdKm)]);
+  } else if (a && cislo(a.palivoPct)) vw.push([null, Math.round(a.palivoPct) + ' %']);
+  if (a && cislo(a.dojezdKm)) vw.push([null, km(a.dojezdKm)]);   // jen kilometry, bez ikonky a slova nádrž (přání uživatele)
   // Bez dojezdu aspoň najeté kilometry (portál VW dojezd u dieselu zatím neposílá)
   if (!vw.length && a && cislo(a.km)) vw.push([null, km(a.km)]);
   const karty = [
@@ -22201,7 +22200,7 @@ function oblohaVety() {
     let f = karta.querySelector('.ob-foto');
     if (!f) { f = termEl('div', 'ob-foto'); titul.before(f); }
     f.hidden = !udaje.length;
-    const [prvni, ...dal] = udaje.map(u => (u[0] === 'pumpa' ? 'nádrž ' : '') + u[1]);
+    const [prvni, ...dal] = udaje.map(u => u[1]);
     f.replaceChildren(termEl('b', '', prvni || ''), termEl('span', '', dal.join(', ')));
   }
   for (const el of sliderWrap.querySelectorAll('.ob-hl')) bezpecne(() => {

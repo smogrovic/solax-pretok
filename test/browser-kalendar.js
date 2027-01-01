@@ -699,10 +699,10 @@ setTimeout(async () => {
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 81, dojezdKm: 395 } });
     const ka2 = [...auta.querySelectorAll('.kal-auto')];
     const cisla = ka2.map(k => k.querySelector('.kal-auto-cislo'));
-    check('  na fotce jen nabití a dojezd', cislo(0) + ' / ' + cislo(1), '46 % | 210 km / 81 % | pumpa 395 km');
+    check('  na fotce jen nabití a dojezd', cislo(0) + ' / ' + cislo(1), '46 % | 210 km / 81 % | 395 km');
     check('  čísla v obrazu a nepřekrývají se', cisla[0].getBoundingClientRect().right < cisla[1].getBoundingClientRect().left && cisla[1].getBoundingClientRect().right < ra.right, true);
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 64, dojezdKm: 300, nabiji: true } });
-    check('  VW při nabíjení blesk', cislo(1), 'blesk 64 % | pumpa 300 km');
+    check('  VW při nabíjení blesk', cislo(1), 'blesk 64 % | 300 km');
     const txt = i => (cislo(i).startsWith('blesk') ? 'blesk' : 'nic');
     renderAuto({ kdy: Date.now(), zive: true, stav: { soc: 64, dojezdKm: 300, nabiji: false } });
     check('  VW: zásuvka nebere → bez blesku', txt(1), 'nic');
@@ -723,7 +723,7 @@ setTimeout(async () => {
     renderAuto({ kdy: Date.now(), zive: true, stav: { km: 64063, zamek: 'zamčeno' } });
     check('  VW diesel bez dojezdu: aspoň km', cislo(1), '64 063 km');
     renderAuto({ kdy: Date.now(), zive: true, stav: { palivoPct: 55, dojezdKm: 610 } });
-    check('  VW s nádrží: procenta a dojezd', cislo(1), 'pumpa 55 % | 610 km');
+    check('  VW s nádrží: procenta a dojezd', cislo(1), '55 % | 610 km');
     check('  karty se vejdou do boxu', ka2.every(k => k.getBoundingClientRect().bottom <= ra.bottom + 1), true);
     bmwData = bmwPuv; renderAuto(autoPuv); renderBmw();
     const hlavy = [...document.querySelectorAll('#kalDenNazev .kal-den-hlava')].map(h => h.getBoundingClientRect());
