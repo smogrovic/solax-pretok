@@ -208,18 +208,19 @@ setTimeout(async () => {
   kalOtevri(true);
   { const ps = lastSolaxData, ph = huumData, is = new Date().toISOString(), kr = i => document.querySelectorAll('#kalKruhy .kruh')[i].textContent;
     lastSolaxData = { fveKw: 3.42, yieldToday: 11.84, fetchedAt: is }; huumData = { enabled: true, heating: true, temperature: 62, targetTemperature: 80, fetchedAt: is }; tedDomaKlic = ''; renderTedDoma();
-    check('kroužky: FVE a zapnutá sauna', kr(0) + ' | ' + kr(1), 'Výroba FVE3,4kWdnes 11,8 kWh | Sauna62°Czapnutá, cíl 80');
+    check('kroužky: FVE a zapnutá sauna', kr(0) + ' | ' + kr(1), 'FVE3,4kWdnes 11,8 kWh | Sauna62°Czapnutá, cíl 80');
     check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
     kalWx = true; renderKalDen(); check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
     { const pt = huumTopiTed; huumTopiTed = true; const od = m => ({ model: { hotovoPod: 2 }, cile: [{ c: 80, dosazitelne: true, hotovoV: Date.now() + m * 60000 }] });
-      huumTeplotaTed = 62; huumData = { ...huumData, odhad: od(23.5) }; renderTedDoma(); check('  za jak dlouho bude nahřátá', kr(1), 'Sauna62°Cdo 80 °C\\nza 24 min');
+      huumTeplotaTed = 62; huumData = { ...huumData, odhad: od(23.5) }; renderTedDoma(); check('  za jak dlouho bude nahřátá', kr(1), 'Sauna62°Cdo 80 °C\\nza 0:24 h'); check('  přes hodinu', kruhCas('za 1 h 26 min') + ' ' + kruhCas('za chvíli'), 'za 1:26 h za chvíli');
       huumTeplotaTed = 78; huumData = { ...huumData, temperature: 78 }; renderTedDoma(); check('  a nahřátá', kr(1), 'Sauna78°Cnahřátá'); huumTopiTed = pt; delete huumData.odhad; }
     huumData = { ...huumData, heating: false, temperature: 16 }; lastSolaxData = { ...lastSolaxData, fveKw: 0.01 }; renderTedDoma();
-    check('  v noci a vypnutá', kr(0).slice(0, 13) + ' | ' + kr(1), 'Výroba FVE0kW | Sauna16°Cvypnutá');
+    check('  v noci a vypnutá', kr(0).slice(0, 6) + ' | ' + kr(1), 'FVE0kW | Sauna16°Cvypnutá');
     huumData = { ...huumData, fetchedAt: '2020-01-01' }; renderTedDoma(); check('  stará data = offline', kr(1), 'Sauna–°Coffline');
     if (siroko) {   // Teď doma v kalendáři: hodně věcí najednou nesmí ubrat kamerám
       const pt = tedDoma, V = [['Garáž', 'otevřená 1 h 12 min', 1], ['BMW i5', '78 %, nabíjí 3,7 kW'], ['VW', '81 %, nabíjí 3,5 kW'], ['Pračka', 'běží 34 min'], ['Sušička', 'běží 1 h 5 min'], ['Sekačka', 'seká'], ['Vysavač', 'uklízí']]
-        .map(x => ({ ikona: '🧺', nazev: x[0], text: x[1], pozor: !!x[2], kam: 'FVE' })), el = id('kalTed'), mr = id('kalMrizka');
+        .map(x => ({ ikona: '🧺', nazev: x[0], text: x[1], pozor: !!x[2], kam: 'FVE' })), el = id('kalTed'), mr = id('kalMrizka'), ku = kalUpozorneni;
+      kalUpozorneni = () => [];
       const ukaz = n => { tedDoma = () => V.slice(0, n); renderTedDoma(); return { h: mr.offsetHeight, rad: new Set([...el.children].map(b => b.offsetTop)).size, pod: !n || el.getBoundingClientRect().top >= mr.getBoundingClientRect().bottom }; };
       const v0 = ukaz(0), v1 = ukaz(1), v5 = ukaz(5), v7 = ukaz(7);
       check('  Teď doma: pod kalendářem, vždy v jednom řádku', [v1, v5, v7].map(x => x.rad + ' ' + x.pod).join(', '), '1 true, 1 true, 1 true');
@@ -228,6 +229,19 @@ setTimeout(async () => {
         check('  kalendář až k dolnímu okraji, tlačítka celá pod ním', Math.round(pb - kb) + ' ' + (t.getBoundingClientRect().top >= pb), '8 true');
         kalPanelEl.scrollTop = 999; check('  tahem se k nim dá dostat', id('kalPridat').getBoundingClientRect().bottom <= pb, true);
         kalNaDnesek(); check('  a návrat na dnešek vrátí i nahoru', kalPanelEl.scrollTop, 0); kalWx = true; renderKalDen(); }
+      kalUpozorneni = ku;
+      { // Košík a připomínky: dlaždice ve spodním boxu místo plovoucích záložek
+        const pn = nakupData, pp = pripData, pl = id('pripPlovouci'), sty = pl.style.display; pl.style.display = '';
+        tedDoma = () => V.slice(2, 3); nakupData = [{ id: 1, nazev: 'Mléko' }, { id: 2, nazev: 'Chléb' }, { id: 3, nazev: 'Sůl', koupeno: 1 }]; pripData = Object.fromEntries(PRIPOMINKY.map(d => [d.id, d.id === 'kytky' ? { aktivovano: Date.now() } : { zapnuto: false }])); pripZalozkaObnov();
+        const dl = () => [...el.children], naz = () => dl().map(b => b.querySelector('b').textContent);
+        check('  košík a připomínka vedle VW', naz().slice(0, 3).join() + ' ' + dl()[1].querySelector('span').textContent, 'VW,Nákup,Zalít kytky 2 položky');
+        check('  plovoucí záložky jsou v kalendáři schované', getComputedStyle(pl).display, 'none');
+        dl()[2].click(); const r = pripPanelEl.getBoundingClientRect(), z = dl()[2].getBoundingClientRect();
+        check('  klepnutí otevře panel s Hotovo nad dlaždicí', !pripPanelEl.hidden && r.bottom <= z.top && r.top > 0 && /Hotovo/.test(pripPanelEl.textContent), true);
+        pripPanelOtevri(false); dl()[1].click(); check('  košík otevře nákupní seznam', kalPanelEl.hidden, true); kalOtevri(true); kalWx = true; renderKalDen();
+        tedDoma = () => V; renderTedDoma(); check('  i s plnou řadou jeden řádek uvnitř boxu', new Set(dl().map(b => b.offsetTop)).size + ' ' + (dl().pop().getBoundingClientRect().right <= el.getBoundingClientRect().right), '1 true');
+        kalOtevri(false); check('  na jiné stránce zase plavou', getComputedStyle(pl).display, 'flex'); kalOtevri(true); kalWx = true;
+        kalUpozorneni = () => []; nakupData = pn; pripData = pp; pl.style.display = sty; pripZalozkaObnov(); renderKalDen(); }
       const pd = kalData, D0 = new Date().setHours(0, 0, 0, 0), dn = n => ({ d: new Date(D0 + (n * 24 + 12) * 3600000).toISOString().slice(0, 10), od: D0 + n * 86400000, udalosti: [] });
       kalData = { enabled: true, kalendare: [{ nazev: 'A', barva: '#34c759' }], days: [dn(0), dn(1), dn(2)] }; kalDenIndex = 0; renderKalDen();
       const pk = [...mr.querySelectorAll('.kal-podkres')];
@@ -238,7 +252,7 @@ setTimeout(async () => {
       id('kalNova').hidden = true; kalDnesekVrat(); check('  po 2 min klidu zpátky, rozepsaná událost to podrží', drzi + ' ' + (kalDenIndex === kalVychoziDen()) + ' ' + KAL_DNESEK_MS, '1 true 120000'); kalWx = true;
       kalDenIndex = 0; kalData = pd; renderKalDen();
       check('  text se vejde celý', [...el.querySelectorAll('b,span')].filter(x => x.scrollWidth > x.clientWidth).map(x => x.textContent).join(), '');
-      tedDoma = pt;
+      tedDoma = pt; kalUpozorneni = ku;
     }
     lastSolaxData = ps; huumData = ph; kalWx = null; renderKalDen(); renderTedDoma(); }
   autaOtevri('i5Karta'); await pauza(60);

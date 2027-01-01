@@ -6682,7 +6682,8 @@ function outageSources() {
     src.push({
       key: 'pm_' + id,
       label: `Měřák bazén ${i + 1}`,
-      on: !!SHELLY_AUTH_KEY,
+      // Měřák 1 uživatel na zimu vypíná (1. 1. 2027), mlčení v zimním režimu není výpadek
+      on: !!SHELLY_AUTH_KEY && !(i === 0 && isWinter()),
       rele: true,
       // Součet poolPowerW mlčky spadne, když jeden ze tří měřáků umře — proto se
       // hlídá každý zvlášť podle svého posledního povedeného čtení.
@@ -6738,7 +6739,12 @@ function checkSources() {
   }
   const hlasene = state.vypadkyHlasene;
   for (const s of zdroje) {
-    if (!s.on) continue;
+    // Přestal se hlídat (měřák bazénu 1 na zimu) → ani v logu problémů nesvítí „trvá"
+    if (!s.on) {
+      if (typeof problemOk === 'function') problemOk(('log:' + s.label).slice(0, 44));
+      if (outageLog[s.key]) { outageLog[s.key].open = false; outageLog[s.key] = null; }
+      continue;
+    }
     const h = hlasene[s.key];
     if (h) {
       if (s.badSince) h.okOd = 0;
@@ -20677,7 +20683,7 @@ function zdraviZarizeni(now = Date.now()) {
   const skupiny = [
     { nazev: 'Shelly', polozky: [
       ...Object.keys(DEVICES).filter(k => DEVICES[k].serverUri && DEVICES[k].deviceId).map(k => shelly(DEVICE_LABELS[k], DEVICES[k].deviceId)),
-      ...POOL_PM_IDS.map((id, i) => shelly('Měřák bazén ' + (i + 1), id)), ...(saunaEnabled ? [shelly('Měřák sauny', SAUNA_DEVICE_ID)] : []),
+      ...POOL_PM_IDS.map((id, i) => (i === 0 && isWinter() ? null : shelly('Měřák bazén ' + (i + 1), id))).filter(Boolean), ...(saunaEnabled ? [shelly('Měřák sauny', SAUNA_DEVICE_ID)] : []),
       ...Object.values(PRACKY).map(p => shelly(p.nazev, p.deviceId)), shelly('Zásuvka VW', VW_ZASUVKA_DEVICE_ID)] },
     { nazev: 'Na baterie', polozky: cidla },
     { nazev: 'Kamery', polozky: kamerySeznam.map(k => ({ nazev: k.nazev, stav: !kameryZive(now) ? 'nevim' : k.stav === 'mimo' ? 'offline' : 'ok', rssi: null, baterie: null, kdy: null })) },

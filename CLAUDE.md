@@ -145,6 +145,7 @@
   důvod jde do Logu problémů — nové napojení přidej do `problemyZeStavu`. Ani vysvětlivky pod karty nepsat.
 - **Bazén v zimě bez notifikací** (přání uživatele 26. 12. 2026, `bazenTicho`): v zimním režimu jde výpadek měřáků, relé i Solinátoru jen do logu a Logu
   problémů. Co mlčí i po zimě, se ohlásí při jejím konci. Nové pushe o bazénu taky přes `bazenTicho`.
+  **Měřák bazén 1 uživatel na zimu vypíná** (1. 1. 2027): v zimním režimu se vůbec nehlídá, není ani v Logu problémů a ve Zdraví zařízení.
 - **Výpadek přijde na telefon jen jednou** (přání uživatele 28. 12. 2026, `state.vypadkyHlasene`): přežije nasazení, znovu až po 6 h bezvadného běhu (`VYPADEK_ZNOVU_MS`). Nové pushe o výpadku musí přes to taky.
 - **Sběr dat – chyby opravené 22. 12. 2026:** střídač po půlnoci drží včerejší `yieldtoday` (`vyrobaDnes`; staré dny
   opravuje `vyrobaOprava` z hodinových `fveW`), offline pračka hlásila poslední příkon (21. 12. 20 h – 22. 12. 5 h je
@@ -159,6 +160,7 @@
   *Teď doma* je v kalendáři iPadu jeden nízký box **pod kalendářem** (`#kalTed`, dlaždice vedle sebe v jednom řádku, každá vždy sedmina šířky, ať se vejde všech sedm), kalendář se o něj zmenší. Lišta se šipkami a datem je zrušená,
   den a datum jsou podkres v mřížce (`.kal-podkres`), listuje se tažením; na dnešek klepnutím na časy vlevo, nebo samo po 2 min klidu (`kalDnesekVrat`; od 18 h je výchozí zítřek, `kalVychoziDen`). Family žlutá, Miki zelená, události AVLB, TRNG, CONF, A14 a A28 u Lukáše se neukazují (`kalSkryta`); kalendář vyplní celý displej, tlačítka (+ Událost…) jsou až pod ním, tahem nahoru — přání uživatele 31. 12. 2026.
   Vpravo pod auty jsou jen kamery Vchod a Parkování, **nad sebou na šířku** (přání uživatele 29. 12. 2026, kroužky jsou proto nízké), a **kroužky** Výroba FVE (plný 10 kW) a Sauna (`renderKruhy`, výběr uživatele 28. 12. 2026); sauna proto v boxu Teď doma v kalendáři není. Mobil se nemění.
+  Košík, svítící připomínky a krmení psa jsou v kalendáři iPadu dlaždice v tom spodním boxu (`kalUpozorneni`, přání uživatele 1. 1. 2027), plovoucí záložky jsou tam schované; jinde a na telefonu zůstávají.
 - **Notifikace vedou na místo** (28. 12. 2026): každý `sendPushToAll` má `kam` = název stránky (`data-title`) nebo id prvku; `kamOtevri` v appce, hlídá `test/push.js`.
 - **Proč to běží** (`noteDuvod`, `state.duvody`, podržení řádku zařízení `procOtevri`): nový způsob přepnutí relé musí předat důvod.
 - **Co dům udělá** (`domPlan`, `/api/plan?den=dnes|zitra`, karta na Ovládání): každou novou plánovanou věc přidat i sem. Závlaha tam není (program má ovladač sám).

@@ -3516,8 +3516,13 @@
     [data-vzhled="obloha"] .kal-podkres.dnes{color:rgba(255,178,92,.38);}
     /* Teď doma: jeden řádek pod kalendářem, kalendář se o něj zmenší (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-wx #kalTed:not([hidden]){grid-column:1;grid-row:4;display:flex;flex-direction:row;align-items:stretch;gap:7px;padding:5px;margin:10px 0 0;border-radius:17px;}
+    /* Košík a připomínky jsou v tom boxu taky, plovoucí záložky by se zdvojily (přání uživatele 1. 1. 2027) */
+    [data-vzhled="obloha"] body.kal-otevreny.kal-ma-wx .prip-plovouci{display:none;}
+    [data-vzhled="obloha"] #kalTed .ted-dl.upoz span{white-space:nowrap;} [data-vzhled="obloha"] #kalTed .ted-dl.nakup{background:rgba(46,157,87,.85);} [data-vzhled="obloha"] #kalTed .ted-dl.prip{background:rgba(226,122,34,.85);}
+    [data-vzhled="obloha"] #kalTed .ted-dl.pes-rano{background:#ffd54a;} [data-vzhled="obloha"] #kalTed .ted-dl.pes-rano :is(b,span){color:#4a3200;} [data-vzhled="obloha"] #kalTed .ted-dl.pes-vecer{background:#2c3e70;}
+    [data-vzhled="obloha"] #kalTed .ted-dl.ikonka{flex:none;display:flex;align-items:center;gap:5px;padding:3px 8px;} [data-vzhled="obloha"] #kalTed .ted-dl.ikonka i{position:static;font-size:17px;} [data-vzhled="obloha"] #kalTed .ted-dl.ikonka b{padding:0;}
     /* Dlaždice je vždy sedmina řádku, ať se vedle sebe vejde všech sedm (přání uživatele 31. 12. 2026) */
-    [data-vzhled="obloha"] #kalTed .ted-dl{flex:0 0 calc((100% - 42px) / 7);display:block;position:relative;padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
+    [data-vzhled="obloha"] #kalTed .ted-dl{flex:0 1 calc((100% - 42px) / 7);display:block;position:relative;padding:3px 9px;border-radius:12px;background:rgba(255,255,255,.13);} [data-vzhled="obloha"] #kalTed .ted-dl.pozor{background:rgba(214,58,46,.8);}
     [data-vzhled="obloha"] #kalTed .ted-dl b{font-size:13px;line-height:1.25;padding-right:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;} [data-vzhled="obloha"] #kalTed .ted-dl span{font-size:12px;line-height:1.25;}
     [data-vzhled="obloha"] #kalTed .ted-dl i{position:absolute;right:7px;top:5px;font-size:13px;line-height:1;}
     [data-vzhled="obloha"] #kalPravo .kal-kamery:not([hidden]){order:2;flex:1;min-height:0;grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(0,1fr);}   /* nad sebou, ať je záběr na šířku (přání uživatele 29. 12. 2026) */
@@ -14154,16 +14159,18 @@ let tedDomaKlic = '';
 // Kroužky v kalendáři iPadu: výroba FVE (plný = 10 kW) a sauna (plný = 110 °C, oranžový = zapnutá)
 const KRUH_FVE_KW = 10, KRUH_SAUNA_C = 110;
 let kruhyKlic = '';
+// „za 1 h 26 min" → „za 1:26 h": do úzkého kroužku se delší text láme (přání uživatele 1. 1. 2027)
+const kruhCas = t => t.replace(/^za (?:(\d+) h )?(\d+) min$/, (_, h, m) => `za ${h || 0}:${m.padStart(2, '0')} h`);
 function kruhyData(now = Date.now()) {
   const cerstva = (d, ms) => !!(d && d.fetchedAt) && now - new Date(d.fetchedAt).getTime() <= ms, je = x => typeof x === 'number', des = x => x.toFixed(1).replace('.', ',');
   const s = cerstva(lastSolaxData, 20 * 60000) ? lastSolaxData : {}, h = huumData && huumData.enabled && cerstva(huumData, DEVICE_STALE_MS) ? huumData : null;
   const dohrati = h && h.heating === true ? huumDohrati(now) : '';      // „za 24 min"
   const topi = !!h && h.heating === true, t = h && je(h.temperature) ? Math.round(h.temperature) : null, cil = h && je(h.targetTemperature) ? Math.round(h.targetTemperature) : null;
   return [
-    { nazev: 'Výroba FVE', kam: 'FVE', cislo: je(s.fveKw) ? (s.fveKw < 0.05 ? '0' : des(s.fveKw)) : '–', jedn: 'kW', podil: je(s.fveKw) ? s.fveKw / KRUH_FVE_KW : 0,
+    { nazev: 'FVE', kam: 'FVE', cislo: je(s.fveKw) ? (s.fveKw < 0.05 ? '0' : des(s.fveKw)) : '–', jedn: 'kW', podil: je(s.fveKw) ? s.fveKw / KRUH_FVE_KW : 0,
       barva: '#ffc433', text: je(s.yieldToday) ? 'dnes ' + des(s.yieldToday) + ' kWh' : 'offline' },
     { nazev: 'Sauna', kam: 'Sauna', cislo: t === null ? '–' : String(t), jedn: '°C', podil: t === null ? 0 : t / KRUH_SAUNA_C, barva: topi ? '#ff8a4c' : '#8fa3b8', topi,
-      text: !h ? 'offline' : dohrati === 'Nahřáto' ? 'nahřátá' : dohrati.startsWith('za ') && cil ? `do ${cil} °C\n${dohrati}` : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
+      text: !h ? 'offline' : dohrati === 'Nahřáto' ? 'nahřátá' : dohrati.startsWith('za ') && cil ? `do ${cil} °C\n${kruhCas(dohrati)}` : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
   ];
 }
 function renderKruhy() {
@@ -14184,9 +14191,32 @@ function renderKruhy() {
     return b;
   }));
 }
+// Košík a svítící připomínky jako dlaždice ve spodním boxu kalendáře (iPad, přání uživatele 1. 1. 2027).
+// Plovoucí záložky se tam schovají (CSS), na ostatních stránkách a na telefonu zůstávají.
+function kalUpozorneni(now = Date.now()) {
+  const v = [];
+  if (!OBLOHA || window.innerWidth < 1000) return v;
+  try {
+    const n = (nakupData || []).filter(p => !p.koupeno).length;
+    if (n && !nakupZalozkaEl.hidden) v.push({ ikona: '🛒', nazev: 'Nákup', kratce: n, text: n + (n === 1 ? ' položka' : n < 5 ? ' položky' : ' položek'), trida: 'nakup', prvek: 'nakupZalozka' });
+    for (const def of pripSvitici(now, true)) {
+      v.push({ ikona: def.ikona, nazev: def.nazev, text: (pripZpet[def.id] || 0) > now ? 'hotovo ✓' : pripominkaStav(def, pripData && pripData[def.id], now).text || '', trida: 'prip', prip: def.id });
+    }
+    for (const def of PRIPOMINKY.filter(d => d.zalozka)) {
+      const el = document.getElementById(def.zalozka);
+      if (el && !el.hidden) v.push({ ikona: '🐕', nazev: def.id === 'pesRano' ? 'Pes ráno' : 'Pes večer', text: (pripZpet[def.id] || 0) > now ? '↩︎ zpět' : 'nakrmit', trida: def.id === 'pesRano' ? 'pes-rano' : 'pes-vecer', prvek: def.zalozka });
+    }
+  } catch {}      // při načítání appky ještě nemusí být připomínky připravené
+  return v;
+}
+function kalUpozorneniKlik(x) {
+  if (x.prvek) { pripPlovouciAkce(document.getElementById(x.prvek)); return; }
+  const b = [...pripEmojiEl.children].find(e => e.dataset.id === x.prip);
+  if (b) pripPlovouciAkce(b);
+}
 function renderTedDoma() {
   if (OBLOHA) bezpecne(renderKruhy);
-  const v = tedDoma(), klic = JSON.stringify(v);
+  const v = tedDoma(), upoz = kalUpozorneni(), klic = JSON.stringify([v, upoz]);
   if (klic === tedDomaKlic) return;
   tedDomaKlic = klic;
   // Na Ovládání, ve vzhledu Obloha i v kalendáři iPadu
@@ -14194,18 +14224,22 @@ function renderTedDoma() {
   const el = document.getElementById(id);
   if (!el) continue;
   // V kalendáři iPadu má sauna vlastní kroužek
-  const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna') : v;
+  const w = id === 'kalTed' && window.innerWidth >= 1000 ? v.filter(x => x.nazev !== 'Sauna').concat(upoz) : v;
   const male = id === 'kalTed';      // malé dlaždice v kalendáři mají kratší text
   el.hidden = !w.length;
+  const tesno = male && w.length > 7;      // nevejde se → košík a připomínky jen jako ikonka
   el.replaceChildren(...w.map(x => {
-    const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : ''));
+    const b = termEl('button', 'ted-dl' + (x.pozor ? ' pozor' : '') + (x.trida ? ' upoz ' + x.trida + (tesno ? ' ikonka' : '') : ''));
     b.type = 'button';
+    if (x.prip) b.dataset.prip = x.prip;
+    if (x.trida) b.setAttribute('aria-label', x.nazev + ' ' + x.text);
     b.appendChild(termEl('i', '', x.ikona));
     const t = termEl('div');
     t.appendChild(termEl('b', '', x.nazev));
     t.appendChild(termEl('span', '', male ? x.text.replace(/(otevřená|nabíjí|běží) /, '') : x.text));
+    if (tesno && x.trida) t.replaceChildren(...(x.kratce ? [termEl('b', '', String(x.kratce))] : []));
     b.appendChild(t);
-    b.addEventListener('click', () => (x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam)));
+    b.addEventListener('click', () => (x.trida ? kalUpozorneniKlik(x) : x.karta ? autaOtevri(x.karta) : strankaOtevri(x.kam)));
     return b;
   }));
   }
@@ -18188,6 +18222,7 @@ function pripZalozkaObnov(now = Date.now()) {
     el.hidden = !ipad || (!zpet && !pripominkaStav(def, pripData && pripData[def.id], now).sviti);
     el.textContent = zpet ? '↩︎ Zpět' : def.symbol;
   }
+  if (OBLOHA) bezpecne(renderTedDoma);
   if (!pripPlovouciEl) return;
   pripPlovouciEl.hidden = [...pripPlovouciEl.children].every(e => e.hidden);
   if (pripPlovouciEl.hidden || pripPoziceUmisti()) return;
@@ -18269,14 +18304,16 @@ function pripPanelOtevri(ids) {
 // Emoji, které už zmizelo, nemá rozměry — pak panel zůstane, kde je.
 function pripPanelPolohuj() {
   if (!pripPanelOtevreny || !pripEmojiEl) return;
-  const kotva = pripEmojiEl.querySelector('[data-id="' + pripPanelIds[0] + '"]');
+  // V kalendáři iPadu jsou připomínky dlaždice dole, panel se otevře nad nimi
+  const dole = [...document.querySelectorAll('#kalTed [data-prip]')].find(e => e.dataset.prip === pripPanelIds[0] && e.offsetWidth);
+  const kotva = dole || pripEmojiEl.querySelector('[data-id="' + pripPanelIds[0] + '"]');
   const z = kotva && kotva.getBoundingClientRect();
   if (!z || !z.width) return;
   const r = pripPanelEl.getBoundingClientRect();
-  let x = z.right + 14;
-  if (x + r.width > window.innerWidth - 8) x = z.left - r.width - 14;
+  let x = dole ? z.left : z.right + 14;
+  if (!dole && x + r.width > window.innerWidth - 8) x = z.left - r.width - 14;
   x = Math.max(8, Math.min(x, window.innerWidth - r.width - 8));
-  const y = Math.max(8, Math.min(z.top - 4, window.innerHeight - r.height - 8));
+  const y = Math.max(8, Math.min(dole ? z.top - r.height - 12 : z.top - 4, window.innerHeight - r.height - 8));
   pripPanelEl.style.left = Math.round(x) + 'px';
   pripPanelEl.style.top = Math.round(y) + 'px';
 }
@@ -18323,6 +18360,7 @@ if (pripPanelEl) {
     const t = ev.target;
     if (pripPanelEl.contains(t)) { pripPanelOdpocet(); return; }
     if (pripPlovouciEl && pripPlovouciEl.contains(t)) return;
+    if (t.closest && t.closest('#kalTed [data-prip]')) return;
     pripPanelOtevri(false);
   });
   window.addEventListener('resize', () => bezpecne(pripPanelPolohuj));
@@ -20204,6 +20242,7 @@ function renderKalDen() {
   const vidim = dny.slice(kalDenIndex, kalDenIndex + (dvaDny ? 2 : 1));
   if (kalDenTeloEl) kalDenTeloEl.classList.toggle('s-pocasim', pocasi);
   if (kalPanelEl) kalPanelEl.classList.toggle('kal-wx', pocasi);
+  document.body.classList.toggle('kal-ma-wx', pocasi);
   const zalozkaKal = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
   if (zalozkaKal) zalozkaKal.classList.toggle('wx', pocasi);
   if (kalPocasiEl) {
@@ -20838,6 +20877,7 @@ function kalOtevri(otevrit) {
     kalPanelEl.classList.add('kal-panel-prichod');
   }
   sliderWrap.style.display = otevrit ? 'none' : '';
+  document.body.classList.toggle('kal-otevreny', otevrit);
   // Grafy kreslené pod kalendářem neznaly šířku — ve třech sloupcích by zůstaly roztažené
   if (OBLOHA && !otevrit && zmena) requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
   const zalozka = pageTabsEl && pageTabsEl.querySelector('.page-tab-kal');
@@ -22130,7 +22170,7 @@ function oblohaVeta(nazev) {
 }
 // Kalendář nechá v pruhu počasí místo na připomínky (jen když stojí na výchozím místě)
 function obPripSirka() {
-  const pr = pripPlovouciEl, vychozi = pr && !pr.hidden && !pr.style.left && obSiroko.matches;
+  const pr = pripPlovouciEl, vychozi = pr && !pr.hidden && pr.offsetWidth > 0 && !pr.style.left && obSiroko.matches;
   document.documentElement.style.setProperty('--prip-sirka', vychozi ? Math.round(pr.getBoundingClientRect().width) + 14 + 'px' : '0px');
 }
 function oblohaVety() {

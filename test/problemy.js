@@ -61,6 +61,10 @@ nadpis('4) Shelly: každé zařízení svůj řádek, výpadek se sám uzavře')
   check('dokud neodpovídá, trvá', !!h.state.problemy[0].vyreseno, false);
   spust(0);
   check('zase odpovídá (i po restartu) → vyřešeno', !!h.state.problemy[0].vyreseno, true);
+  h.addLog(label + ': neodpovídá', 'error');
+  new Function('SERVER_START_TS', 'OUTAGE_MS', 'outageSources', 'outageLog', 'broadcast', 'pushEnabled', 'problemOk', 'addLog', 'state', CS + '; checkSources();')(
+    0, 1000, () => [{ key: 'x', label, on: false, badSince: 5 }], {}, () => {}, false, h.problemOk, () => ({}), h.state);
+  check('přestal se hlídat → vyřešeno', !!h.state.problemy[0].vyreseno, true);
 }
 nadpis('4b) Bazén v zimě: jen log, žádná notifikace');
 {
@@ -108,6 +112,9 @@ nadpis('4d) Služba (Infigy, Solax…): čerstvá data = v pořádku, řádek se
   check('data před 2 min → 0', infigy(2), 0);
   check('data před 20 min → mimo od té doby', infigy(20), T - 20 * 60000);
   check('zatím nic nedorazilo → neví se od teď', infigy(null), T);
+  const mer = zima => new Function('state', 'DEVICES', 'DEVICE_LABELS', 'POOL_PM_IDS', 'SHELLY_AUTH_KEY', 'wallboxEnabled', 'infigyEnabled', 'panasonicEnabled', 'OWM_API_KEY', 'saunaEnabled', 'cerstve', 'isWinter',
+    OS + '; return outageSources();')({ devices: {} }, {}, {}, ['a', 'b'], 'k', false, false, false, '', false, () => false, () => zima).filter(s => /^pm_/.test(s.key)).map(s => s.on).join();
+  check('měřák bazénu 1 je na zimu vypnutý → nehlídá se, v létě ano', mer(true) + ' ' + mer(false), 'false,true true,true');
 }
 nadpis('5) Hlášky z karet jdou do logu');
 {
