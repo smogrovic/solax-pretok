@@ -14168,7 +14168,7 @@ function kruhyData(now = Date.now()) {
   const topi = !!h && h.heating === true, t = h && je(h.temperature) ? Math.round(h.temperature) : null, cil = h && je(h.targetTemperature) ? Math.round(h.targetTemperature) : null;
   return [
     { nazev: 'FVE', kam: 'FVE', cislo: je(s.fveKw) ? (s.fveKw < 0.05 ? '0' : des(s.fveKw)) : '–', jedn: 'kW', podil: je(s.fveKw) ? s.fveKw / KRUH_FVE_KW : 0,
-      barva: '#ffc433', text: je(s.yieldToday) ? 'dnes ' + des(s.yieldToday) + ' kWh' : 'offline' },
+      barva: '#ffc433', text: je(s.yieldToday) ? des(s.yieldToday) + '\u00a0kWh' : 'offline' },
     { nazev: 'Sauna', kam: 'Sauna', cislo: t === null ? '–' : String(t), jedn: '°C', podil: t === null ? 0 : t / KRUH_SAUNA_C, barva: topi ? '#ff8a4c' : '#8fa3b8', topi,
       text: !h ? 'offline' : dohrati === 'Nahřáto' ? 'nahřátá' : dohrati.startsWith('za ') && cil ? `do ${cil} °C\n${kruhCas(dohrati)}` : topi ? 'zapnutá' + (cil ? ', cíl ' + cil : '') : 'vypnutá' }
   ];

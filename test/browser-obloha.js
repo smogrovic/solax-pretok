@@ -208,7 +208,7 @@ setTimeout(async () => {
   kalOtevri(true);
   { const ps = lastSolaxData, ph = huumData, is = new Date().toISOString(), kr = i => document.querySelectorAll('#kalKruhy .kruh')[i].textContent;
     lastSolaxData = { fveKw: 3.42, yieldToday: 11.84, fetchedAt: is }; huumData = { enabled: true, heating: true, temperature: 62, targetTemperature: 80, fetchedAt: is }; tedDomaKlic = ''; renderTedDoma();
-    check('kroužky: FVE a zapnutá sauna', kr(0) + ' | ' + kr(1), 'FVE3,4kWdnes 11,8 kWh | Sauna62°Czapnutá, cíl 80');
+    check('kroužky: FVE a zapnutá sauna', (kr(0) + ' | ' + kr(1)).replace(/\\u00a0/g, ' '), 'FVE3,4kW11,8 kWh | Sauna62°Czapnutá, cíl 80');
     check('  sauna není na iPadu dvakrát', /Sauna/.test(id('kalTed').textContent), !siroko);
     kalWx = true; renderKalDen(); check('  jen na iPadu', getComputedStyle(id('kalKruhy')).display, siroko ? 'grid' : 'none');
     { const pt = huumTopiTed; huumTopiTed = true; const od = m => ({ model: { hotovoPod: 2 }, cile: [{ c: 80, dosazitelne: true, hotovoV: Date.now() + m * 60000 }] });
