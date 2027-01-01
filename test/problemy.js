@@ -98,6 +98,17 @@ nadpis('4c) Každý výpadek přijde jen jednou');
   state = { problemy: [{ klic: 'log:Zahrada', od: T - 50 * H }] }; push.length = 0; kolo = start(); kolo();
   check('co trvalo už před touhle verzí, se neopakuje', push.length, 0);
 }
+nadpis('4d) Služba (Infigy, Solax…): čerstvá data = v pořádku, řádek se uzavře');
+{
+  const OS = between('const OUTAGE_MS = 15 * 60 * 1000;', '// Teplotní čidla se schválně nehlídají');
+  const T = 1e12, state = { devices: {}, infigy: {} };
+  const zdroje = new Function('state', 'DEVICES', 'DEVICE_LABELS', 'POOL_PM_IDS', 'SHELLY_AUTH_KEY', 'wallboxEnabled', 'infigyEnabled', 'panasonicEnabled', 'OWM_API_KEY', 'saunaEnabled', 'cerstve', 'Date',
+    OS + '; return outageSources;')(state, {}, {}, [], '', false, true, false, '', false, () => false, class extends Date { static now() { return T; } });
+  const infigy = min => { state.infigy.fetchedAt = min === null ? null : new Date(T - min * 60000).toISOString(); return zdroje().find(s => s.key === 'infigy').badSince; };
+  check('data před 2 min → 0', infigy(2), 0);
+  check('data před 20 min → mimo od té doby', infigy(20), T - 20 * 60000);
+  check('zatím nic nedorazilo → neví se od teď', infigy(null), T);
+}
 nadpis('5) Hlášky z karet jdou do logu');
 {
   const Z = between('function problemyZeStavu(', 'scheduleEvery(() => { problemyZeStavu');

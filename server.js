@@ -6703,7 +6703,12 @@ function outageSources() {
     // skript v Shelly. Proto se hlásí jako každý jiný zdroj.
     { key: 'sauna', label: 'Měřák sauny', on: saunaEnabled, ts: (state.sauna || {}).fetchedAt }
   ];
-  for (const s of data) src.push({ key: s.key, label: s.label, on: s.on, badSince: podle(s.key, s.ts) });
+  // Čerstvá data = v pořádku (0). Bez toho by se výpadek v Logu problémů nikdy neuzavřel
+  // a další by se už neohlásil (`vypadkyHlasene` čeká na badSince 0).
+  for (const s of data) {
+    const od = podle(s.key, s.ts);
+    src.push({ key: s.key, label: s.label, on: s.on, badSince: ms(s.ts) && now - od < OUTAGE_MS ? 0 : od });
+  }
 
   return src;
 }
