@@ -40,6 +40,7 @@
     flex-direction:column;
     height:100vh;
     height:100dvh;
+    height:var(--vyska-appky, 100dvh);   /* viz vyskaOprav */
     overflow:hidden;
   }
   .slider-wrap{
@@ -3166,7 +3167,7 @@
     --slunce:#ffc433; --slunce-text:#ffd878; --pretok-text:#c6e86b; --nt:#8cc8ff; --nt-text:#b5dcff; --vt:#ff7468; color-scheme:dark;}
   html[data-vzhled="obloha"]{background:#6fa3cc;color:#fff;transition:background-color .5s ease;}
   html[data-vzhled="obloha"] body{background:none;color:#fff;}
-  html[data-vzhled="obloha"] #nebe{display:block;position:fixed;inset:0;z-index:-1;}
+  html[data-vzhled="obloha"] #nebe{display:block;position:fixed;inset:0;height:var(--vyska-appky, auto);z-index:-1;}
   .nebe-vrstva{position:absolute;inset:0;will-change:opacity;} .nebe-vrstva[style*="opacity: 0;"]{will-change:auto;}
   #nebe svg{width:100%;height:100%;display:block;}
   [data-vzhled="obloha"] .page-tabs-bar{background:none;border-bottom-color:rgba(255,255,255,0.18);}
@@ -3507,7 +3508,9 @@
     [data-vzhled="obloha"] .kal-wx #kalPravo{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:11px;min-height:0;}
     [data-vzhled="obloha"] #kalPravo > *{margin:0;flex:none;}
     /* Kalendář vyplní celý displej až k dolnímu okraji; tlačítka (+ Událost, Přehled, Aktualizovat) jsou celá pod ním, tahem nahoru (přání uživatele 31. 12. 2026) */
-    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 8px);}
+    /* Mezera 6 px nahoře pod záložkami i dole (přání uživatele 1. 1. 2027; předtím 12 nahoře a 8 dole) */
+    [data-vzhled="obloha"] .kal-panel{padding-top:6px;}
+    [data-vzhled="obloha"] .kal-den-pohled{height:calc(100% + max(12px, env(safe-area-inset-bottom)) - 6px);}
     [data-vzhled="obloha"] .kal-den-pohled ~ .kal-pata{margin-top:16px;}
     /* Bez šipek a pruhu s datem: den a datum jsou podkres nahoře v mřížce, listuje se tažením (přání uživatele 31. 12. 2026) */
     [data-vzhled="obloha"] .kal-den-lista{display:none;} [data-vzhled="obloha"] .kal-mrizka{position:relative;}
@@ -5480,6 +5483,21 @@ const OBLOHA = (() => {
   return new URLSearchParams(location.search).get('vzhled') === 'obloha';
 })();
 if (OBLOHA) document.documentElement.dataset.vzhled = 'obloha';
+// Appka z plochy na iPadu občas dostane okno nižší o stavový řádek (32 px) a dole zůstane prázdný
+// pruh (chyba iPadOS, 1. 1. 2027). Když okno zabírá celou šířku displeje a chybí jen kousek výšky,
+// vezme se výška displeje. Klávesnice ani rozdělená obrazovka tím neprojdou.
+function vyskaAppky(sirka, vyska, displej) {
+  const a = Math.min(displej.width, displej.height), b = Math.max(displej.width, displej.height);
+  const cela = sirka > vyska ? a : b, naSirku = sirka > vyska ? b : a, chybi = cela - vyska;
+  return sirka === naSirku && chybi > 0 && chybi <= 60 ? cela : null;
+}
+function vyskaOprav() {
+  const v = navigator.standalone === true ? vyskaAppky(window.innerWidth, window.innerHeight, window.screen) : null, s = document.documentElement.style;
+  if (v) s.setProperty('--vyska-appky', v + 'px'); else s.removeProperty('--vyska-appky');
+}
+vyskaOprav();
+for (const u of ['resize', 'orientationchange', 'pageshow']) window.addEventListener(u, vyskaOprav);
+document.addEventListener('visibilitychange', vyskaOprav);
 const INK = OBLOHA ? '255,255,255' : '44,62,80', TEXT = OBLOHA ? '#ffffff' : '#2c3e50';
 const BARVY = OBLOHA ? { topeni: '#7da5ff', voda: '#5fcaff', voda2: '#a9e0ff', bazen: '#35e0c4', solinator: '#8ff0df', auta: '#ff6b95',
   bmw: '#6aa8ff', bmwSv: '#a9ccff', vw: '#ffb060', vwSv: '#ffd9ae', sauna: '#ff8252', pracky: '#d29bff', klima: '#ffd75a', zbytek: '#c5d0dc',
