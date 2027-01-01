@@ -179,7 +179,7 @@
   (Miky, Elenka) to nemají. Smazaná cesta do práce se nevrací (`state.cestySmazane`), dokud se služba neposune.
 - **VW zásuvka – semafor** zapnuto/vypnuto z `switch:0.output` (`vwZasuvka.zapnuto`).
 - **VW zásuvka – spínání** (od 24. 12. 2026, `vwZasRizeni`): zapne s příjezdem VW z kamery, vypne 30 min po odjezdu. Při nejistotě
-  zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), ruční přepnutí (semafor VW v appce `/api/vw-zasuvka/set`, nebo Shelly) se do dalšího příjezdu/odjezdu nepřebíjí,
+  zapnuto (bere proud = nevypínat, kamera hodinu slepá = zapnout), vypnutí přepínačem v appce (`/api/vw-zasuvka/set`) se do dalšího příjezdu nepřebíjí. Vypne-li se jinak a VW je doma, zapne se znovu (přání uživatele 1. 1. 2027; důvod z Shelly `source`/`errors` je v Logu; po 3 rychlých vypnutích za 6 h přestane a pošle upozornění),
   povel se opakuje po 3 min do potvrzení, po 30 min push.
 - **Spotřeba – vyúčtování a zálohy** (`spVyuctovani` v appce, vstupy `CENIK.i5`, `CENIK.saunaSezona` a změny zálohy `CENIK.zalohyZmeny` (od 1. 1. 2027 6000 Kč) na serveru, od 24. 12. 2026): budoucí měsíce = loňsko
   + i5 (odhad uživatele 2000 km/měs. po 20 kWh/100 km, + 10 % ztráty; jen o podíl, který v loňských datech ještě není) + sauna (zimní spotřeba z naměřených

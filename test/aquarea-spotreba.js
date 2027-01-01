@@ -168,7 +168,7 @@ function build(o = {}) {
     await p.api.tcSpotrebaPoll();
     const pocet = p.dotazy.length;
     await p.api.tcSpotrebaPoll();
-    check('  podruhé už se historie netahá', p.dotazy.length - pocet <= 2, true);
+    check('  podruhé už se historie netahá', p.dotazy.length - pocet <= 3, true);   // na začátku měsíce se dočítá i konec minulého
   }
 
   nadpis('Hodinová spotřeba (pokus)');

@@ -5,11 +5,11 @@ const CODE = between('// ---------- Zásuvka VW podle parkování', '// --------
 const MIN = 60000, T0 = Date.UTC(2026, 11, 24, 12);
 
 function build({ vw = false, zapnuto = false, odVW = T0 - 3 * 3600000 } = {}) {
-  const h = { povely: [], push: [], problemy: [], ted: T0, w: 0, wifi: true, bezi: true, kamera: true, zapnuto };
+  const h = { log: [], povely: [], push: [], problemy: [], ted: T0, w: 0, wifi: true, bezi: true, kamera: true, zapnuto };
   h.state = { parkovani: { vw, odVW, kdy: T0 }, vwZasuvka: { online: true, zapnuto, fetchedAt: new Date(T0).toISOString() } };
   h.api = new Function('state', 'vwZasuvkaW', 'autoRunning', 'addLog', 'setShellyState', 'problem', 'problemOk', 'sendPushToAll',
     'scheduleEvery', 'VW_ZASUVKA_SERVER_URI', 'VW_ZASUVKA_DEVICE_ID', 'broadcast', 'vwZasuvkaPayload', 'app', 'requireAuth', 'Date', CODE + '\n; return { vwZasCil, vwZasRizeni };')(
-    h.state, () => h.w, () => h.bezi, () => {}, async (u, id, turn) => { h.povely.push(turn); if (!h.wifi) throw new Error('offline'); h.zapnuto = turn === 'on'; },
+    h.state, () => h.w, () => h.bezi, t => h.log.push(t), async (u, id, turn) => { h.povely.push(turn); if (!h.wifi) throw new Error('offline'); h.zapnuto = turn === 'on'; },
     k => h.problemy.push(k), () => {}, t => h.push.push(t), () => {}, 'u', 'id', () => {}, () => ({}), { post: (c, f) => { h.rucne = async zapnuto => { let s = 200; await f({ body: { zapnuto } }, { status(x) { s = x; return this; }, json() {} }); return s; }; } }, () => true,
     class extends Date { static now() { return h.ted; } });
   h.auto = stoji => { if (h.state.parkovani.vw !== stoji) Object.assign(h.state.parkovani, { vw: stoji, odVW: h.ted }); };
@@ -18,7 +18,7 @@ function build({ vw = false, zapnuto = false, odVW = T0 - 3 * 3600000 } = {}) {
     for (let i = 0; i < min; i++) {
       h.ted += MIN;
       if (h.kamera) h.state.parkovani.kdy = h.ted;
-      if (i % 2 && h.wifi) h.state.vwZasuvka = { online: true, zapnuto: h.zapnuto, fetchedAt: new Date(h.ted).toISOString() };
+      if (i % 2 && h.wifi) h.state.vwZasuvka = { online: true, zapnuto: h.zapnuto, prepnul: h.prepnul, fetchedAt: new Date(h.ted).toISOString() };
       await h.api.vwZasRizeni(h.ted);
     }
     return h.povely.join();
@@ -59,8 +59,19 @@ nadpis('Ručně a slabá Wi-Fi');
 {
   const h = build({ vw: true, zapnuto: true });
   await h.jed(5);
-  h.zapnuto = false;                       // vypnuto ručně v aplikaci Shelly
-  check('ruční vypnutí se nepřebíjí', await h.jed(120), '');
+  h.zapnuto = false;                       // výpadek proudu nebo aplikace Shelly
+  check('VW doma a zásuvka se vypnula → zapne se znovu, jednou', await h.jed(120) + ' ' + h.zapnuto, 'on true');
+  const o = build({ vw: true, zapnuto: true });
+  await o.jed(5);
+  for (let i = 0; i < 6; i++) { o.zapnuto = false; await o.jed(10); }
+  check('  vypíná se pořád dokola → po třech pokusech dost a jedno upozornění', o.povely.length + ' ' + o.push.length + ' ' + o.zapnuto, '3 1 false');
+  await o.rucne(true); await o.jed(5); o.zapnuto = false; await o.jed(5);
+  check('  po zapnutí v appce se hlídá zase', o.zapnuto, true);
+  const c = build({ vw: true, zapnuto: true });
+  c.prepnul = 'timer';
+  for (let i = 0; i < 6; i++) { await c.jed(60); c.zapnuto = false; await c.jed(5); }
+  check('časovač v Shelly (po hodině) → zapíná pořád znovu, bez upozornění', c.povely.length + ' ' + c.push.length + ' ' + c.zapnuto, '6 0 true');
+  check('  v Logu je proč', c.log[0], 'Zásuvka VW: byla vypnutá (časovač v Shelly), VW je doma, zapíná se znovu');
   h.auto(false); await h.jed(40); h.auto(true);
   check('  další příjezd zase zapne', (await h.jed(5)).endsWith('on'), true);
   const w = build({ vw: false, zapnuto: false });

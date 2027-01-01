@@ -1607,7 +1607,10 @@ async function fetchShellyPm(deviceId, serverUri = SHELLY_SERVER_URI) {
     const cislo = v => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     return { powerW: cislo(pm.apower), totalWh: cislo(pm.aenergy && pm.aenergy.total), online: stav.online,
       // Zásuvka (switch:0) hlásí i to, jestli je sepnutá; měřák (pm1:0) ne
-      zapnuto: typeof pm.output === 'boolean' ? pm.output : null };
+      zapnuto: typeof pm.output === 'boolean' ? pm.output : null,
+      // Čím se zásuvka naposledy přepnula (timer, init = po výpadku proudu…) a chyby (overtemp, overpower)
+      ...(typeof pm.source === 'string' ? { prepnul: pm.source.slice(0, 30) } : {}),
+      ...(Array.isArray(pm.errors) && pm.errors.length ? { chyby: pm.errors.map(String).slice(0, 4) } : {}) };
   } catch {
     return null;
   }
@@ -16130,8 +16133,21 @@ app.post('/api/problemy/smazat', (req, res) => {
 // Zapne se s příjezdem VW (kamera Parkování), vypne 30 min po odjezdu. Při nejistotě radši
 // zapnuto: zbytečně zapnutá zásuvka nevadí, vypnutá by nechala auto nenabité. Proto se nevypíná,
 // když zásuvka bere proud, a bez kamery (hodinu žádný snímek) se zapne.
-// Povel se dává jen při změně a opakuje se, dokud ho zásuvka nepotvrdí (slabá Wi-Fi). Kdo ji
-// potom přepne ručně v aplikaci Shelly, tomu se do toho do dalšího příjezdu/odjezdu nesahá.
+// Povel se opakuje, dokud ho zásuvka nepotvrdí (slabá Wi-Fi). Když je VW doma a zásuvka se
+// vypne (výpadek proudu, aplikace Shelly), zapne se znovu — přání uživatele 1. 1. 2027. Výjimky:
+// vypnutí přepínačem v appce platí do dalšího příjezdu, a po třech rychlých samovolných vypnutích
+// za 6 hodin se to vzdá a upozorní (Shelly se vypíná i při přehřátí a přetížení).
+const VW_ZAS_SAMA_MS = 6 * 3600000, VW_ZAS_SAMA_MAX = 3, VW_ZAS_RYCHLE_MS = 30 * 60000;
+let vwZasZnovu = false;
+// Proč se vypnula, podle toho, co hlásí Shelly (neznámý zdroj se vypíše, jak přišel)
+function vwZasProcVyp(z) {
+  const ch = (z.chyby || []).join(' ');
+  if (/overtemp/i.test(ch)) return 'přehřátí';
+  if (/overpower|overcurrent|overvoltage/i.test(ch)) return 'přetížení';
+  const p = z.prepnul || '';
+  return /timer/i.test(p) ? 'časovač v Shelly' : /schedule|cron/i.test(p) ? 'plán v Shelly' : /^init$/i.test(p) ? 'výpadek proudu'
+    : /button/i.test(p) ? 'tlačítko na zásuvce' : p ? 'zdroj „' + p + '“' : 'důvod Shelly nehlásí';
+}
 const VW_ZAS_ODJEZD_MS = 30 * 60000, VW_ZAS_SLEPA_MS = 60 * 60000, VW_ZAS_ZNOVU_MS = 3 * 60000, VW_ZAS_VAROVAT_MS = 30 * 60000;
 let vwZasPovelKdy = 0, vwZasBezi = false, vwZasVarovano = false;
 // true = má být zapnutá, false = vypnutá, null = nechat, jak je
@@ -16153,8 +16169,25 @@ async function vwZasRizeni(now = Date.now()) {
     vwZasVarovano = false;
   }
   const a = state.vwZasAuto, z = state.vwZasuvka;
-  if (a.hotovo) return;
   const cteni = z && z.online !== false ? Date.parse(z.fetchedAt) : NaN;
+  if (a.hotovo) {
+    // VW je doma a zásuvka se mezitím vypnula jinak než přepínačem v appce → zapnout znovu
+    if (!cil || a.rucne || !z || z.zapnuto !== false || !(cteni > vwZasPovelKdy) || now - cteni >= 5 * 60000) return;
+    const znovu = (a.znovu || []).filter(t => now - t < VW_ZAS_SAMA_MS);
+    if (znovu.length >= VW_ZAS_SAMA_MAX) {
+      if (a.vzdano && now - a.vzdano < VW_ZAS_SAMA_MS) return;
+      a.vzdano = now;
+      problem('vw-zasuvka', { zdroj: 'Zásuvka VW', zprava: `zásuvka se opakovaně sama vypíná: ${vwZasProcVyp(z)}`, kod: [z.prepnul, ...(z.chyby || [])].filter(Boolean).join(', ') || undefined }, now);
+      sendPushToAll('🔌 Zásuvka VW se sama vypíná', 'Zkontroluj, jestli se zásuvka nebo nabíječka nepřehřívá. Zapneš ji v appce.', { kam: 'vwKarta' });
+      return;
+    }
+    // Počítají se jen rychlá vypnutí (do půl hodiny od zapnutí): časovač v Shelly nemá hlídání ukončit
+    addLog(`Zásuvka VW: byla vypnutá (${vwZasProcVyp(z)}), VW je doma, zapíná se znovu`);
+    Object.assign(a, { hotovo: false, od: now, znovu: now - a.od < VW_ZAS_RYCHLE_MS ? [...znovu, now] : znovu });
+    vwZasZnovu = true;
+    vwZasPovelKdy = 0;
+    vwZasVarovano = false;
+  }
   // Potvrzeno až čtením po povelu (nebo už v tom stavu je a čtení je čerstvé)
   if (z && z.zapnuto === cil && cteni > vwZasPovelKdy && now - cteni < 5 * 60000) {
     a.hotovo = true;
@@ -16170,7 +16203,8 @@ async function vwZasRizeni(now = Date.now()) {
   vwZasPovelKdy = now;
   vwZasBezi = true;
   try {
-    if (poprve) addLog(`Zásuvka VW: ${cil ? 'zapíná se' : 'vypíná se (30 min po odjezdu VW)'}`);
+    if (poprve && !vwZasZnovu) addLog(`Zásuvka VW: ${cil ? 'zapíná se' : 'vypíná se (30 min po odjezdu VW)'}`);
+    vwZasZnovu = false;
     await vwZasPrepni(cil);
   } catch (err) {
     problem('vw-zasuvka', { zdroj: 'Zásuvka VW', zprava: `${cil ? 'zapnutí' : 'vypnutí'} se nepovedlo: ${err.message}` }, now);
@@ -16193,7 +16227,7 @@ app.post('/api/vw-zasuvka/set', async (req, res) => {
   try { await vwZasPrepni(zap); }
   catch (err) { return res.status(err.status || 502).json({ error: err.message }); }
   const cil = vwZasCil();
-  state.vwZasAuto = { ...(state.vwZasAuto || { od: Date.now() }), ...(cil === null ? {} : { cil }), hotovo: true };
+  state.vwZasAuto = { ...(state.vwZasAuto || { od: Date.now() }), ...(cil === null ? {} : { cil }), hotovo: true, rucne: !zap, znovu: [], vzdano: 0 };
   problemOk('vw-zasuvka');
   addLog(`Zásuvka VW: ručně ${zap ? 'zapnutá' : 'vypnutá'}`);
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
