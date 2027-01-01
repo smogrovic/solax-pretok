@@ -21544,6 +21544,7 @@ if ('IntersectionObserver' in window) {
       const img = document.createElement('img');
       img.alt = k.nazev;
       if (poradi(k) === 0) img.style.objectPosition = '10% 50%';   // Vchod: ořez ukazuje levou část záběru (přání uživatele)
+      if (poradi(k) === 1) img.style.objectPosition = '0% 50%';    // Parkování: úplně doleva, vpravo je jen kus garáže (přání uživatele 1. 1. 2027)
       img.hidden = true;
       const z = document.createElement('div');
       z.className = 'kamera-zprava';
