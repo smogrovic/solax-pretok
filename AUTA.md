@@ -128,9 +128,10 @@ Do 15 minut se karta VW na Auta/Wallbox naplní (najeto, zámek, ruční brzda, 
 `tail -n 30 /volume1/family/scripts/auto/auto-most.log` a výstup (bez VIN a e-mailu) Claudovi.
 
 ### Když čtení z VW přestane jít (přihlášení, AuthError)
-VW v prosinci 2026 měnil přihlašování. Na NASu jako root:
+VW v prosinci 2026 měnil přihlašování (umí ho až konektor 0.4.0). `--no-deps` je nutné: bez něj pip na Pythonu 3.9
+skončí chybou `ResolutionImpossible` (nové `carconnectivity` chce `requests`, které pro 3.9 není; stávající stačí). Na NASu jako root:
 ```
-/var/packages/Python3.9/target/usr/bin/python3.9 -m pip install --upgrade carconnectivity carconnectivity-connector-vw-eu-data-act
+/var/packages/Python3.9/target/usr/bin/python3.9 -m pip install --upgrade --no-deps carconnectivity-connector-vw-eu-data-act
 curl -o /volume1/family/scripts/auto/auto-most.py https://solax-pretok.onrender.com/nas/auto-most.py
 pkill -f auto-most.py
 ```
