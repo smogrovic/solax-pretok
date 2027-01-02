@@ -5449,8 +5449,7 @@
     <div class="rohlik-seznam" id="pruvodceObsah"></div>
     <div class="potvrz-text" id="pruvodceStav"></div>
     <div class="rohlik-tlacitka" id="pruvodceNahrada" hidden>
-      <button class="rohlik-btn" id="pruvodcePrihlasit" type="button">Přihlásit u Rohlíku</button>
-      <button class="rohlik-btn rohlik-btn-krok" id="pruvodceKopie" type="button">Kopírovat pro Claude</button>
+      <button class="rohlik-btn" id="pruvodceKopie" type="button">Kopírovat pro Claude</button>
     </div>
     <button class="rohlik-odhlasit" id="pruvodceZavrit" type="button">zavřít</button>
     <div class="potvrz-btns">
@@ -18699,8 +18698,8 @@ const rohlikPrihlaseniEl = document.getElementById('rohlikPrihlaseni');
 const rohlikOdhlasitEl = document.getElementById('rohlikOdhlasitBtn');
 
 // Bez přihlášení je v okně jen tlačítko „Přihlásit se k Rohlíku"
-function rohlikPrihlasenyStav(znovu = false) {
-  const ano = !znovu && !!(rohlikData && rohlikData.prihlaseno);
+function rohlikPrihlasenyStav() {
+  const ano = !!(rohlikData && rohlikData.prihlaseno);
   if (rohlikPrihlaseniEl) rohlikPrihlaseniEl.hidden = ano;
   if (rohlikOdhlasitEl) rohlikOdhlasitEl.hidden = !ano;
   return ano;
@@ -18726,10 +18725,9 @@ async function rohlikPrihlasit() {
 }
 
 // Okno Rohlíku už jen na přihlášení / odhlášení; výběr výrobků je v průvodci
-// (znovu = přihlášení přímo u Rohlíku, i když je v Renderu e-mail a heslo)
-function rohlikOtevri(znovu = false) {
+function rohlikOtevri() {
   if (!rohlikOknoEl) return;
-  rohlikPrihlasenyStav(znovu);
+  rohlikPrihlasenyStav();
   rohlikStavEl.textContent = '';
   rohlikOknoEl.hidden = false;
 }
@@ -19521,7 +19519,6 @@ if (pruvodceOknoEl) {
     if (!pruvodce) return;
     if (pruvodce.souhrn) pruvodcePridej(); else pruvodceJdi(pruvodce.krok + 1);
   });
-  document.getElementById('pruvodcePrihlasit').addEventListener('click', () => { pruvodceOknoEl.hidden = true; rohlikOtevri(true); });
   document.getElementById('pruvodceKopie').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(pruvodceProClaude()); pruvodceStavEl.textContent = 'Zkopírováno, vlož to do Claude.'; }
     catch { pruvodceStavEl.textContent = 'Schránka nejde.'; }

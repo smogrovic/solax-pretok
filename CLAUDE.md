@@ -255,7 +255,7 @@
 - **Rohlík – přihlášení** (2. 1. 2027, `rohlikWebLogin`): hláška „špatné heslo“ byla u každého 401/403, teď appka ukáže skutečnou odpověď Rohlíku (i v Logu problémů, `rohlik-prihlaseni`).
   Důvod byl HTTP 403 „Bezpečnostní kontrolu se nepodařilo dokončit“ (snímek uživatele), ne heslo; kontrolu neobcházet. Proto se hledá bez přihlášení, košík se přihlašuje, jen když uložená relace neplatí
   (`rohlikWebRelacePlati`), a pokud to nestačí, zbývá oficiální MCP s OAuth. Odmítnutí 401 se jednou zkusí bez starých cookies, pak je 2 min klid (na pozadí 6 h), ať Rohlík účet nezablokuje.
-  Když web přihlášení odmítne, průvodce nabídne „Přihlásit u Rohlíku“ (OAuth, má pak u košíku přednost; registrace starší 24 h se udělá znovu) a „Kopírovat pro Claude“ (seznam s čísly výrobků
-  pro Claude s konektorem `https://mcp.rohlik.cz/mcp`). Jestli OAuth u Rohlíku projde, zatím není ověřené (dřív odmítal `client_id`).
+  **OAuth u Rohlíku naši appku nepustí** (ověřeno 2. 1. 2027 i s čerstvou registrací: „OAuth 2.0 Parameter: client_id“), znovu nezkoušet ani nenabízet; za jinou aplikaci se nevydávat.
+  Když web přihlášení odmítne, průvodce nabídne „Kopírovat pro Claude“ (seznam s čísly výrobků pro Claude s konektorem `https://mcp.rohlik.cz/mcp`).
 - **Rohlík – hledání** (2. 1. 2027, `rohlikWebHledej`): když odpověď nese jen čísla výrobků, názvy a ceny se dočtou z `/api/v1/products/card` (`rohlikWebDetaily`). Prázdné nebo nečitelné hledání je
   s ukázkou odpovědi v Logu problémů (`rohlik-hledani`); skutečnou odpověď Rohlíku odsud nevidíme (síť ho blokuje), ověřit podle něj.

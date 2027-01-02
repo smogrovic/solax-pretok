@@ -227,7 +227,7 @@ setTimeout(async () => {
   check('Krok po kroku ukáže i známé (předvybrané)', document.querySelector('#pruvodceObsah .pruvodce-krok').textContent + ' ' + document.querySelector('#pruvodceObsah .pruvodce-titul-nazev').textContent
     + ' ' + document.querySelector('#pruvodceObsah .rohlik-vyrobek.vybrany').textContent.includes('Kunín'), '1 / 2 Mléko true');
   document.getElementById('pruvodceZavrit').click();
-  // Rohlík appku nepřihlásí → přihlášení přímo u Rohlíku, nebo seznam pro Claude
+  // Rohlík appku nepřihlásí → seznam pro Claude
   {
     const puvodni = odpoved, nahr = document.getElementById('pruvodceNahrada');
     let kopie = '';
@@ -243,9 +243,7 @@ setTimeout(async () => {
     document.getElementById('pruvodceKopie').click();
     await pockej(20);
     check('  kopie pro Claude: množství, název, číslo, nic neobjednávat', /Nic neobjednávej/.test(kopie) && /- \\d+× Chléb Šumava \\(číslo výrobku 55\\)/.test(kopie), true);
-    document.getElementById('pruvodcePrihlasit').click();
-    check('  přihlášení u Rohlíku jde i s údaji v Renderu', document.getElementById('rohlikOkno').hidden + ' ' + document.getElementById('rohlikPrihlaseni').hidden, 'false false');
-    document.getElementById('rohlikZavrit').click();
+    document.getElementById('pruvodceZavrit').click();
     odpoved = puvodni;
   }
   check('staré „S výběrem" a „Jako naposled" pryč', !!document.getElementById('rohlikBtn') + ' ' + !!document.getElementById('rohlikNaposledBtn'), 'false false');
