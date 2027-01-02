@@ -14,7 +14,7 @@ function build(den = '2026-08-31') {
   const state = { wbDays: [], poolDays: [], usageDays: [] };
   let dnes = den;
   const api = new Function('state', 'pragueDateString', 'pruneHistory', 'pragueTime',
-    CODE_DNY + '\n; return { recordGridSplit, recordWbDay, recordPoolDay, recordUsageDay,'
+    CODE_DNY + '\n; return { recordGridSplit, recordWbDay, recordPoolDay, recordUsageDay, odberSite,'
              + ' USAGE_DAYS_MAX, DEN_MAX };'
   )(state, () => dnes, () => {}, () => ({ hour: 12, minute: 0 }));
   return { api, state, setDen: d => { dnes = d; } };
@@ -108,6 +108,18 @@ nadpis('1b) Řetěz auto → bazén → dům');
   h.api.recordGridSplit({ wbW: 0, poolW: 0, loadW: 2000, importW: 500, dtH: 1 });
   check('bez auta i bazénu bere dům celý zbytek', Math.round(zeSite(h.state.usageDays)), 500);
   check('  a jejich dny se nezaloží', h.state.wbDays.length + h.state.poolDays.length, 0);
+}
+
+nadpis('1c) Noční nabíjení není ze slunce');
+{
+  const o = build().api.odberSite, noc = { fveKw: 0, batPowerKw: 0 };
+  check('střídač o autu ještě neví → stejně ze sítě', o(1000, 11000, 1000, noc), 12000);
+  check('ustálené: nic se nemění', o(12000, 11000, 1000, noc), 12000);
+  check('auto skončilo, střídač to ještě neví', o(12000, 0, 1000, noc), 12000);
+  check('baterie se vybíjí → beze změny', o(1000, 3000, 1000, { fveKw: 0, batPowerKw: -3 }), 1000);
+  check('svítí → beze změny', o(0, 3000, 1000, { fveKw: 4, batPowerKw: 0 }), 0);
+  check('baterie se nabíjí ze sítě', o(5000, 0, 1000, { fveKw: 0, batPowerKw: 4 }), 5000);
+  check('bez dat střídače beze změny', o(500, 3000, 0, null), 500);
 }
 
 nadpis('2) Auto má na síti přednost');

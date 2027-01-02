@@ -2143,6 +2143,16 @@ function recordGridSplit({ wbW, poolW, loadW, importW, dtH, nabW = wbW }) {
   return { auto, bazen, dumW, dum: Math.min(dumW, poBazenu) };
 }
 
+// Odběr ze sítě pro dělení FVE / síť. Střídač hlásí po ~5 min, wallbox hned, takže po zapnutí
+// nabíjení chyběl výkon auta v odběru a v noci se zapsal jako „ze slunce“ (do 2. 1. 2027 ~5 %
+// nočního nabíjení). Když nevyrábí střecha a nevybíjí se baterie, jde všechno ze sítě.
+const MISTNI_ZDROJ_MIN_W = 300;
+function odberSite(importW, autoW, loadW, sx) {
+  if (!sx || typeof sx.fveKw !== 'number' || typeof sx.batPowerKw !== 'number') return importW;
+  const mistniW = (Math.max(0, sx.fveKw) + Math.max(0, -sx.batPowerKw)) * 1000;
+  return mistniW < MISTNI_ZDROJ_MIN_W ? Math.max(importW, Math.max(0, autoW) + Math.max(0, loadW || 0) - mistniW) : importW;
+}
+
 // ---------- Posledních 24 h po hodinách (FVE: Přehled spotřeby) ----------
 // Denní řady umí jen „dnes" a uzavřené dny; klouzavých 24 h z nich nejde. Tady se
 // ze stejných vzorků sčítají Wh do hodinových košů (start hodiny v ms). Appka si
@@ -3089,8 +3099,10 @@ const SAUNA_TERMOSTAT = saunaEnvNum('SAUNA_TERMOSTAT', 91);
 // Hotovo = 2 °C pod cílem (přání uživatele 28. 12. 2026): kamna tam uberou výkon a poslední
 // stupeň trvá 0–22 minut, nedá se odhadnout. Dojezd proto klesl z 12 na 2 min; na 25 nábězích
 // vyšla průměrná chyba do hotova asi 5 min (do plného cíle 6,7).
+// 2. 1. 2027 o 4 min kratší (2 → −2): posledních 20 náběhů bylo hotových vždy dřív než odhad,
+// průměrně o 4,3 min; chyba klesla ze 4,4 na 2,1 min a žádný nebyl o víc než 3 min pozdě.
 const SAUNA_HOTOVO_POD_C = 2;
-const SAUNA_DOJEZD_MIN = saunaEnvNum('SAUNA_DOJEZD_MIN', 2);
+const SAUNA_DOJEZD_MIN = saunaEnvNum('SAUNA_DOJEZD_MIN', -2);
 const SAUNA_ODHAD_PRAHY = [60, 70, 80, 85];
 const SAUNA_MODEL_VYCHOZI = Object.freeze({ rozjezd: SAUNA_ROZJEZD_MIN, tau: SAUNA_TAU_MIN, a: SAUNA_TMAX_A,
   b: SAUNA_TMAX_B, termostat: SAUNA_TERMOSTAT, dojezd: SAUNA_DOJEZD_MIN });
@@ -3117,7 +3129,7 @@ function odhadNabehu(venkuC, tStartC, cilC, now = Date.now(), rozjezdMin, m = sa
   if (cilC - SAUNA_HOTOVO_POD_C <= tStartC) return { minut: 0, hotovoV: naMinutu(now), dosazitelne: true };
   const t = saunaModelMin(m, venkuC, tStartC, cilC, typeof rozjezdMin === 'number' ? rozjezdMin : m.rozjezd);
   if (t === null) return { minut: null, hotovoV: null, dosazitelne: false };
-  const minut = t + Math.max(0, m.dojezd);
+  const minut = Math.max(0, t + m.dojezd);
   return { minut, hotovoV: naMinutu(now + minut * 60000), dosazitelne: true };
 }
 
@@ -3288,7 +3300,7 @@ function saunaFit(zaznamy, vychozi = SAUNA_MODEL_VYCHOZI) {
   const model = { rozjezd: saunaZaokr(p.rozjezd), tau: saunaZaokr(p.tau), a: saunaZaokr(p.a), b: saunaZaokr(p.b, 100),
     termostat: vychozi.termostat, dojezd: 0 };
   const dojezd = saunaFitDojezd(model, useky);
-  model.dojezd = dojezd === null ? vychozi.dojezd : saunaZaokr(Math.max(0, dojezd));
+  model.dojezd = dojezd === null ? vychozi.dojezd : saunaZaokr(dojezd);
   const chybaFit = saunaFitChybaPrahu(model, useky);
   const chybaVych = saunaFitChybaPrahu(vychozi, useky);
   const ref = m => {
@@ -5283,10 +5295,11 @@ function updateRuntimes() {
     ? Math.max(0, state.poolPowerW) : 0;
   let podil = null;
   if (feedKw !== null && loadKw !== null) {
-    podil = recordGridSplit({ wbW: autoW, nabW: Math.max(0, wbW), poolW, loadW: Math.max(0, loadKw * 1000 - zasW), importW, dtH });
+    podil = recordGridSplit({ wbW: autoW, nabW: Math.max(0, wbW), poolW, loadW: Math.max(0, loadKw * 1000 - zasW), dtH,
+      importW: odberSite(importW, autoW, loadKw * 1000 - zasW, state.solax) });
   } else if (feedKw !== null) {
     // Bez spotřeby ze střídače se aspoň auto zaúčtuje, jako to bylo dřív
-    recordWbDay(autoW, importW, dtH, Math.max(0, wbW));
+    recordWbDay(autoW, odberSite(importW, autoW, 0, state.solax), dtH, Math.max(0, wbW));
   }
   // Čas dopočítat umíme (relé má napájení), příkon ne — kilowatthodiny se proto
   // přičítají JEN ze živého měření. Bez `online` tady zmrzlý příkon z odpojeného

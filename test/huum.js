@@ -763,7 +763,7 @@ Date.now = puvodniNow17;
 
 nadpis('18) Tik: zapnutí o odhad dřív, přípravu v pevný čas už nedělá');
 const MINUTA = 60000;
-// Sauna 20 °C, venku 10 °C: model dá na 80 °C 7 + 108·ln(122,5/62,5) + 2 → 82 min
+// Sauna 20 °C, venku 10 °C: model dá na 80 °C 7 + 108·ln(122,5/62,5) − 2 → 78 min
 const stavKamen = (h, o = {}) => {
   h.state.weather = { tempC: 10 };
   h.state.huum = { temperature: 20, heating: false, fetchedAt: new Date().toISOString(), error: null, ...o };
@@ -776,7 +776,7 @@ const stavKamen = (h, o = {}) => {
   h.api.saunaTimerPridej('19:00', 80, od);
   const t = h.api.casovace()[0];
   const cekane = Math.ceil(h.api.odhadNabehu(10, 20, 80).minut);
-  check('model: z 20 °C na 80 °C při 10 °C venku', cekane, 82);
+  check('model: z 20 °C na 80 °C při 10 °C venku', cekane, 78);
   check('zapnutí = příchod − odhad', t.zapneV, jdu - cekane * MINUTA);
   // Kontrola 20 min předem: kamna netopí a v sauně je pořád 20 °C → čas se nemění
   h.odpovez = async () => ({ stav: 200, text: JSON.stringify(odpoved({ statusCode: 232, temperature: '20' })) });
@@ -786,7 +786,7 @@ const stavKamen = (h, o = {}) => {
   await h.api.saunaTimerTik(t.zapneV - 20 * MINUTA);
   check('20 min předem se načte čerstvý stav kamen', h.volani.map(v => v.adresa.split('/').pop()).join(), 'status');
   check('  čas zapnutí beze změny', t.zapneV, plan);
-  check('  a zapíše se do logu', h.zapisy.some(z => /kontrola 20 min před zapnutím \(časovač 19:00\) — v sauně 20 °C, venku 10 °C, náběh 82 min → zapnu v 17:38 \(beze změny\)/.test(z)), true);
+  check('  a zapíše se do logu', h.zapisy.some(z => /kontrola 20 min před zapnutím \(časovač 19:00\) — v sauně 20 °C, venku 10 °C, náběh 78 min → zapnu v 17:42 \(beze změny\)/.test(z)), true);
   await h.api.saunaTimerTik(t.zapneV - 10 * MINUTA);
   check('  kontroluje se jen jednou', h.volani.length, 1);
   h.volani.length = 0;

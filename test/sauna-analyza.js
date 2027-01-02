@@ -63,7 +63,7 @@ nadpis('1) Model náběhu — pevný vzorec proti skutečným měřením (bez do
   check('  na 70 °C → 71,3 min (měřeno 74,8)', h.api.saunaModelMin(m, 8.3, 11, 70).toFixed(1), '71.3');
   // 22. 11. (3,8 °C venku, z 10 °C) 60 °C za 58,7, cíl 75 °C za 102,7 min
   check('3,8 °C venku, z 10 na 60 °C → 58,2 min (měřeno 58,7)', h.api.saunaModelMin(m, 3.83, 10, 60).toFixed(1), '58.2');
-  check('  hotovo pro cíl 75 → 82 min (73 °C měřeno za 78,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 82);
+  check('  hotovo pro cíl 75 → 78 min (73 °C měřeno za 78,7)', Math.round(h.api.odhadNabehu(3.83, 10, 75, 0).minut), 78);
   check('−20 °C venku, z 10 na 80 °C → 88 min', Math.round(h.api.saunaModelMin(m, -20, 10, 80)), 88);
   check('−20 °C venku, z 10 na 85 °C → 97 min', Math.round(h.api.saunaModelMin(m, -20, 10, 85)), 97);
   // 2. 12. (−4,1 °C venku, z −2 °C) 61 °C za 65,6, 70 °C za 81,6, 80 °C za 95,6 min
@@ -72,7 +72,7 @@ nadpis('1) Model náběhu — pevný vzorec proti skutečným měřením (bez do
   check('cíl pod startem → 0', h.api.saunaModelMin(m, 8, 50, 40), 0);
   check('cíl 90 (konec stupnice) je dosažitelný', h.api.saunaModelMin(m, 8, 10, 90) > 0, true);
   check('cíl na stropu 91 → nedosažitelné (null, žádná výjimka)', h.api.saunaModelMin(m, 8, 10, 91), null);
-  check('odhad = model + dojezd 2 min', (h.api.odhadNabehu(8.3, 11, 60, 0).minut - h.api.saunaModelMin(m, 8.3, 11, 60)).toFixed(1), '2.0');
+  check('odhad = model − 2 min', (h.api.odhadNabehu(8.3, 11, 60, 0).minut - h.api.saunaModelMin(m, 8.3, 11, 60)).toFixed(1), '-2.0');
   check('počítá se s pevným vzorcem', h.api.saunaModel() === m, true);
 }
 

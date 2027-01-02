@@ -36,6 +36,7 @@
 - **Sauna je hotová 2 °C pod cílem** (přání uživatele 28. 12. 2026, `SAUNA_HOTOVO_POD_C` = `HUUM_NAHRATA_C`): odhad, časovač, „Nahřáto“, notifikace, oběhové
   čerpadlo i náběh ve statistice; `prahy.cil` v datech je dál čas na plný cíl. Vzorec prověřen 28. 12. křížovou validací (pauzy kamen, venek, vítr, dojezd podle cíle):
   nic nepomohlo, chybu dělá poslední stupeň pod cílem (0–22 min). Do hotova se plete průměrně o ~5 min.
+  **2. 1. 2027 odhad zkrácen o 4 min** (`SAUNA_DOJEZD_MIN` 2 → −2, uživatel schválil): posledních 20 náběhů bylo vždy dřív; chyba teď ~2 min. Při dalších datech ověřit, že není pozdě.
 - **Artefakt „Nahřívání sauny“** (claude.ai/artifact/EKy3UCNLu9CqxSkTMoCg56): kdykoli uživatel pošle nová data, doplnit do něj nová saunování (pole `D` v HTML, u změny cíle první cíl) — přání uživatele 6. a 13. 12. 2026, 28. 12. na to upozornil znovu.
 - **Kamery a mobilní data:** zrychlovat obnovu kamer jen **doma po domácí síti** (appka jde
   přímo na NAS, `doma === true`). Přes internet (mobil venku, Render) obnovu nikdy nezrychlovat
@@ -153,6 +154,8 @@
 - **Sběr dat – chyby opravené 22. 12. 2026:** střídač po půlnoci drží včerejší `yieldtoday` (`vyrobaDnes`; staré dny
   opravuje `vyrobaOprava` z hodinových `fveW`), offline pračka hlásila poslední příkon (21. 12. 20 h – 22. 12. 5 h je
   v `zaznamy` falešných 674 W → `topeniW` nízké), podrobnosti nabíjení se při nasazení ztrácely (v exportu až od 22. 12.).
+- **Noční nabíjení „ze slunce“** (opraveno 2. 1. 2027, `odberSite`): střídač hlásí po ~5 min, wallbox hned, začátek nabíjení se proto zapsal do FVE (~5 % noční energie, celkem 4,7 kWh od 13. 12.).
+  Starší záznamy zůstaly, v analýze brát `pvWh` mezi 17. a 7. hodinou v zimě jako síť.
 - **Díry v hodinových datech** do 28. 12. 2026 dělalo každé nasazení (rozběhnutá hodina se zahodila, 26. 12. jich chybí 7); teď ji přenáší `topeniBeziciObnov`.
 - **Odchozí data Renderu (Hobby 5 GB/měsíc):** 22. 12. 2026 už 3,5 GB (půl HTTP odpovědi, půl dotazy serveru ven a
   zálohy do Upstashe). Proto: `/api/stream` a stránka jdou gzipem (`sseGzip`, záchrana `?gz=0`), `storeUlozBrzy` jen při
