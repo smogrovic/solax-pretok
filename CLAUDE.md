@@ -252,3 +252,5 @@
   - *Co je doma* (`domaHledej`, `/api/doma/recepty`, test/doma.js): recepty ze zbytků přes `ANTHROPIC_API_KEY`, vyhledávání jen na `JIDELNICEK_WEBY`; odkaz jen ten, který vyhledávání vrátilo.
   - *Zdraví zařízení* (`zdraviZarizeni`, `/api/zdravi`, Log/Nastavení): nové zařízení nebo most přidat i sem.
 - **Server upravovat jen nástrojem Edit, ne z Bashe:** pojistka soukromí odmítá příkazy, které jeho soubor jmenují. Neobcházet ji (ani přes `ser*.js`).
+- **Rohlík – přihlášení** (2. 1. 2027, `rohlikWebLogin`): hláška „špatné heslo“ byla u každého 401/403, teď appka ukáže skutečnou odpověď Rohlíku (i v Logu problémů, `rohlik-prihlaseni`).
+  Odmítnutí se jednou zkusí bez starých cookies, pak je 2 min klid (na pozadí 6 h), ať Rohlík účet nezablokuje.

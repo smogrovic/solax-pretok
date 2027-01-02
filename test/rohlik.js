@@ -95,7 +95,7 @@ function build(f, { prihlasen = true, odemceno = true, env = {} } = {}) {
 // Falešný web Rohlíku (neveřejné rozhraní): přihlášení e-mailem → cookie, hledání, košík
 const EMAIL = 'jana.test@example.cz', HESLO = 'Heslo-Tajne-987';
 function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vyprsiPo = 0, spatneHeslo = false, kosikChyba = false, neuklada = false, bezCookie = false,
-    produkty = null, detaily = null, vyprodane = [] } = {}) {
+    produkty = null, detaily = null, vyprodane = [], staraRelace = false } = {}) {
   const log = [];
   const kosik = {};
   const zar = { schvaleno: false };
@@ -111,6 +111,7 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
     if (html) return odpovez(403, '<html><title>Just a moment...</title>cloudflare</html>', 'text/html');
     if (u.pathname === '/services/frontend-service/login') {
       const t = JSON.parse(opts.body);
+      if (staraRelace && /PHPSESSIONID=stara/.test(opts.headers.Cookie || '')) return odpovez(401, { status: 401, messages: [{ content: 'Relace vypršela' }] });
       if (spatneHeslo || t.email !== EMAIL || t.password !== HESLO) {
         return odpovez(401, { status: 401, messages: [{ content: 'Neplatný e-mail ' + t.email + ' nebo heslo ' + t.password }] });
       }
@@ -503,10 +504,28 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     check('po vypršení se přihlásí znovu', r.kod + ' ' + f.log.filter(x => /login/.test(x.cesta)).length, '200 2');
   }
   {
+    // Odmítne se stará relace, ne heslo → jednou načisto
+    const f = falesnyWeb({ staraRelace: true });
+    const h = build(f, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
+    h.state.rohlikWebCookies = { PHPSESSIONID: 'stara' };
+    const r = await h.volej('GET /api/rohlik/hledat', { query: { q: 'x' } });
+    check('stará relace: přihlásí se načisto', r.kod + ' ' + f.log.filter(x => /login/.test(x.cesta)).length, '200 2');
+    const f2 = falesnyWeb({ spatneHeslo: true });
+    const h2 = build(f2, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
+    h2.state.rohlikWebCookies = { zarizeni: 'Z1' };
+    await Promise.all(['a', 'b'].map(q => h2.volej('GET /api/rohlik/hledat', { query: { q } })));
+    check('  odmítne i to: nejvýš dva pokusy, cookie zařízení zůstane', f2.log.length + ' ' + JSON.stringify(h2.state.rohlikWebCookies), '2 {"zarizeni":"Z1"}');
+  }
+  {
     const f = falesnyWeb({ spatneHeslo: true });
     const h = build(f, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
     const r = await h.volej('GET /api/rohlik/hledat', { query: { q: 'x' } });
-    check('špatné heslo: srozumitelná hláška', r.out.error, 'Rohlík: špatný e-mail nebo heslo (ROHLIK_EMAIL / ROHLIK_HESLO v Renderu).');
+    check('odmítnuté přihlášení: co řekl Rohlík', /^Rohlík \(přihlášení\): HTTP 401 — Neplatný e-mail/.test(r.out.error), true);
+    check('  bez e-mailu a hesla', r.out.error.includes(EMAIL) || r.out.error.includes(HESLO), false);
+    await h.volej('GET /api/rohlik/hledat', { query: { q: 'y' } });
+    h.api.rohlikNauc([{ surovina: 'mléko', vyrobek: 'Olma mléko' }]);
+    await h.api.rohlikNaucenoVyres();
+    check('  hned se neopakuje, ani na pozadí', f.log.filter(x => /login/.test(x.cesta)).length, 1);
     const d = JSON.stringify((await h.volej('GET /api/rohlik/diagnostika')).out);
     check('  diagnostika má odpověď webu', /přihlášení/.test(d) && /"web"/.test(d), true);
     check('  e-mail ani heslo v diagnostice nejsou', d.includes(EMAIL) || d.includes(HESLO), false);

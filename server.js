@@ -21272,7 +21272,13 @@ function rohlikUlozCookies(res) {
   else if (typeof h.get === 'function' && h.get('set-cookie')) radky = String(h.get('set-cookie')).split(/,(?=\s*[\w.-]+=)/);
   for (const r of radky) {
     const m = /^\s*([^=;\s]+)=([^;]*)/.exec(r);
-    if (m) state.rohlikWebCookies[m[1]] = m[2];
+    if (!m) continue;
+    // Cookie, kterou Rohlík zrušil, se nesmí posílat dál
+    const vyprsi = /;\s*expires=([^;]+)/i.exec(r);
+    const zrusena = !m[2] || /;\s*max-age=(0|-\d+)\s*(;|$)/i.test(r)
+      || (!/;\s*max-age=/i.test(r) && vyprsi && Date.parse(vyprsi[1]) < Date.now());
+    if (zrusena) delete state.rohlikWebCookies[m[1]];
+    else state.rohlikWebCookies[m[1]] = m[2];
   }
 }
 const rohlikCookieHlavicka = () => Object.entries(state.rohlikWebCookies).map(([k, v]) => `${k}=${v}`).join('; ');
@@ -21304,16 +21310,41 @@ function rohlikWebChyba(r, co) {
   return new RohlikChyba(`Rohlík (${co}): HTTP ${r.status}` + (zprava ? ` — ${rohlikTajne(String(zprava)).slice(0, 120)}` : ''));
 }
 
-async function rohlikWebLogin() {
+// Odmítnuté přihlášení se hned neopakuje, ať Rohlík účet nebo server nezablokuje:
+// z appky po 2 minutách, na pozadí (naučené výrobky) až po 6 hodinách
+const ROHLIK_ODMITNUTO_MS = 2 * 60000, ROHLIK_ODMITNUTO_POZADI_MS = 6 * 3600000;
+let rohlikOdmitnuto = null;      // { kdy, zprava }
+let rohlikLoginBezi = null;      // souběžná hledání čekají na jedno přihlášení
+function rohlikWebLogin() {
+  if (!rohlikLoginBezi) rohlikLoginBezi = rohlikWebLoginJednou().finally(() => { rohlikLoginBezi = null; });
+  return rohlikLoginBezi;
+}
+async function rohlikWebLoginJednou() {
+  if (rohlikOdmitnuto && Date.now() - rohlikOdmitnuto.kdy < ROHLIK_ODMITNUTO_MS) throw new RohlikChyba(rohlikOdmitnuto.zprava);
   // Cookies se nemažou — nesou schválené zařízení
   rohlikWebPrihlasen = false;
-  const r = await rohlikWebFetch('/services/frontend-service/login', { method: 'POST',
+  const posli = () => rohlikWebFetch('/services/frontend-service/login', { method: 'POST',
     body: JSON.stringify({ email: ROHLIK_EMAIL, password: ROHLIK_HESLO, name: '' }) });
-  const odmitnuto = r.status === 401 || (r.status === 403 && !/html/i.test(r.typ))
-    || (r.j && (r.j.status === 401 || r.j.status === 403));
-  if (odmitnuto) {
-    rohlikWebChyba(r, 'přihlášení');
-    throw new RohlikChyba('Rohlík: špatný e-mail nebo heslo (ROHLIK_EMAIL / ROHLIK_HESLO v Renderu).');
+  const jeOdmitnuto = x => x.status === 401 || (x.status === 403 && !/html/i.test(x.typ))
+    || !!(x.j && (x.j.status === 401 || x.j.status === 403));
+  let r = await posli();
+  if (jeOdmitnuto(r) && Object.keys(state.rohlikWebCookies).length) {
+    // Může vadit stará relace, ne heslo → jednou načisto; když to nepomůže, cookies
+    // (schválené zařízení) se vrátí
+    const stare = { ...state.rohlikWebCookies };
+    state.rohlikWebCookies = {};
+    try { r = await posli(); }
+    catch (err) { state.rohlikWebCookies = stare; throw err; }
+    if (jeOdmitnuto(r) || r.status >= 300) state.rohlikWebCookies = stare;
+  }
+  if (jeOdmitnuto(r)) {
+    // Heslo to být nemusí — ukáže se, co Rohlík opravdu řekl
+    const zprava = rohlikWebChyba(r, 'přihlášení').message;
+    rohlikOdmitnuto = { kdy: Date.now(), zprava };
+    if (typeof problem === 'function') {
+      problem('rohlik-prihlaseni', { zdroj: 'Rohlík', zprava, api: 'POST /services/frontend-service/login', http: r.status, odpoved: rohlikTajne(String(r.text || '')) });
+    }
+    throw new RohlikChyba(zprava);
   }
   if (r.status >= 300 || (r.j && typeof r.j.status === 'number' && r.j.status >= 300)) throw rohlikWebChyba(r, 'přihlášení');
   // 202 = Rohlík přihlášení přijal, ale nedokončil (data: null) — košík by pak
@@ -21329,6 +21360,8 @@ async function rohlikWebLogin() {
     throw new RohlikChyba('Rohlík přihlášení nevrátilo relaci (viz diagnostika).');
   }
   rohlikWebPrihlasen = true;
+  rohlikOdmitnuto = null;
+  if (typeof problemOk === 'function') problemOk('rohlik-prihlaseni');
 }
 
 // Volání s přihlášením; vypršelé přihlášení (401/403) se jednou obnoví
@@ -21491,6 +21524,7 @@ function rohlikNauc(polozky) {
 let rohlikNaucenoBezi = false;
 async function rohlikNaucenoVyres() {
   if (rohlikNaucenoBezi || !rohlikPrihlasen()) return 0;
+  if (rohlikOdmitnuto && Date.now() - rohlikOdmitnuto.kdy < ROHLIK_ODMITNUTO_POZADI_MS) return 0;
   rohlikNaucenoBezi = true;
   let vyreseno = 0;
   try {
