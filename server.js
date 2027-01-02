@@ -2719,7 +2719,7 @@ function topeniNavod() {
     'CYKLOVÁNÍ: Tepelné čerpadlo cykluje (běží/stojí, odtávání, ohřev teplé vody v nádrži), takže jednotlivé hodiny skáčou a samy o sobě nic neříkají. Pracuj s denními součty (kWh/den) nebo klouzavým průměrem přes 6–24 h a páruj je s průměrnou venkovní teplotou za stejné období. Ohřev teplé vody čerpadlem je schovaný v dumW a oddělit nejde — ber ho jako přibližně stálou denní složku (v regresi skončí v posunu).',
     'POSTUP: 1) Seskup podle dne (Praha), vyřaď dny s méně než ~20 hodinami dat. 2) Denní energie topení = Σ topeniW / 1000 (kWh). 3) Porovnej s denostupni Σ max(0, 20 − venkuC)/24, případně s rozdílem průměru pokojů a venku. 4) Lineární regrese: sklon = elektrická energie na stupeň a den → W/K; bod zlomu = venkovní teplota, pod kterou se začíná topit. 5) Uveď rozptyl a odlehlé dny (sauna, hosté, nepřítomnost, chybějící data).',
     'POZOR: topeniW je ELEKTRICKÝ příkon, ne teplo. Teplo = příkon × COP (u vzduch-voda zhruba 2–5, klesá s venkovní teplotou), takže skutečná tepelná ztráta domu je vyšší. Odečet stálého odběru a vaření je hrubý, denní součty jsou spolehlivější než hodiny.',
-    'ZMĚNY NASTAVENÍ: `zmenyNastaveni` = co se kdy na topení a ohřevu vody změnilo. Položky s `udalost: true` nejsou změny nastavení, ale jednorázové události (např. topení v krbu, hosté) — ty dny ber jako odlehlé, porovnání před/po se pro ně nedělá.Porovnej období před změnou a po ní (spotřeba na denostupeň, teploty v pokojích, kdy a na kolik se ohřívá nádrž) a řekni, jestli změna pomohla. `analyza.porovnani` už má pro každý den změny spočítaný týden před a týden po (kWh/den, kWh na denostupeň, voda kWh/den, průměr pokojů); `hotovo` = týden po je celý. kWh na denostupeň s mrazem roste samo (dům topí až pod bodem zlomu, ne pod 18 °C), proto je spolehlivější `ocekavanoKwhDen` / `pocasiPct` = kolik by dům při tom počasí topil podle regrese (`analyza.kwhNaK`, `bodZlomuC`, případně `slunceKwhNaKwhFve` = o kolik kWh topení ubere 1 kWh výroby FVE) a o kolik % byl skutečně výš/níž; `ucinek` = posun proti počasí po změně (pct, kWh/den, jiste = větší než 2× nejistota z `rozptylKwhDen`).',
+    'ZMĚNY NASTAVENÍ: `zmenyNastaveni` = co se kdy na topení a ohřevu vody změnilo (`auto: true` = změnu programu si appka zapsala sama; ekvitermní křivku na ovladači a rozdělovač nevidí, ty jsou jen v ručních zápisech). Položky s `udalost: true` nejsou změny nastavení, ale jednorázové události (např. topení v krbu, hosté) — ty dny ber jako odlehlé, porovnání před/po se pro ně nedělá.Porovnej období před změnou a po ní (spotřeba na denostupeň, teploty v pokojích, kdy a na kolik se ohřívá nádrž) a řekni, jestli změna pomohla. `analyza.porovnani` už má pro každý den změny spočítaný týden před a týden po (kWh/den, kWh na denostupeň, voda kWh/den, průměr pokojů); `hotovo` = týden po je celý. kWh na denostupeň s mrazem roste samo (dům topí až pod bodem zlomu, ne pod 18 °C), proto je spolehlivější `ocekavanoKwhDen` / `pocasiPct` = kolik by dům při tom počasí topil podle regrese (`analyza.kwhNaK`, `bodZlomuC`, případně `slunceKwhNaKwhFve` = o kolik kWh topení ubere 1 kWh výroby FVE) a o kolik % byl skutečně výš/níž; `ucinek` = posun proti počasí po změně (pct, kWh/den, jiste = větší než 2× nejistota z `rozptylKwhDen`).',
     'TEPLÁ VODA PO DNECH: `vodaDny` = teplota nádrže v klíčových časech dne (Praha): v0630 = v 6:30 před ranní sprchou, minRano = nejnižší mezi 6:30 a 11:00 (po sprše), pred11 = těsně před poledním ohřevem, v1800 = v 18:00, max = nejvyšší za den. Posuď, jestli je ráno dost teplé vody a jestli jde cíl nebo čas ohřevu ubrat.',
     'ÚČINNOST (COP): copOdhad u hodiny a `analyza.cop` jsou ODHAD z teplot (polovina Carnotovy účinnosti mezi topnou vodou + 3 K a venkovní teplotou − 6 K), ne měření — teplo dodané čerpadlem se neměří. Hodí se k porovnání (co udělá nižší topná voda), ne jako přesné číslo. usporaNaStupenPct = o kolik % méně elektřiny na stejné teplo při topné vodě o 1 °C nižší.'
   ];
@@ -2740,8 +2740,15 @@ const TOPENI_ZMENY = [
   { d: '2026-12-01', co: 'Večer: ekvitermní křivka na ovladači Aquarea zvednuta z 31 °C (při −15 °C venku) / 22 °C (při +15 °C) na 32 / 23 °C (celá o 1 °C výš; při 0 °C teď zhruba 27,5 °C vody místo 26,5 °C). Důvod: manželce byla zima. Rozdělovač ani program SMGhome beze změny. Pozn.: topná voda při 0 až −2 °C venku byla už před tím 28–29 °C, víc než křivka 31/22 dává (přetápění při cyklování?).' },
   { d: '2026-12-06', udalost: true, co: 'Jednorázová událost, ne změna nastavení: večer se topilo v krbu (obývák). Čerpadlo ten večer a v noci topilo méně a obývák mohl být teplejší — 6. a 7. 12. ber jako odlehlé dny (v regresi i v týdnu po změně z 1. 12.). Nastavení topení ani vody beze změny.' },
   { d: '2026-12-26', co: 'V 17:24 posun křivky v programu SMGhome zvednut z 0 na +2 celý den (topení podle předpovědi zůstává zapnuté). Ekvitermní křivka na ovladači beze změny (32 / 23 °C). Do té doby byl posun 0.' },
-  { d: '2026-12-26', co: 'Kolem 17:30 upraven polední ohřev vody v programu SMGhome: 11:00 → 45 °C vždy (i ze sítě) a 11:15 → 55 °C jen ze slunce (přebytek aspoň 1,5 kW po 10 minut, nejpozději 14:15, jinak se ten den vynechá a zůstane 45 °C; jednou začaté platí do 16:00). Dřív: 11:00 → 50 °C jen ze slunce do 14:00, bez slunce žádný polední ohřev. Beze změny: 4:30 → 50 °C, 7:00 vyp., 16:00 → 45 °C (původně 40, kdy se to zvedlo, není zapsáno), 21:00 vyp. Čekej víc kWh na vodu ve dnech bez slunce a nižší COP při 55 °C. Platný stav je v `program`. Poprvé se projeví 27. 12.' }
+  { d: '2026-12-26', co: 'Kolem 17:30 upraven polední ohřev vody v programu SMGhome: 11:00 → 45 °C vždy (i ze sítě) a 11:15 → 55 °C jen ze slunce (přebytek aspoň 1,5 kW po 10 minut, nejpozději 14:15, jinak se ten den vynechá a zůstane 45 °C; jednou začaté platí do 16:00). Dřív: 11:00 → 50 °C jen ze slunce do 14:00, bez slunce žádný polední ohřev. Beze změny: 4:30 → 50 °C, 7:00 vyp., 16:00 → 45 °C (původně 40, kdy se to zvedlo, není zapsáno), 21:00 vyp. Čekej víc kWh na vodu ve dnech bez slunce a nižší COP při 55 °C. Platný stav je v `program`. Poprvé se projeví 27. 12.' },
+  { d: '2027-01-02', co: 'Ráno kolem 9:15 posun křivky v programu SMGhome vrácen z +2 na 0. Ekvitermní křivka na ovladači ani program vody beze změny. Posun +2 tedy platil od 26. 12. 17:24. Další změny programu zapisuje appka sama (`auto: true`).' }
 ];
+// Ruční zápisy + změny programu, které si appka zapsala sama (`aquareaZmenaZapis`)
+function topeniZmeny() {
+  const hm = t => { const p = pragueTime(t); return `${p.hour}:${String(p.minute).padStart(2, '0')}`; };
+  return [...TOPENI_ZMENY, ...(state.aquareaZmeny || []).map(z => ({ d: pragueDateString(z.t), co: `V ${hm(z.t)} ${z.co}`, auto: true }))]
+    .sort((a, b) => a.d.localeCompare(b.d));
+}
 
 // Porovnání týdne před změnou nastavení a týdne po ní (den změny se nepočítá, dnešek
 // taky ne — je neúplný). Spotřeba je změřená čerpadlem, přepočtená na denostupně,
@@ -2781,7 +2788,7 @@ function topeniPorovnani(now = Date.now(), model = null) {
     return out;
   };
   const skupiny = new Map();
-  for (const z of TOPENI_ZMENY) if (!z.udalost) skupiny.set(z.d, [...(skupiny.get(z.d) || []), z.co]);
+  for (const z of topeniZmeny()) if (!z.udalost) skupiny.set(z.d, [...(skupiny.get(z.d) || []), z.co]);
   return [...skupiny.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([d, zmeny]) => {
     const poDo = [denPlus(d, TOPENI_POROVNANI_DNU + 1), dnes].sort()[0];
     const po = obdobi(denPlus(d, 1), poDo);
@@ -5946,7 +5953,7 @@ app.post('/api/sauna/zapnuto/restore', (req, res) => {
 app.get('/api/topeni', (req, res) => {
   if (!requireAuth(req, res)) return;
   // Návod jde první — kdo data vloží do AI, uvidí ho hned nahoře
-  res.json({ navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(), zmenyNastaveni: TOPENI_ZMENY, program: state.aquareaProgram || null, vodaDny: topeniVodaDny(), tcDny: topeniTcDny(), zaznamy: topeniExportZaznamy() });
+  res.json({ navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(), zmenyNastaveni: topeniZmeny(), program: state.aquareaProgram || null, vodaDny: topeniVodaDny(), tcDny: topeniTcDny(), zaznamy: topeniExportZaznamy() });
 });
 
 // ---------- Data k analýze (Log/Nastavení) ----------
@@ -5976,7 +5983,7 @@ function analyzaPayload(now = Date.now()) {
   return {
     navod: analyzaNavod(),
     vytvoreno: new Date(now).toISOString(),
-    topeni: { navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(now), zmenyNastaveni: TOPENI_ZMENY,
+    topeni: { navod: topeniNavod(), model: topeniModel(), analyza: topeniAnalyza(now), zmenyNastaveni: topeniZmeny(),
       program: state.aquareaProgram || null, vodaDny: topeniVodaDny(), tcDny: topeniTcDny() },
     sauna: { zaznamy: kopie(state.saunaNahrev && state.saunaNahrev.zaznamy), model: saunaOdhad(now).model,
       analyza: saunaAnalyza() },
@@ -10525,11 +10532,41 @@ async function runAquareaProgram(now = Date.now()) {
   addLog(`Tepelné čerpadlo (program): ${hotovo.join(', ')}${pozn.length ? ` (${pozn.join('; ')})` : ''}`);
 }
 
+// Změna programu → zápis do dat k analýze (`zmenyNastaveni`). Víc uložení do půl hodiny po sobě je jedna
+// změna; když se program mezitím vrátil, jak byl, zápis zmizí. Dokud je program vypnutý, nic nemění.
+const AQ_ZMENA_SPOJ_MS = 30 * 60000, AQ_ZMEN_MAX = 500;
+function aquareaZmenaPopis(pred, po) {
+  const cas = s => s.replace(/^0/, '');
+  const topeni = p => p.topeni.map(r => `${p.topeni.length > 1 ? cas(r.od) + ' ' : ''}${r.posun > 0 ? '+' : ''}${r.posun}`).join(', ') + (p.topeni.length > 1 ? '' : ' celý den');
+  const voda = p => p.voda.map(r => `${cas(r.od)} ${r.teplota === null ? 'vyp.' : r.teplota + ' °C'}${r.slunce ? (r.jenSlunce ? ` jen ze slunce do ${cas(r.slunce)}` : ` ze slunce, nejpozději ${cas(r.slunce)}`) : ''}`).join(', ');
+  const predpoved = p => `topení podle předpovědi ${p.predpoved ? 'zapnuto' : 'vypnuto'}`;
+  if (!pred.zapnuto && !po.zapnuto) return null;
+  if (!po.zapnuto) return `program SMGhome vypnut (platilo: posun topení ${topeni(pred)}; voda ${voda(pred)}; ${predpoved(pred)}).`;
+  if (!pred.zapnuto) return `program SMGhome zapnut: posun topení ${topeni(po)}; voda ${voda(po)}; ${predpoved(po)}.`;
+  const casti = [];
+  if (topeni(pred) !== topeni(po)) casti.push(`posun topení z „${topeni(pred)}“ na „${topeni(po)}“`);
+  if (voda(pred) !== voda(po)) casti.push(`voda z „${voda(pred)}“ na „${voda(po)}“`);
+  if (!!pred.predpoved !== !!po.predpoved) casti.push(predpoved(po));
+  return casti.length ? `změněn program SMGhome: ${casti.join('; ')}. Zbytek programu beze změny.` : null;
+}
+function aquareaZmenaZapis(pred, po, now = Date.now()) {
+  if (!pred || !po) return null;
+  const zmeny = state.aquareaZmeny || (state.aquareaZmeny = []), posl = zmeny[zmeny.length - 1];
+  const spoj = posl && posl.pred && now - posl.t >= 0 && now - posl.t < AQ_ZMENA_SPOJ_MS;
+  if (!aquareaZmenaPopis(pred, po)) return null;
+  const od = JSON.parse(JSON.stringify(spoj ? posl.pred : pred)), co = aquareaZmenaPopis(od, po);
+  if (spoj) zmeny.pop();
+  if (co) zmeny.push({ t: now, co, pred: od });
+  if (zmeny.length > AQ_ZMEN_MAX) zmeny.splice(0, zmeny.length - AQ_ZMEN_MAX);
+  return co;
+}
+
 app.post('/api/aquarea/program', async (req, res) => {
   if (!requireAuth(req, res)) return;
   const o = aquareaProgramOver(req.body && req.body.program);
   if (o.chyba) return res.status(400).json({ error: o.chyba });
   const zapnul = o.program.zapnuto && !(state.aquareaProgram && state.aquareaProgram.zapnuto);
+  const zmena = aquareaZmenaZapis(state.aquareaProgram, o.program);
   state.aquareaProgram = o.program;
   state.aquareaProgramUpraveno = true;
   aquareaProgramKlic = '';   // nový program se hned dorovná
@@ -10537,6 +10574,7 @@ app.post('/api/aquarea/program', async (req, res) => {
   if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
   broadcast('aquareaProgram', { aquareaProgram: state.aquareaProgram });
   if (zapnul) addLog('Tepelné čerpadlo: program zapnut');
+  else if (zmena) addLog(`Tepelné čerpadlo: ${zmena.replace(' Zbytek programu beze změny.', '')}`);
   try { await runAquareaProgram(); } catch {}
   res.json({ ok: true, aquareaProgram: state.aquareaProgram });
 });
@@ -19321,6 +19359,7 @@ function storeSnapshot() {
     problemy: state.problemy || [],
     cestySmazane: state.cestySmazane || {},
     ticheRano: state.ticheRano || null,
+    aquareaZmeny: state.aquareaZmeny || [],
     vypadkyHlasene: state.vypadkyHlasene || null,
     nocniRana: state.nocniRana || [],
     domaRecepty: state.domaRecepty || null,
@@ -19473,6 +19512,11 @@ function storeApplyPrimo(p) {
       && ['nic', 'obe', 'vw', 'bmw'].includes(v.stitek) && typeof v.vw === 'boolean' && typeof v.bmw === 'boolean');
   }
   if (p.parkovani && typeof p.parkovani === 'object' && !(state.parkovani && state.parkovani.kdy)) state.parkovani = p.parkovani;
+  if (Array.isArray(p.aquareaZmeny)) {
+    const mame = state.aquareaZmeny || [];
+    state.aquareaZmeny = [...p.aquareaZmeny.filter(z => z && Number.isFinite(z.t) && typeof z.co === 'string' && !mame.some(m => m.t === z.t)), ...mame]
+      .sort((a, b) => a.t - b.t);
+  }
   if (p.vypadkyHlasene && typeof p.vypadkyHlasene === 'object') {
     state.vypadkyHlasene = { ...Object.fromEntries(Object.entries(p.vypadkyHlasene).filter(([, v]) => v && Number.isFinite(v.t))), ...(state.vypadkyHlasene || {}) };
   }

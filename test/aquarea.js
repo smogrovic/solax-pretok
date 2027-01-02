@@ -22,7 +22,7 @@ function build(o = {}) {
     povely.push({ cesta, telo: JSON.parse(opts.body) }); if (o.chyba) throw new Error(o.chyba); return {}; });
   const api = new Function('app', 'requireAuth', 'broadcast', 'addLog', 'pccQueued', 'pccApiFetch', 'pccDevCache', 'state', 'awayActive',
     CODE + '\n; return { pccAquareaFromGroup, aquareaRezim, aquareaTeloRezimu, pccAquareaDetail, aquareaProgramOver, aquareaProgramUsek,'
-      + ' aquareaProgramKroky, runAquareaProgram, aquareaOdchodPlan, aquareaNavratPlan, aquareaKrokyProvest, aquareaProgramVychozi, aquareaPredpovedKorekce, aquareaPrebytekW };')(
+      + ' aquareaProgramKroky, runAquareaProgram, aquareaOdchodPlan, aquareaNavratPlan, aquareaKrokyProvest, aquareaProgramVychozi, aquareaPredpovedKorekce, aquareaPrebytekW, aquareaZmenaZapis };')(
     { post: (c, h) => { routy[c] = h; } },
     (req, res) => { if (!o.zamceno) return true; res.status(401).json({ error: 'zamčeno' }); return false; },
     (u, d) => zpravy.push(u), t => logy.push(t), f => f(), pccApiFetch, pccDevCache, state, () => !!o.pryc);
@@ -272,6 +272,32 @@ function build(o = {}) {
     check('  zamčeno 401', (await z.volej('/api/aquarea/program', { program: V })).kod, 401);
   }
 
+  nadpis('Změny programu do dat k analýze');
+  {
+    const h = build(), T = Date.UTC(2027, 0, 2, 8), M = 60000, z = () => h.state.aquareaZmeny || [], zapis = h.api.aquareaZmenaZapis;
+    const A = { zapnuto: true, predpoved: true, topeni: [{ od: '00:00', posun: 2 }], voda: [{ od: '04:30', teplota: 50 }, { od: '07:00', teplota: null }] };
+    const B = { ...A, topeni: [{ od: '00:00', posun: 0 }] };
+    const C = { ...B, voda: [{ od: '04:30', teplota: 48 }, { od: '11:00', teplota: 55, slunce: '14:00', jenSlunce: true }] };
+    zapis(A, B, T);
+    check('posun topení', z()[0].co, 'změněn program SMGhome: posun topení z „+2 celý den“ na „0 celý den“. Zbytek programu beze změny.');
+    zapis(B, B, T + M);
+    check('uložení beze změny nic', z().length, 1);
+    zapis(B, C, T + 10 * M);
+    check('voda do půl hodiny: jeden zápis od původního', z().length + ' ' + z()[0].co,
+      '1 změněn program SMGhome: posun topení z „+2 celý den“ na „0 celý den“; voda z „4:30 50 °C, 7:00 vyp.“ na „4:30 48 °C, 11:00 55 °C jen ze slunce do 14:00“. Zbytek programu beze změny.');
+    zapis(C, A, T + 15 * M);
+    check('vráceno zpátky: zápis zmizí', z().length, 0);
+    zapis(A, B, T); zapis(B, C, T + 60 * M);
+    check('po hodině druhý zápis', z().length, 2);
+    zapis(C, { ...C, zapnuto: false }, T + 200 * M);
+    check('vypnutí programu', z()[2].co.startsWith('program SMGhome vypnut (platilo: posun topení 0'), true);
+    zapis({ ...C, zapnuto: false }, { ...A, zapnuto: false }, T + 300 * M);
+    check('úprava vypnutého programu nic', z().length, 3);
+    const e = build({ state: { aircon: { aquarea: [] }, aquareaProgram: A } });
+    await e.volej('/api/aquarea/program', { program: C });
+    check('uložení z appky zapíše změnu i do logu', e.state.aquareaZmeny.length + ' ' + e.logy.some(t => /posun topení z .*; voda z /.test(t)), '1 true');
+  }
+
   nadpis('Nejsme doma');
   {
     const h = build();
@@ -303,6 +329,7 @@ function build(o = {}) {
   check('  program po návratu čeká na další úsek (vodu hned nevypne)', /aquareaProgramKlic = aquareaProgramUsek\(state\.aquareaProgram\)\.klic/.test(nav), true);
   check('odchod plánuje čerpadlo', /aquareaOdchodPlan\(aqOd\)[\s\S]{0,200}zkus\('tepelné čerpadlo'/.test(SRC), true);
   check('záloha: program a aquareaPred', SRC.includes("'/api/aquarea/program/restore',") && SRC.includes("'/api/aquarea/program/restore': { program: state.aquareaProgram }") && SRC.includes('aquareaPred: (state.away && state.away.aquareaPred) || null'), true);
+  check('záloha: zapsané změny programu', SRC.includes('aquareaZmeny: state.aquareaZmeny || [],') && SRC.includes('Array.isArray(p.aquareaZmeny)'), true);
   check('seznam zařízení bere u Aquarey detail', /const detail = await pccAquareaDetail\(d\.deviceGuid\);[\s\S]{0,200}pccAquareaFromGroup\(\{ \.\.\.d, \.\.\.\(detail \|\| \{\}\) \}\)/.test(SRC), true);
   konec();
 })();

@@ -8,7 +8,8 @@
 - Uživateli odpovídej česky.
 - **Změny nastavení topení a ohřevu vody** se zapisují do `TOPENI_ZMENY` v `server.js` (jdou s exportem
   `/api/topeni` jako `zmenyNastaveni`). Při analýze nových dat porovnej období před změnou a po ní.
-  Novou změnu, kterou uživatel udělá, připiš na konec seznamu.
+  **Změny programu čerpadla (posun topení, voda, předpověď) zapisuje od 2. 1. 2027 appka sama** (`aquareaZmenaZapis`, `state.aquareaZmeny`, v exportu `auto: true`;
+  uložení do půl hodiny po sobě = jedna změna), ručně je nepřipisovat. Ručně jen to, co appka nevidí: křivka na ovladači, rozdělovač, krb a hosté.
 - **Data k analýze** (Log/Nastavení, `/api/analyza`): jeden balíček se vším, co server sbírá —
   hodinové záznamy domu (`state.topeni.zaznamy`: topení, pokoje, počasí, bojlery, wallbox, bazén,
   síť, pračka + sušička, sauna), denní řady, měsíce, nahřívání sauny a jednotlivá nabíjení auta

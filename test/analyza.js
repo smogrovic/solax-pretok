@@ -14,11 +14,11 @@ function build(odemceno = true) {
     pracky: { pracka: { powerW: 1800, fetchedAt: 'x' } }
   };
   const api = new Function('state', 'app', 'requireAuth', 'spotrebaPayload', 'topeniNavod', 'topeniModel', 'topeniAnalyza',
-    'TOPENI_ZMENY', 'topeniVodaDny', 'topeniTcDny', 'saunaOdhad', 'saunaAnalyza', 'topeniExportZaznamy', 'PRACKY', 'cerstve', 'nabijeniPayload', 'NAB_MAX', 'dumDny', 'pragueTime', 'pragueDateString',
+    'topeniZmeny', 'topeniVodaDny', 'topeniTcDny', 'saunaOdhad', 'saunaAnalyza', 'topeniExportZaznamy', 'PRACKY', 'cerstve', 'nabijeniPayload', 'NAB_MAX', 'dumDny', 'pragueTime', 'pragueDateString',
     CODE + '\n; return { analyzaKratce,analyzaPayload, analyzaNavod, prackyPayload };')(
     state, { get: (c, f) => { routy[c] = f; } }, (req, res) => { if (!odemceno) res.status(401).json({}); return odemceno; },
     () => ({ mesice: [{ m: '2026-11', pracky: 36 }], cenik: { vt: 4 } }), () => ['topení návod'], () => ({ zakladW: 500 }),
-    () => ({ kwhNaK: 2.5 }), [{ d: '2026-12-01', co: 'x' }], () => [{ d: '2026-12-12' }], () => [{ d: '2026-12-12', topeniKwh: 20 }],
+    () => ({ kwhNaK: 2.5 }), () => [{ d: '2026-12-01', co: 'x' }], () => [{ d: '2026-12-12' }], () => [{ d: '2026-12-12', topeniKwh: 20 }],
     () => ({ model: { tau: 118 } }), () => ({ prumer: { pocet: 3 } }), () => [{ t: 0, dumW: 2000, prackyW: 0 }],
     { pracka: {}, susicka: {} }, at => at === 'x', n => ({ cenik: { nt: 3 }, nabijeni: [{ kwh: n }] }), 600, () => [{ d: '2026-12-12', zbytekKwh: 21 }],
     t => ({ hour: new Date(t + 3600000).getUTCHours(), minute: new Date(t).getUTCMinutes() }), t => new Date(t + 3600000).toISOString().slice(0, 10));

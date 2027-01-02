@@ -17,7 +17,7 @@ function build(now) {
   const realNow = Date.now;
   const api = new Function('state', 'broadcast', 'app', 'requireAuth', 'SENSOR_SILENCE_LOG_MS', 'DATA_MAX_AGE_MS',
     CODE + '\n; return { topeniOdhadW, topeniVzorek, topeniUzavri, topeniSouhrn, topeniPayload, topeniObnov, topeniBeziciObnov,'
-         + ' topeniNavod, topeniTcDny, topeniZaklad, topeniAnalyza, topeniExportZaznamy, topeniModel, TOPENI_ZMENY, topeniVodaVzorek, topeniVodaDny, topeniCop, topeniCopSouhrn, topeniPorovnani, TOPENI_ZAKLAD_W, TOPENI_VARENI_W, TOPENI_MIN_VZORKU, TOPENI_DNU };'
+         + ' topeniNavod, topeniTcDny, topeniZaklad, topeniAnalyza, topeniExportZaznamy, topeniModel, TOPENI_ZMENY, topeniZmeny, topeniVodaVzorek, topeniVodaDny, topeniCop, topeniCopSouhrn, topeniPorovnani, TOPENI_ZAKLAD_W, TOPENI_VARENI_W, TOPENI_MIN_VZORKU, TOPENI_DNU };'
   )(state, (u, d) => zpravy.push({ u, d }), { get: (c, f) => { routy[c] = f; } }, () => true,
     6 * HOD, 10 * 60000);
   return { state, zpravy, api, routy, realNow };
@@ -315,11 +315,14 @@ nadpis('4) Napojení');
   check('do appky jde souhrn', /topeni: topeniProStream\(\),/.test(SRC), true);
   check('ukládá se do vlastního klíče', /storeTopeniUloz\(\)/.test(SRC) && /:topeni`/.test(SRC), true);
   check('po startu se načte', /await storeTopeniNacti\(\)/.test(SRC), true);
-  check('návod jde v odpovědi první, se změnami nastavení a vodou po dnech', /res\.json\(\{ navod: topeniNavod\(\), model: topeniModel\(\), analyza: topeniAnalyza\(\), zmenyNastaveni: TOPENI_ZMENY, program: state\.aquareaProgram \|\| null, vodaDny: topeniVodaDny\(\), tcDny: topeniTcDny\(\), zaznamy: topeniExportZaznamy\(\)/.test(SRC), true);
+  check('návod jde v odpovědi první, se změnami nastavení a vodou po dnech', /res\.json\(\{ navod: topeniNavod\(\), model: topeniModel\(\), analyza: topeniAnalyza\(\), zmenyNastaveni: topeniZmeny\(\), program: state\.aquareaProgram \|\| null, vodaDny: topeniVodaDny\(\), tcDny: topeniTcDny\(\), zaznamy: topeniExportZaznamy\(\)/.test(SRC), true);
   check('voda po dnech se ukládá s topením', /storeEncode\(\{ at: Date\.now\(\), zaznamy: z, voda: state\.topeni\.voda \|\| \[\], auta: state\.auta \|\| null, dum5: state\.dum5 \|\| \[\] \}\)/.test(SRC), true);
   const { api: az } = build();
   check('změny nastavení: datum a popis, seřazené', az.TOPENI_ZMENY.length > 0 && az.TOPENI_ZMENY.every((x, i, a) => /^\d{4}-\d{2}-\d{2}$/.test(x.d) && x.co.length > 10 && (!i || a[i - 1].d <= x.d)), true);
   check('  jednorázová událost (krb) nemá porovnání před/po', az.TOPENI_ZMENY.some(x => x.udalost) && !az.topeniPorovnani(Date.UTC(2026, 11, 20, 12)).some(p => az.TOPENI_ZMENY.some(x => x.udalost && x.d === p.d)), true);
+  const sam = build(); sam.state.aquareaZmeny = [{ t: Date.UTC(2027, 0, 5, 8, 5), co: 'změněn program', pred: {} }];
+  check('  změna zapsaná appkou jde do seznamu i do porovnání', JSON.stringify(sam.api.topeniZmeny().slice(-1)[0]) + ' ' + sam.api.topeniPorovnani(Date.UTC(2027, 0, 9)).slice(-1)[0].d,
+    '{"d":"2027-01-05","co":"V 9:05 změněn program","auto":true} 2027-01-05');
   check('  návod o nich ví', az.topeniNavod().some(t => t.startsWith('ZMĚNY NASTAVENÍ') && t.includes('zmenyNastaveni')), true);
   check('  návod popisuje min/max nádrže', az.topeniNavod().some(t => t.includes('tcNadrzMin / tcNadrzMax')), true);
   check('celá řada jen přes zámek', /app\.get\('\/api\/topeni', \(req, res\) => \{\s*if \(!requireAuth/.test(SRC), true);
