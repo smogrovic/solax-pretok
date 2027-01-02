@@ -95,7 +95,7 @@ function build(f, { prihlasen = true, odemceno = true, env = {} } = {}) {
 // Falešný web Rohlíku (neveřejné rozhraní): přihlášení e-mailem → cookie, hledání, košík
 const EMAIL = 'jana.test@example.cz', HESLO = 'Heslo-Tajne-987';
 function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vyprsiPo = 0, spatneHeslo = false, kosikChyba = false, neuklada = false, bezCookie = false,
-    produkty = null, detaily = null, vyprodane = [], staraRelace = false, hledani = null, karty = null, ceny = null } = {}) {
+    produkty = null, detaily = null, vyprodane = [], staraRelace = false, hledani = null, karty = null, ceny = null, hledaniVerejne = false, kontrola = false } = {}) {
   const log = [];
   const kosik = {};
   const zar = { schvaleno: false };
@@ -111,6 +111,7 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
     if (html) return odpovez(403, '<html><title>Just a moment...</title>cloudflare</html>', 'text/html');
     if (u.pathname === '/services/frontend-service/login') {
       const t = JSON.parse(opts.body);
+      if (kontrola) return odpovez(403, { status: 403, messages: [{ content: 'Bezpečnostní kontrolu se nepodařilo dokončit. Zkuste to prosím znovu.' }] });
       if (staraRelace && /PHPSESSIONID=stara/.test(opts.headers.Cookie || '')) return odpovez(401, { status: 401, messages: [{ content: 'Relace vypršela' }] });
       if (spatneHeslo || t.email !== EMAIL || t.password !== HESLO) {
         return odpovez(401, { status: 401, messages: [{ content: 'Neplatný e-mail ' + t.email + ' nebo heslo ' + t.password }] });
@@ -123,7 +124,8 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
       prihlaseni++;
       return odpovez(200, { status: 200, data: { user: { id: 1 } } }, 'application/json', bezCookie ? null : `PHPSESSIONID=sez${prihlaseni}; Path=/; HttpOnly`);
     }
-    if (!new RegExp('(^|; )PHPSESSIONID=sez' + prihlaseni + '(;|$)').test(opts.headers.Cookie || '')) return odpovez(401, { status: 401 });
+    if (!(hledaniVerejne && /search-metadata/.test(u.pathname)) && !new RegExp('(^|; )PHPSESSIONID=sez' + prihlaseni + '(;|$)').test(opts.headers.Cookie || '')) return odpovez(401, { status: 401 });
+    if (u.pathname === '/api/v3/orders/delivered') return odpovez(200, [{ id: 1 }]);
     volani++;
     if (vyprsiPo && volani === vyprsiPo) { prihlaseni += 100; return odpovez(401, { status: 401 }); }
     if (u.pathname === '/services/frontend-service/search-metadata') {
@@ -405,11 +407,11 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     check('hledání vrátí výrobky', r.kod + ' ' + (r.out.vyrobky || []).length, '200 2');
     check('  s cenou z price.full', JSON.stringify(r.out.vyrobky[0]),
       JSON.stringify({ productId: 1349777, nazev: 'Kunín Mléko polotučné 1,5%', cena: 24.9, jednotka: '1 l', obrazek: 'https://cdn.rohlik.cz/1.jpg' }));
-    check('nejdřív přihlášení, pak hledání', f.log.map(x => x.metoda + ' ' + x.cesta).join(','),
-      'POST /services/frontend-service/login,GET /services/frontend-service/search-metadata');
-    check('  e-mail bez uvozovek a mezer, heslo', f.log[0].telo.email + ' ' + f.log[0].telo.password, EMAIL + ' ' + HESLO);
-    check('  cookie z přihlášení jde dál', f.log[1].hlavicky.Cookie, 'PHPSESSIONID=sez1');
-    check('  hledaný text', f.log[1].query.search, 'mléko');
+    check('hledání napřed bez přihlášení, pak s ním', f.log.map(x => x.metoda + ' ' + x.cesta).join(','),
+      'GET /services/frontend-service/search-metadata,POST /services/frontend-service/login,GET /services/frontend-service/search-metadata');
+    check('  e-mail bez uvozovek a mezer, heslo', f.log[1].telo.email + ' ' + f.log[1].telo.password, EMAIL + ' ' + HESLO);
+    check('  cookie z přihlášení jde dál', f.log[2].hlavicky.Cookie, 'PHPSESSIONID=sez1');
+    check('  hledaný text', f.log[2].query.search, 'mléko');
     await h.volej('GET /api/rohlik/hledat', { query: { q: 'mléko', od: '6' } });
     const posl = f.log.filter(x => /search-metadata/.test(x.cesta)).slice(-1)[0];
     check('  další stránka přes offset', posl.query.offset + ' ' + posl.query.limit, '6 10');
@@ -517,6 +519,27 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     check('opravdu nic: prázdný seznam', e.kod + ' ' + e.out.vyrobky.length, '200 0');
   }
   {
+    // Rohlík chce u přihlášení bezpečnostní kontrolu: hledání jde dál, košík řekne důvod
+    const env = { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO };
+    const f = falesnyWeb({ hledaniVerejne: true, kontrola: true });
+    const h = build(f, { prihlasen: false, env });
+    h.state.rohlikWebCookies = { zarizeni: 'Z1' };
+    const r = await h.volej('GET /api/rohlik/hledat', { query: { q: 'panko' } });
+    check('hledání jde bez přihlášení', r.kod + ' ' + r.out.vyrobky.length + ' ' + f.log.filter(x => /login/.test(x.cesta)).length, '200 2 0');
+    const k = await h.volej('POST /api/rohlik/kosik', { body: { polozky: [{ nazev: 'x', productId: 1, mnozstvi: 1 }] } });
+    check('  košík: důvod od Rohlíku, jediný pokus o přihlášení', k.out.error + ' ' + f.log.filter(x => /login/.test(x.cesta)).length,
+      'Rohlík (přihlášení): HTTP 403 — Bezpečnostní kontrolu se nepodařilo dokončit. Zkuste to prosím znovu. 1');
+    // Po nasazení: uložené přihlášení pořád platí → znovu se nepřihlašuje
+    const f2 = falesnyWeb();
+    const a = build(f2, { prihlasen: false, env });
+    const pol = { body: { polozky: [{ nazev: 'x', productId: 1, mnozstvi: 1 }] } };
+    await a.volej('POST /api/rohlik/kosik', pol);
+    const b = build(f2, { prihlasen: false, env });
+    b.api.rohlikWebCookiesObnov({ ...a.state.rohlikWebCookies });
+    const rb = await b.volej('POST /api/rohlik/kosik', pol);
+    check('po restartu platí uložené přihlášení', rb.kod + ' ' + f2.log.filter(x => /login/.test(x.cesta)).length, '200 1');
+  }
+  {
     // Vypršelé přihlášení: jednou se přihlásí znovu a zkusí to zase
     const f = falesnyWeb({ vyprsiPo: 2 });
     const h = build(f, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
@@ -535,7 +558,7 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     const h2 = build(f2, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
     h2.state.rohlikWebCookies = { zarizeni: 'Z1' };
     await Promise.all(['a', 'b'].map(q => h2.volej('GET /api/rohlik/hledat', { query: { q } })));
-    check('  odmítne i to: nejvýš dva pokusy, cookie zařízení zůstane', f2.log.length + ' ' + JSON.stringify(h2.state.rohlikWebCookies), '2 {"zarizeni":"Z1"}');
+    check('  odmítne i to: nejvýš dva pokusy, cookie zařízení zůstane', f2.log.filter(x => /login/.test(x.cesta)).length + ' ' + JSON.stringify(h2.state.rohlikWebCookies), '2 {"zarizeni":"Z1"}');
   }
   {
     const f = falesnyWeb({ spatneHeslo: true });

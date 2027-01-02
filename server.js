@@ -21332,7 +21332,8 @@ async function rohlikWebLoginJednou() {
   const jeOdmitnuto = x => x.status === 401 || (x.status === 403 && !/html/i.test(x.typ))
     || !!(x.j && (x.j.status === 401 || x.j.status === 403));
   let r = await posli();
-  if (jeOdmitnuto(r) && Object.keys(state.rohlikWebCookies).length) {
+  const je401 = r.status === 401 || !!(r.j && r.j.status === 401);   // 403 = bezpečnostní kontrola, tu další pokus jen zhorší
+  if (je401 && Object.keys(state.rohlikWebCookies).length) {
     // Může vadit stará relace, ne heslo → jednou načisto; když to nepomůže, cookies
     // (schválené zařízení) se vrátí
     const stare = { ...state.rohlikWebCookies };
@@ -21366,11 +21367,27 @@ async function rohlikWebLoginJednou() {
   rohlikWebPrihlasen = true;
   rohlikOdmitnuto = null;
   if (typeof problemOk === 'function') problemOk('rohlik-prihlaseni');
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();   // ať přihlášení přežije nasazení
+}
+
+// Po startu serveru: platí ještě přihlášení uložené v cookies? Dosavadní objednávky vidí
+// jen přihlášený. Každé nové přihlášení totiž může skončit na bezpečnostní kontrole
+// Rohlíku (403, 2. 1. 2027), kterou server neudělá — proto se přihlašuje co nejmíň.
+async function rohlikWebRelacePlati() {
+  if (!Object.keys(state.rohlikWebCookies).length) return false;
+  try {
+    const r = await rohlikWebFetch('/api/v3/orders/delivered?offset=0&limit=1');
+    const d = r.j && (Array.isArray(r.j) ? r.j : r.j.data);
+    return r.status === 200 && Array.isArray(d) && d.length > 0;
+  } catch { return false; }
 }
 
 // Volání s přihlášením; vypršelé přihlášení (401/403) se jednou obnoví
 async function rohlikWeb(cesta, opts) {
-  if (!rohlikWebPrihlasen) await rohlikWebLogin();
+  if (!rohlikWebPrihlasen) {
+    if (await rohlikWebRelacePlati()) rohlikWebPrihlasen = true;
+    else await rohlikWebLogin();
+  }
   let r = await rohlikWebFetch(cesta, opts);
   if (r.status === 401 || (r.status === 403 && !/html/i.test(r.typ))) {
     await rohlikWebLogin();
@@ -21383,7 +21400,9 @@ async function rohlikWebHledej(dotaz, { od = 0, pocet = 8 } = {}) {
   const q = new URLSearchParams({ search: dotaz, offset: String(od), limit: String(Math.max(pocet, 10)), companyId: '1',
     filterData: JSON.stringify({ filters: [] }), canCorrect: 'true' });
   const api = '/services/frontend-service/search-metadata';
-  const r = await rohlikWeb(api + '?' + q.toString());
+  // Nabídka je veřejná, hledá se bez přihlášení; přihlásí se, jen když o to Rohlík řekne
+  let r = await rohlikWebFetch(api + '?' + q.toString());
+  if (r.status === 401 || (r.j && r.j.status === 401)) r = await rohlikWeb(api + '?' + q.toString());
   const zapis = (zprava, x = r, kde = api) => {
     if (typeof problem === 'function') problem('rohlik-hledani', { zdroj: 'Rohlík', zprava, api: 'GET ' + kde, http: x.status, odpoved: rohlikTajne(String(x.text || '')) });
   };
@@ -21458,7 +21477,7 @@ async function rohlikWebDetaily(ids, zapis) {
 async function rohlikWebFotky(vyrobky) {
   try {
     const q = vyrobky.map(v => 'products=' + encodeURIComponent(v.productId)).join('&');
-    const r = await rohlikWeb('/api/v1/products?' + q);
+    const r = await rohlikWebFetch('/api/v1/products?' + q);
     const detaily = r.status < 300 && r.j ? rohlikVyrobky({ structuredContent: r.j }) : [];
     for (const v of vyrobky) {
       const d = detaily.find(y => String(y.productId) === String(v.productId));

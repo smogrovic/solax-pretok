@@ -253,6 +253,7 @@
   - *Zdraví zařízení* (`zdraviZarizeni`, `/api/zdravi`, Log/Nastavení): nové zařízení nebo most přidat i sem.
 - **Server upravovat jen nástrojem Edit, ne z Bashe:** pojistka soukromí odmítá příkazy, které jeho soubor jmenují. Neobcházet ji (ani přes `ser*.js`).
 - **Rohlík – přihlášení** (2. 1. 2027, `rohlikWebLogin`): hláška „špatné heslo“ byla u každého 401/403, teď appka ukáže skutečnou odpověď Rohlíku (i v Logu problémů, `rohlik-prihlaseni`).
-  Odmítnutí se jednou zkusí bez starých cookies, pak je 2 min klid (na pozadí 6 h), ať Rohlík účet nezablokuje.
+  Důvod byl HTTP 403 „Bezpečnostní kontrolu se nepodařilo dokončit“ (snímek uživatele), ne heslo; kontrolu neobcházet. Proto se hledá bez přihlášení, košík se přihlašuje, jen když uložená relace neplatí
+  (`rohlikWebRelacePlati`), a pokud to nestačí, zbývá oficiální MCP s OAuth. Odmítnutí 401 se jednou zkusí bez starých cookies, pak je 2 min klid (na pozadí 6 h), ať Rohlík účet nezablokuje.
 - **Rohlík – hledání** (2. 1. 2027, `rohlikWebHledej`): když odpověď nese jen čísla výrobků, názvy a ceny se dočtou z `/api/v1/products/card` (`rohlikWebDetaily`). Prázdné nebo nečitelné hledání je
   s ukázkou odpovědi v Logu problémů (`rohlik-hledani`); skutečnou odpověď Rohlíku odsud nevidíme (síť ho blokuje), ověřit podle něj.
