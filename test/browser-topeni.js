@@ -113,19 +113,6 @@ setTimeout(async () => {
   check('pračky: nejnovější nahoře, součet a rozpad', pr[0].includes('3,3 kWh') && pr[0].includes('pračka 0,9 kWh · sušička 2,4 kWh'), true);
   check('  teď', /pračka 1900 W, sušička –/.test(document.getElementById('prackyPozn').textContent), true);
 
-  // Kopírování: celý balíček se stahuje až teď, se zámkem
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async t => { schranka = t; } }, configurable: true });
-  await analyzaZkopiruj();
-  check('stáhne celý balíček', dotazy.length && dotazy[0].url, '/api/analyza');
-  check('  s tokenem', 'X-Auth-Token' in dotazy[0].init.headers, true);
-  check('  do schránky JSON', JSON.parse(schranka).zaznamy[0].dumW, 2000);
-  check('  stav', /zkopírováno/.test(document.getElementById('analyzaStav').textContent), true);
-
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => { throw new Error('ne'); } }, configurable: true });
-  await analyzaZkopiruj();
-  const zal = document.getElementById('analyzaZaloha');
-  check('bez schránky text k označení', !zal.hidden && /dumW/.test(zal.value), true);
-
   // Safari: schránka se musí zavolat hned v kliknutí, text dorazí po stažení
   let poradi = [], item = null;
   Object.defineProperty(navigator, 'clipboard', { value: {
@@ -133,26 +120,26 @@ setTimeout(async () => {
     writeText: async () => { throw new Error('po fetch už ne'); } }, configurable: true });
   const puvodniFetch = window.fetch;
   window.fetch = async (url, init) => { poradi.push('fetch'); return puvodniFetch(url, init); };
-  zal.hidden = true;
-  await analyzaZkopiruj();
+  const sch = await doSchranky(async () => JSON.stringify(await (await fetch('/api/x')).json()));
   check('schránka zavolaná dřív než stažení', poradi.join(' → '), 'schránka → fetch');
   const blob = item && await item.getType('text/plain');
   check('  do schránky celá řada', blob ? JSON.parse(await blob.text()).zaznamy[0].dumW : null, 2000);
-  check('  zkopírováno, nic se neoznačuje', /zkopírováno/.test(document.getElementById('analyzaStav').textContent) + ' ' + zal.hidden, 'true true');
+  check('  povedlo se', sch.ok, true);
   window.fetch = puvodniFetch;
 
-  // Úplná data jen jako soubor
-  let jmeno = '', vseUrl = '';
+  // Data jen jako soubor
+  let jmeno = '', vseUrl = '', tok = false;
   const klik = HTMLAnchorElement.prototype.click, fetch0 = window.fetch;
   HTMLAnchorElement.prototype.click = function () { jmeno = this.download; };
-  window.fetch = async u => { vseUrl = u; return new Response('{}'); };
+  window.fetch = async (u, i) => { vseUrl = u; tok = 'X-Auth-Token' in i.headers; return new Response('{}'); };
   await analyzaSoubor();
+  check('  s tokenem, stav', tok + ' ' + /staženo/.test(document.getElementById('analyzaSouborStav').textContent), 'true true');
+  check('  jediné tlačítko, kopírování zrušené', [...karta.querySelectorAll('button')].filter(b => /Zkopírovat|Stáhnout/.test(b.textContent)).length, 1);
+  window.fetch = async () => new Response('', { status: 500 });
+  await analyzaSoubor();
+  check('  chyba serveru se řekne', document.getElementById('analyzaSouborStav').textContent, 'nestáhlo se');
   HTMLAnchorElement.prototype.click = klik; window.fetch = fetch0;
-  check('úplná data jako soubor', vseUrl + ' ' + jmeno.replace(/[0-9]/g, '9'), '/api/analyza?vse=1 smghome-data-9999-99-99.json');
-
-  odpoved = { status: 500, data: {} };
-  await analyzaZkopiruj();
-  check('chyba serveru se řekne', document.getElementById('analyzaStav').textContent, 'nestáhlo se');
+  check('data jako soubor', vseUrl + ' ' + jmeno.replace(/[0-9]/g, '9'), '/api/analyza smghome-data-9999-99-99.json');
  } catch (e) { R.push('CHYBA  výjimka: ' + e.message + ' @ ' + (e.stack || '').split('\\n')[1]); }
 
   const chyb = R.filter(r => r.startsWith('CHYBA')).length;

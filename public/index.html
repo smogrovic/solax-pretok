@@ -4917,10 +4917,8 @@
            bojlery, wallbox, bazén, síť, pračka + sušička). Hlavní je topení a sauna. -->
       <button class="ne-zuzka sbal-btn jen-full" data-sbal="analyza" type="button" aria-expanded="false">Data k analýze<i>▾</i></button>
       <div class="ne-zuzka card stats-card jen-full" id="analyzaKarta" data-sbal-obsah="analyza">
-        <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až dva roky zpátky). Zkopírují se zkrácená data i s návodem pro AI, vejdou se do zprávy Claudovi. Úplná data pošli jen jako soubor v příloze.</div>
-        <button class="sbal-btn" id="analyzaKopirBtn" type="button">Zkopírovat data k analýze<i id="analyzaStav">▾</i></button>
-        <button class="sbal-btn" id="analyzaSouborBtn" type="button">Stáhnout úplná data (soubor)<i id="analyzaSouborStav">▾</i></button>
-        <textarea class="diag-zaloha" id="analyzaZaloha" readonly hidden></textarea>
+        <div class="rezim-hint">Server sbírá data sám (hodinové záznamy až dva roky zpátky). Soubor je i s návodem pro AI, pošli ho Claudovi v příloze.</div>
+        <button class="sbal-btn" id="analyzaSouborBtn" type="button">Stáhnout data (soubor)<i id="analyzaSouborStav">▾</i></button>
 
         <div class="graph-title">Topení a teplota v domě</div>
         <div class="topeni-analyza" id="topeniAnalyza" hidden></div>
@@ -13099,47 +13097,11 @@ function renderTopeni() {
 // ---------- Data k analýze (Log/Nastavení) ----------
 // Celý balíček (topení, sauna, pokoje, bojlery, wallbox, bazén, síť, pračka + sušička)
 // se stáhne až tlačítkem — stovky kilobajtů se netahají při každém připojení.
-const analyzaKopirBtnEl = document.getElementById('analyzaKopirBtn');
-const analyzaStavEl = document.getElementById('analyzaStav');
-const analyzaZalohaEl = document.getElementById('analyzaZaloha');
-async function analyzaZkopiruj() {
-  if (!analyzaKopirBtnEl) return;
-  if (analyzaStavEl) analyzaStavEl.textContent = 'stahuji…';
-  // Schránka se zavolá hned v kliknutí a celá data do ní dotečou po stažení
-  let zamceno = false, vysledek;
-  try {
-    vysledek = await doSchranky(async () => {
-      const r = await fetch('/api/analyza', { headers: { 'X-Auth-Token': authToken } });
-      if (r.status === 401) { zamceno = true; throw new Error('zamčeno'); }
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      return JSON.stringify(await r.json());
-    });
-  } catch {
-    if (zamceno) setLocked(true);
-    if (analyzaStavEl) analyzaStavEl.textContent = zamceno ? 'zamčeno' : 'nestáhlo se';
-    return;
-  }
-  const { text, ok } = vysledek;
-  const kb = Math.max(1, Math.round(text.length / 1024));
-  // Jen když schránka nejde vůbec — pak aspoň text k ručnímu označení
-  if (ok) {
-    if (analyzaZalohaEl) analyzaZalohaEl.hidden = true;
-    if (analyzaStavEl) analyzaStavEl.textContent = `zkopírováno, ${kb} kB`;
-  } else if (analyzaZalohaEl) {
-    analyzaZalohaEl.hidden = false;
-    analyzaZalohaEl.value = text;
-    analyzaZalohaEl.focus();
-    analyzaZalohaEl.select();
-    if (analyzaStavEl) analyzaStavEl.textContent = 'označ a zkopíruj';
-  }
-}
-if (analyzaKopirBtnEl) analyzaKopirBtnEl.addEventListener('click', analyzaZkopiruj);
-// Úplná data (přes milion znaků) jen jako soubor — do textu zprávy se nevejdou
 async function analyzaSoubor() {
   const st = document.getElementById('analyzaSouborStav');
   st.textContent = 'stahuji…';
   try {
-    const r = await fetch('/api/analyza?vse=1', { headers: { 'X-Auth-Token': authToken } });
+    const r = await fetch('/api/analyza', { headers: { 'X-Auth-Token': authToken } });
     if (r.status === 401) { setLocked(true); st.textContent = 'zamčeno'; return; }
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const blob = await r.blob();
@@ -13149,7 +13111,7 @@ async function analyzaSoubor() {
 }
 document.getElementById('analyzaSouborBtn').addEventListener('click', analyzaSoubor);
 
-// Kamery: naučené snímky do schránky (stejný postup jako data k analýze)
+// Kamery: naučené snímky do schránky (schránka se volá hned v kliknutí, viz doSchranky)
 async function kamUceniZkopiruj() {
   const stavEl = document.getElementById('kamUceniStav');
   const textEl = document.getElementById('kamUceniText');
