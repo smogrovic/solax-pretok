@@ -256,6 +256,8 @@
   Důvod byl HTTP 403 „Bezpečnostní kontrolu se nepodařilo dokončit“ (snímek uživatele), ne heslo; kontrolu neobcházet. Proto se hledá bez přihlášení, košík se přihlašuje, jen když uložená relace neplatí
   (`rohlikWebRelacePlati`), a pokud to nestačí, zbývá oficiální MCP s OAuth. Odmítnutí 401 se jednou zkusí bez starých cookies, pak je 2 min klid (na pozadí 6 h), ať Rohlík účet nezablokuje.
   **OAuth u Rohlíku naši appku nepustí** (ověřeno 2. 1. 2027 i s čerstvou registrací: „OAuth 2.0 Parameter: client_id“), znovu nezkoušet ani nenabízet; za jinou aplikaci se nevydávat.
-  Když web přihlášení odmítne, průvodce nabídne „Kopírovat pro Claude“ (seznam s čísly výrobků pro Claude s konektorem `https://mcp.rohlik.cz/mcp`).
+  **Košík má tři cesty** (`rohlikDoKosiku`, přání uživatele 2. 1. 2027: musí to jít z appky i manželce na jedno klepnutí): 1) oficiální MCP server s e-mailem a heslem v hlavičkách `rhl-email` / `rhl-pass`
+  (Rohlík ho na své stránce vede jako „legacy“; jestli ho ještě bere, ukáže Log problémů `rohlik-mcp`), 2) web Rohlíku, 3) úloha „Košík na Rohlíku“ v Claude (`rohlikUlohaSpust`, zadání `rohlik/UKOL.md`,
+  env `ROHLIK_ULOHA_URL` a `ROHLIK_ULOHA_KLIC`; výsledek hlásí na `/api/rohlik/uloha` a přijde jako upozornění). Dál se jde, jen když je jisté, že se nic nepřidalo. Bez úlohy zbývá „Kopírovat pro Claude“.
 - **Rohlík – hledání** (2. 1. 2027, `rohlikWebHledej`): když odpověď nese jen čísla výrobků, názvy a ceny se dočtou z `/api/v1/products/card` (`rohlikWebDetaily`). Prázdné nebo nečitelné hledání je
   s ukázkou odpovědi v Logu problémů (`rohlik-hledani`); skutečnou odpověď Rohlíku odsud nevidíme (síť ho blokuje), ověřit podle něj.

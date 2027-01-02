@@ -243,7 +243,14 @@ setTimeout(async () => {
     document.getElementById('pruvodceKopie').click();
     await pockej(20);
     check('  kopie pro Claude: množství, název, číslo, nic neobjednávat', /Nic neobjednávej/.test(kopie) && /- \\d+× Chléb Šumava \\(číslo výrobku 55\\)/.test(kopie), true);
-    document.getElementById('pruvodceZavrit').click();
+    // S úlohou v Claude: okno se zavře a tlačítko čeká na výsledek
+    odpoved = (url, telo) => url === '/api/rohlik/kosik' ? { ok: true, uloha: true, rohlik: { enabled: true, prihlaseno: true, uloha: { stav: 'bezi', od: Date.now(), pocet: 1 } } } : puvodni(url, telo);
+    await pruvodcePridej();
+    const kb = document.getElementById('rohlikKosikBtn');
+    check('košík plní Claude: okno zavřené, tlačítko čeká', document.getElementById('pruvodceOkno').hidden + ' ' + kb.disabled + ' ' + kb.textContent, 'true true 🛒 Plním košík…');
+    rohlikData = { enabled: true, prihlaseno: true };
+    renderNakup();
+    check('  po výsledku zase jde', kb.disabled + ' ' + kb.textContent, 'false 🛒 Poslat na Rohlík.cz');
     odpoved = puvodni;
   }
   check('staré „S výběrem" a „Jako naposled" pryč', !!document.getElementById('rohlikBtn') + ' ' + !!document.getElementById('rohlikNaposledBtn'), 'false false');

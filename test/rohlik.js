@@ -12,7 +12,7 @@ const ACCESS = 'ACCESS-tok-123456', REFRESH = 'REFRESH-tok-654321';
 
 // Falešný Rohlík: MCP server (chce Bearer token) + OAuth server (metadata,
 // registrace klienta, token). `nastroje` = co vrací tools/list.
-function falesny({ nastroje, hledani, kosik, sse = false, odmitni = null, vyprsi = false, platny = ACCESS } = {}) {
+function falesny({ nastroje, hledani, kosik, sse = false, odmitni = null, vyprsi = false, platny = ACCESS, hlavicky = false } = {}) {
   const log = [];
   let sezeni = 0;
   const st = { platny };
@@ -51,6 +51,7 @@ function falesny({ nastroje, hledani, kosik, sse = false, odmitni = null, vyprsi
     }
     const telo = JSON.parse(opts.body);
     log.push({ url: u, hlavicky: opts.headers, telo });
+    if (hlavicky && opts.headers['rhl-email'] === EMAIL && opts.headers['rhl-pass'] === HESLO) opts = { ...opts, headers: { ...opts.headers, Authorization: 'Bearer ' + st.platny } };
     if (odmitni) return odpovez(odmitni.status, odmitni.telo, odmitni.hlavicky || {});
     if (opts.headers.Authorization !== 'Bearer ' + st.platny) {
       return odpovez(401, { error: 'invalid_token' }, { 'www-authenticate': 'Bearer error="invalid_token"' });
@@ -78,7 +79,7 @@ function build(f, { prihlasen = true, odemceno = true, env = {} } = {}) {
   const api = new Function('state', 'app', 'requireAuth', 'broadcast', 'fetch', 'process', 'crypto',
     CODE + '\n; return { rohlikHledej, rohlikDoKosiku, rohlikVyrobky, rohlikPrectiOdpoved, rohlikKlic, rohlikZapamatuj,'
          + ' rohlikVyberObnov, rohlikArgKosik, rohlikArgHledani, ROHLIK_VYBER_MAX, rohlikPayload, rohlikOauthStart,'
-         + ' rohlikOauthZpet, rohlikOauthObnov, rohlikPrihlaseni, rohlikDiag, rohlikWebCookiesObnov, rohlikNauc, rohlikNaucenoVyres };'
+         + ' rohlikOauthZpet, rohlikOauthObnov, rohlikPrihlaseni, rohlikDiag, rohlikWebCookiesObnov, rohlikNauc, rohlikNaucenoVyres, rohlikUlohaHlidej };'
   )(state, { get: (c, h) => { routy['GET ' + c] = h; }, post: (c, h) => { routy['POST ' + c] = h; } },
     (req, res) => { if (odemceno) return true; res.status(401).json({ error: 'zamčeno' }); return false; },
     (u, d) => zpravy.push({ u, d }), f.fetch, { env }, require('crypto'));
@@ -95,7 +96,7 @@ function build(f, { prihlasen = true, odemceno = true, env = {} } = {}) {
 // Falešný web Rohlíku (neveřejné rozhraní): přihlášení e-mailem → cookie, hledání, košík
 const EMAIL = 'jana.test@example.cz', HESLO = 'Heslo-Tajne-987';
 function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vyprsiPo = 0, spatneHeslo = false, kosikChyba = false, neuklada = false, bezCookie = false,
-    produkty = null, detaily = null, vyprodane = [], staraRelace = false, hledani = null, karty = null, ceny = null, hledaniVerejne = false, kontrola = false } = {}) {
+    produkty = null, detaily = null, vyprodane = [], staraRelace = false, hledani = null, karty = null, ceny = null, hledaniVerejne = false, kontrola = false, kontrolaPo = 0, uloha = null } = {}) {
   const log = [];
   const kosik = {};
   const zar = { schvaleno: false };
@@ -107,11 +108,12 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
   });
   const fetch = async (url, opts = {}) => {
     const u = new URL(String(url));
+    if (u.hostname === 'api.anthropic.com') { log.push({ cesta: 'FIRE', hlavicky: opts.headers, telo: JSON.parse(opts.body) }); return odpovez(uloha, { type: 'routine_fire' }); }
     log.push({ cesta: u.pathname, query: Object.fromEntries(u.searchParams), metoda: opts.method || 'GET', hlavicky: opts.headers, telo: opts.body ? JSON.parse(opts.body) : null });
     if (html) return odpovez(403, '<html><title>Just a moment...</title>cloudflare</html>', 'text/html');
     if (u.pathname === '/services/frontend-service/login') {
       const t = JSON.parse(opts.body);
-      if (kontrola) return odpovez(403, { status: 403, messages: [{ content: 'Bezpečnostní kontrolu se nepodařilo dokončit. Zkuste to prosím znovu.' }] });
+      if (kontrola || (kontrolaPo && prihlaseni >= 1)) return odpovez(403, { status: 403, messages: [{ content: 'Bezpečnostní kontrolu se nepodařilo dokončit. Zkuste to prosím znovu.' }] });
       if (staraRelace && /PHPSESSIONID=stara/.test(opts.headers.Cookie || '')) return odpovez(401, { status: 401, messages: [{ content: 'Relace vypršela' }] });
       if (spatneHeslo || t.email !== EMAIL || t.password !== HESLO) {
         return odpovez(401, { status: 401, messages: [{ content: 'Neplatný e-mail ' + t.email + ' nebo heslo ' + t.password }] });
@@ -127,6 +129,7 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
     if (!(hledaniVerejne && /search-metadata/.test(u.pathname)) && !new RegExp('(^|; )PHPSESSIONID=sez' + prihlaseni + '(;|$)').test(opts.headers.Cookie || '')) return odpovez(401, { status: 401 });
     if (u.pathname === '/api/v3/orders/delivered') return odpovez(200, [{ id: 1 }]);
     volani++;
+    if (kontrolaPo && volani > kontrolaPo) return odpovez(401, { status: 401 });
     if (vyprsiPo && volani === vyprsiPo) { prihlaseni += 100; return odpovez(401, { status: 401 }); }
     if (u.pathname === '/services/frontend-service/search-metadata') {
       if (hledani) return odpovez(200, hledani);
@@ -640,6 +643,67 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     v.state.nakup.push({ id: 'n_v0000003', text: 'Vejce', t: 1 });
     const r2 = await v.volej('POST /api/rohlik/kosik', { body: { polozky: [{ nakupId: 'n_v0000003', productId: 14, nazev: 'Vejce M', mnozstvi: 1 }] } });
     check('  jen vyprodané: nic se nepřidá, bez chyby', r2.kod + ' ' + r2.out.pridano + ' ' + r2.out.nedostupne.length, '200 0 1');
+  }
+
+  nadpis('Košík: oficiální server s e-mailem a heslem');
+  const ENV = { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO };
+  const DVE = () => ({ body: { polozky: [{ nakupId: 'n1', nazev: 'Mléko', productId: 11, mnozstvi: 2 }, { nakupId: 'n2', nazev: 'Chléb', productId: 22, mnozstvi: 1 }] } });
+  const seznam = h => h.state.nakup.push({ id: 'n1', text: 'mléko' }, { id: 'n2', text: 'chleba' });
+  {
+    const kosik = a => ({ result: { content: [{ type: 'text', text: JSON.stringify(a.items ? { ok: true } : { items: { 11: { productId: 11 } } }) }] } });
+    const f = falesny({ nastroje: NASTROJE_A, hlavicky: true, kosik });
+    const h = build(f, { prihlasen: false, env: ENV }); seznam(h);
+    const r = await h.volej('POST /api/rohlik/kosik', DVE());
+    check('přidá se bez přihlašování na webu', r.kod + ' ' + f.log.some(x => /login/.test(x.url)), '200 false');
+    check('  co v košíku není, zůstane na seznamu', r.out.pridano + ' ' + h.state.nakup.map(x => x.id + ':' + x.vyprodano).join(), '1 n2:Chléb');
+    const d = JSON.stringify((await h.volej('GET /api/rohlik/diagnostika')).out);
+    check('  údaje nejsou v diagnostice', d.includes(EMAIL) || d.includes(HESLO), false);
+    const c = falesny({ nastroje: NASTROJE_A, hlavicky: true, kosik: () => ({ result: { isError: true, content: [{ type: 'text', text: 'Něco selhalo' }] } }) });
+    const r2 = await build(c, { prihlasen: false, env: ENV }).volej('POST /api/rohlik/kosik', DVE());
+    check('nejistá chyba se na webu neopakuje (nic dvakrát)', r2.out.error + ' ' + c.log.some(x => /v2\/cart/.test(x.url)), 'Rohlík: Něco selhalo false');
+    const w = falesnyWeb();
+    const hw = build(w, { prihlasen: false, env: ENV });
+    const r3 = await hw.volej('POST /api/rohlik/kosik', DVE());
+    await hw.volej('POST /api/rohlik/kosik', DVE());
+    check('odmítnuté hlavičky → web, a půl hodiny se nezkouší', r3.kod + ' ' + w.log.filter(x => x.cesta === '/mcp').length, '200 1');
+  }
+
+  nadpis('Košík: úloha v Claude');
+  {
+    const env = { ...ENV, ROHLIK_ULOHA_URL: 'https://api.anthropic.com/v1/claude_code/routines/trig_01abc/fire', ROHLIK_ULOHA_KLIC: 'sk-ant-oat01-TAJNY' };
+    const f = falesnyWeb({ kontrola: true, uloha: 200 });
+    const h = build(f, { prihlasen: false, env }); seznam(h);
+    const r = await h.volej('POST /api/rohlik/kosik', DVE());
+    const fire = () => f.log.filter(x => x.cesta === 'FIRE');
+    check('odmítnuté přihlášení → košík dostane úloha', r.kod + ' ' + r.out.uloha + ' ' + r.out.pocet + ' ' + fire().length, '200 true 2 1');
+    check('  s tokenem', fire()[0].hlavicky.Authorization, 'Bearer sk-ant-oat01-TAJNY');
+    const p = JSON.parse(fire()[0].telo.text);
+    check('  výrobky a množství, bez e-mailu a hesla', JSON.stringify(p.polozky) + (JSON.stringify(p).includes(EMAIL) || JSON.stringify(p).includes(HESLO)),
+      JSON.stringify([{ productId: 11, nazev: 'Mléko', mnozstvi: 2 }, { productId: 22, nazev: 'Chléb', mnozstvi: 1 }]) + 'false');
+    check('  klíč úlohy nejde do appky', JSON.stringify([r.out, h.zpravy]).includes(p.klic), false);
+    check('  seznam zatím zůstává', h.state.nakup.length, 2);
+    check('druhé klepnutí nespustí druhou', (await h.volej('POST /api/rohlik/kosik', DVE())).kod + ' ' + fire().length, '409 1');
+    const hlas = (t, kde = h) => kde.volej('POST /api/rohlik/uloha', { body: { id: p.id, klic: p.klic, ...t } });
+    check('hlášení se špatným klíčem', (await hlas({ klic: 'x', pridano: [11] })).kod + ' ' + (await hlas({ klic: 'x'.repeat(p.klic.length), pridano: [11] })).kod, '401 401');
+    const o = await hlas({ pridano: [11, 999], nepridano: [{ productId: 22, duvod: 'vyprodano' }] });
+    check('hlášení: přidané pryč, vyprodané zůstane, cizí se nepočítá', o.out.pridano + ' ' + h.state.nakup.map(x => x.id + ':' + x.vyprodano).join(), '1 n2:Chléb');
+    check('  podruhé nejde', (await hlas({ pridano: [22] })).kod, 409);
+    check('  a dá se poslat znovu', h.api.rohlikPayload().uloha.stav, 'hotovo');
+
+    const f4 = falesnyWeb({ kontrola: true, uloha: 401 });
+    const h4 = build(f4, { prihlasen: false, env }); seznam(h4);
+    const r4 = await h4.volej('POST /api/rohlik/kosik', DVE());
+    check('úloha se nespustí: chyba a kopie pro Claude', [r4.kod, r4.out.error, r4.out.prihlaseni, h4.state.rohlikUloha].join('|'), '502|Úlohu v Claude se nepodařilo spustit.|true|');
+
+    const f5 = falesnyWeb({ kontrolaPo: 1, uloha: 200 });
+    const h5 = build(f5, { prihlasen: false, env }); seznam(h5);
+    await h5.volej('POST /api/rohlik/kosik', DVE());
+    const p5 = JSON.parse(f5.log.find(x => x.cesta === 'FIRE').telo.text);
+    check('přihlášení spadlo uprostřed: úloha dostane jen zbytek', p5.polozky.map(x => x.productId).join() + ' ' + h5.state.nakup.map(x => x.id).join(), '22 n2');
+    h5.state.rohlikUloha.od -= 21 * 60000;
+    h5.api.rohlikUlohaHlidej();
+    check('bez hlášení do 20 min: konec čekání', h5.state.rohlikUloha.stav, 'chyba');
+    check('adresa mimo Anthropic se nepoužije', (await build(falesnyWeb(), { prihlasen: false, env: { ...env, ROHLIK_ULOHA_URL: 'https://zle.cz/fire' } }).volej('GET /api/rohlik/diagnostika')).out.uloha.zapnuta, false);
   }
 
   check('tokeny se nikde nepíšou do logu', /addLog\([^)]*rohlikOauth|console\.\w+\([^)]*rohlikOauth/.test(SRC), false);

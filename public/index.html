@@ -18565,6 +18565,11 @@ function renderNakup(now = Date.now()) {
     const rohlik = !!(rohlikData && rohlikData.enabled && nekoupene.some(p => !p.kosik));
     rohlikTlacitkaEl.hidden = !vse.length;
     for (const id of ['rohlikKosikBtn', 'rohlikKrokBtn']) { const b = document.getElementById(id); if (b) b.hidden = !rohlik; }
+    // Košík plní úloha v Claude (pár minut): znovu poslat nejde
+    const plni = !!(rohlikData && rohlikData.uloha && rohlikData.uloha.stav === 'bezi' && now - rohlikData.uloha.od < 20 * 60000);
+    const kb = document.getElementById('rohlikKosikBtn'), kr = document.getElementById('rohlikKrokBtn');
+    if (kb) { kb.disabled = plni; kb.textContent = plni ? '🛒 Plním košík…' : '🛒 Poslat na Rohlík.cz'; }
+    if (kr) kr.disabled = plni;
   }
   if (!vse.length) {
     const li = document.createElement('li');
@@ -19482,9 +19487,23 @@ async function pruvodcePridej() {
     if (res.status === 401) { setLocked(true); throw new Error('Odemkni appku kódem.'); }
     if (!res.ok) {
       pruvodceNahradaEl.hidden = !data.prihlaseni;
+      // Část už v košíku je → z průvodce pryč, ať se nepřidá podruhé
+      if (Array.isArray(data.pridane)) {
+        if (Array.isArray(data.nakup)) nakupData = data.nakup;
+        pruvodce.radky = pruvodce.radky.filter(r => !data.pridane.includes(r.polozka.id));
+        pruvodce.kroky = []; pruvodce.krok = 0;
+        renderNakup();
+      }
       throw new Error(data.error || 'Nepodařilo se přidat.');
     }
     if (Array.isArray(data.nakup)) nakupData = data.nakup;
+    if (data.uloha) {
+      // Rohlík appku nepřihlásil, košík plní úloha v Claude; výsledek přijde jako upozornění
+      if (data.rohlik) rohlikData = data.rohlik;
+      pruvodceOknoEl.hidden = true;
+      renderNakup();
+      return;
+    }
     const nedostupne = Array.isArray(data.nedostupne) ? data.nedostupne : [];
     const vyprodaneId = new Set(nedostupne.map(x => x.nakupId));
     // Přidané pryč; vyprodané zůstanou a průvodce na ně rovnou skočí s výběrem jiného výrobku

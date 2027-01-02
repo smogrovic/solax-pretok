@@ -701,7 +701,7 @@ async function firebaseOverToken(idToken, { now = Date.now(), klice = null } = {
 // Adresy pro stroje bez přihlášení: mají vlastní klíč, nebo je volá zařízení,
 // které se přihlásit neumí (most na NASu, Shelly, naplánovaná úloha jídelníčku)
 const AUTH_VEREJNE_API = [
-  'POST /api/zkratka', 'POST /api/jidelnicek/import', 'GET /api/jidelnicek/historie', 'GET /api/auto/nabijeni',
+  'POST /api/zkratka', 'POST /api/jidelnicek/import', 'POST /api/rohlik/uloha', 'GET /api/jidelnicek/historie', 'GET /api/auto/nabijeni',
   // Moje finance (jiná doména, vlastní přihlášení Firebase přes Bearer token + CORS)
   'GET /api/auto/nabijeni/fin', 'OPTIONS /api/auto/nabijeni/fin',
   'POST /api/zavlaha/stav', 'POST /api/vysavac/stav', 'POST /api/auto/stav', 'POST /api/sauna/active',
@@ -980,7 +980,7 @@ function addLog(msg, level, at, sk) {
 const PROBLEMY_MAX = 60;
 const PROBLEMY_STARI_MS = 14 * 24 * 3600000;
 const PROBLEM_TAJNE_ENV = ['TUYA_ACCESS_SECRET', 'TUYA_ACCESS_ID', 'SHELLY_AUTH_KEY', 'ICLOUD_APPLE_ID', 'ICLOUD_APP_PASSWORD',
-  'DUTY_ICS_URL', 'ANTHBOT_EMAIL', 'ANTHBOT_HESLO', 'HUUM_USER', 'HUUM_PASS', 'ROHLIK_EMAIL', 'ROHLIK_HESLO',
+  'DUTY_ICS_URL', 'ANTHBOT_EMAIL', 'ANTHBOT_HESLO', 'HUUM_USER', 'HUUM_PASS', 'ROHLIK_EMAIL', 'ROHLIK_HESLO', 'ROHLIK_ULOHA_KLIC',
   'AUTH_SESSION_SECRET', 'AUTO_KLIC', 'ZKRATKY_KLIC', 'JIDELNICEK_KLIC', 'KAMERY_KLIC', 'I5_VIN', 'KAMERY_MISTNI_URL'];
 function problemCisti(v, max = 500) {
   let s = typeof v === 'string' ? v : (() => { try { return JSON.stringify(v); } catch { return String(v); } })();
@@ -19269,6 +19269,8 @@ function storeSnapshot() {
     sensorBaterieVarovano: state.sensorBaterieVarovano || {},
     // Cookies webu Rohlíku (schválené zařízení) — jen sem, nikdy do appky ani do logu
     rohlikWebCookies: state.rohlikWebCookies || null,
+    // Košík, který právě plní úloha v Claude (i s jejím jednorázovým klíčem) — musí přežít nasazení
+    rohlikUloha: state.rohlikUloha || null,
     // Rozběhnuté topení a hlášení skriptu ze Shelly (posílá ho jen jednou na začátku topení)
     saunaTopeni: saunaTopeniZaloha(),
     topeniBezici: (state.topeni && state.topeni.bezici) || null,
@@ -19445,6 +19447,7 @@ function storeApplyPrimo(p) {
   if (p.bmwPopisovace && typeof p.bmwPopisovace === 'object' && !Object.keys(state.bmwPopisovace || {}).length) state.bmwPopisovace = p.bmwPopisovace;
   if (Number.isFinite(p.bmwPosledniDotaz)) state.bmwPosledniDotaz = Math.max(state.bmwPosledniDotaz || 0, p.bmwPosledniDotaz);
   if (p.rohlikWebCookies && typeof rohlikWebCookiesObnov === 'function') rohlikWebCookiesObnov(p.rohlikWebCookies);
+  if (p.rohlikUloha && typeof p.rohlikUloha === 'object' && Array.isArray(p.rohlikUloha.polozky) && !state.rohlikUloha) state.rohlikUloha = p.rohlikUloha;
   const sr = p.saunaRelace;
   if (sr && typeof sr === 'object' && Number.isFinite(sr.od) && sr.od <= now
       && (!state.saunaRelace || !state.saunaRelace.od)) {
@@ -20703,7 +20706,7 @@ const ZALOHA_SLOZKY = ['public', 'data', 'jidelnicek', 'shelly'];
 // Konfigurace NASu s hesly a tokeny (gitignorované) do zálohy nikdy
 const ZALOHA_NE = /(^|\/)(\.env|[^/]*\.config\.json|[^/]*tokeny[^/]*|[^/]*relace[^/]*|__pycache__|node_modules)(\/|$)/;
 const ZALOHA_BINARNI = /\.(png|jpe?g|gif|ico|webp|pdf|zip)$/i;
-const ZALOHA_PRIMO_TAJNE = ['rohlikOauth', 'rohlikWebCookies', 'push', 'bmwOauth'];
+const ZALOHA_PRIMO_TAJNE = ['rohlikOauth', 'rohlikWebCookies', 'rohlikUloha', 'push', 'bmwOauth'];
 
 // Soubory aplikace jako Buffery (pro ZIP); zalohaSoubory() z nich dělá text/base64 pro JSON
 function zalohaSouboryRaw(koren = __dirname) {
@@ -20854,8 +20857,9 @@ app.post('/api/zaloha/obnovit', zalohaJson, async (req, res) => {
 const ROHLIK_URL = process.env.ROHLIK_MCP_URL || 'https://mcp.rohlik.cz/mcp';
 const ROHLIK_TIMEOUT_MS = 15000;
 const ROHLIK_VYBER_MAX = 300;
-// Přihlášení: OAuth 2.1 podle specifikace MCP (přihlášení e-mailem a heslem
-// v hlavičkách Rohlík zrušil). Appka se u Rohlíku jednou sama zaregistruje jako
+// Přihlášení: 1) OAuth 2.1 podle specifikace MCP (níž), 2) e-mail a heslo z Renderu
+// v hlavičkách — na stránce rohlik.cz/stranka/mcp-server je vedené jako „legacy“.
+// Appka se u Rohlíku jednou sama zaregistruje jako
 // klient (dynamická registrace), uživatel se jednou přihlásí v prohlížeči a server
 // si drží přístupový a obnovovací token. Tokeny nikdy nejdou do appky ani do
 // diagnostiky; ukládají se jen do vlastní zálohy (Upstash).
@@ -20874,7 +20878,7 @@ const rohlikPrihlasen = () => rohlikWebZapnuto || rohlikOauthPrihlasen();
 function rohlikTajne(text) {
   let t = String(text || '');
   const o = state.rohlikOauth || {};
-  for (const v of [o.access, o.refresh, o.clientSecret, ROHLIK_EMAIL, ROHLIK_HESLO]) {
+  for (const v of [o.access, o.refresh, o.clientSecret, ROHLIK_EMAIL, ROHLIK_HESLO, ROHLIK_ULOHA_KLIC, state.rohlikUloha && state.rohlikUloha.klic]) {
     if (v && v.length >= 6) t = t.split(v).join('…');
   }
   return t;
@@ -21063,15 +21067,18 @@ function rohlikOdhlas({ jenOauth = false } = {}) {
 }
 
 function rohlikPayload() {
-  return { enabled: rohlikEnabled, prihlaseno: rohlikPrihlasen() };
+  const u = state.rohlikUloha;
+  return { enabled: rohlikEnabled, prihlaseno: rohlikPrihlasen(),
+    ...(u ? { uloha: { stav: u.stav, od: u.od, pocet: u.polozky.length } } : {}) };
 }
 
 async function rohlikPost(telo) {
   const hlavicky = {
     'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
-    Authorization: 'Bearer ' + ((state.rohlikOauth && state.rohlikOauth.access) || '')
+    Accept: 'application/json, text/event-stream'
   };
+  if (rohlikOauthPrihlasen()) hlavicky.Authorization = 'Bearer ' + state.rohlikOauth.access;
+  else if (rohlikWebZapnuto) { hlavicky['rhl-email'] = ROHLIK_EMAIL; hlavicky['rhl-pass'] = ROHLIK_HESLO; }
   if (rohlikSezeni) hlavicky['Mcp-Session-Id'] = rohlikSezeni;
   const res = await rohlikFetch(ROHLIK_URL, { method: 'POST', headers: hlavicky, body: JSON.stringify(telo) });
   const h = k => (res.headers && typeof res.headers.get === 'function' ? res.headers.get(k) : null);
@@ -21108,7 +21115,7 @@ async function rohlikInit() {
 // Jedno volání. Bez sezení se naváže; vypršené sezení (400/404) se naváže znovu;
 // odmítnutý token (401) se jednou obnoví obnovovacím tokenem.
 async function rohlikRpc(method, params) {
-  if (!rohlikOauthPrihlasen()) throw new RohlikChyba('Rohlík: nejdřív se přihlas (tlačítko v okně Rohlíku).');
+  if (!rohlikPrihlasen()) throw new RohlikChyba('Rohlík: nejdřív se přihlas (tlačítko v okně Rohlíku).');
   let obnoveno = false;
   for (let pokus = 0; pokus < 3; pokus++) {
     let r = null;
@@ -21126,7 +21133,9 @@ async function rohlikRpc(method, params) {
     }
     if (r.status === 401 && !obnoveno && await rohlikObnovToken()) { obnoveno = true; rohlikSezeni = null; continue; }
     const chyba = rohlikOdmitnuti(r);
-    if (r.status === 401) { rohlikOdhlas({ jenOauth: true }); chyba.prihlaseni = true; }
+    if (r.status === 401 && rohlikOauthPrihlasen()) rohlikOdhlas({ jenOauth: true });
+    rohlikSezeni = null;
+    chyba.prihlaseni = true;
     throw chyba;
   }
   throw new RohlikChyba('Rohlík: spojení se nepodařilo obnovit.');
@@ -21511,11 +21520,16 @@ const rohlikNedostupny = r => {
 async function rohlikWebKosik(polozky) {
   const nedostupne = [], pridane = [];
   for (const p of polozky) {
-    const r = await rohlikWeb('/services/frontend-service/v2/cart', { method: 'POST', body: JSON.stringify({
-      actionId: null, productId: Number(p.productId), quantity: p.mnozstvi, recipeId: null, source: 'true:Shopping Lists' }) });
+    let r;
+    try {
+      r = await rohlikWeb('/services/frontend-service/v2/cart', { method: 'POST', body: JSON.stringify({
+        actionId: null, productId: Number(p.productId), quantity: p.mnozstvi, recipeId: null, source: 'true:Shopping Lists' }) });
+    } catch (err) { err.pridane = pridane; throw err; }   // co už v košíku je, se nesmí přidat podruhé
     if (r.status >= 300 || (r.j && typeof r.j.status === 'number' && r.j.status >= 300)) {
       if (rohlikNedostupny(r)) { nedostupne.push(p); continue; }
-      throw rohlikWebChyba(r, 'košík');
+      const err = rohlikWebChyba(r, 'košík');
+      err.pridane = pridane;
+      throw err;
     }
     pridane.push(p);
   }
@@ -21561,19 +21575,149 @@ async function rohlikHledej(dotaz, { od = 0, pocet = 8 } = {}) {
 }
 
 async function rohlikDoKosiku(polozky) {
-  // Oficiální přihlášení má přednost: web chce u přihlášení bezpečnostní kontrolu
-  if (rohlikWebZapnuto && !rohlikOauthPrihlasen()) return rohlikWebKosik(polozky);
-  const nastroje = await rohlikNastroje();
-  const t = rohlikNastroj(nastroje, ['cart', 'add']) || rohlikNastroj(nastroje, ['add', ['item', 'product']], ['list', 'recipe']);
-  if (!t) throw new RohlikChyba('Rohlík: nástroj pro košík nenalezen (viz diagnostika).');
-  for (const args of rohlikArgKosik(t, polozky)) {
-    const r = await rohlikRpc('tools/call', { name: t.name, arguments: args });
-    if (r && r.isError) {
-      const txt = (r.content || []).map(c => c && c.text).filter(Boolean).join(' ');
-      throw new RohlikChyba('Rohlík: ' + rohlikTajne(txt || 'košík odmítl položku').slice(0, 160));
+  // Oficiální server má přednost: web chce u přihlášení bezpečnostní kontrolu. Na web se
+  // přejde, jen když je jisté, že se přes oficiální server nic nepřidalo.
+  if (rohlikOauthPrihlasen()) return rohlikMcpKosik(polozky);
+  if (rohlikWebZapnuto && !(Date.now() - rohlikMcpOdmitnuto < ROHLIK_MCP_ZNOVU_MS)) {
+    try {
+      const v = await rohlikMcpKosik(polozky, { over: true });
+      rohlikDiag.cesta = { kosik: 'oficiální server (e-mail a heslo)', kdy: Date.now() };
+      if (typeof problemOk === 'function') problemOk('rohlik-mcp');
+      return v;
+    } catch (err) {
+      if (!err || !err.nicNepridano) throw err;
+      rohlikMcpOdmitnuto = Date.now();
+      rohlikDiag.cesta = { kosik: 'oficiální server odmítl', duvod: rohlikTajne(err.message).slice(0, 200), kdy: Date.now() };
+      const p = rohlikDiag.prihlaseni || {};
+      if (typeof problem === 'function') problem('rohlik-mcp', { zdroj: 'Rohlík', zprava: 'oficiální server nevzal e-mail a heslo: ' + rohlikTajne(err.message), api: 'POST ' + ROHLIK_URL, http: p.stav, odpoved: p.ukazka });
     }
   }
+  return rohlikWebKosik(polozky);
 }
+
+const ROHLIK_MCP_ZNOVU_MS = 30 * 60000;   // po odmítnutí se oficiální server chvíli nezkouší
+let rohlikMcpOdmitnuto = -Infinity;
+// Košík přes oficiální server. `nicNepridano` u chyby = selhalo to ještě před přidáním.
+// over: zkontroluje košík; co v něm chybí, vrátí jako nedostupné
+async function rohlikMcpKosik(polozky, { over = false } = {}) {
+  let nastroje, t;
+  try {
+    nastroje = await rohlikNastroje();
+    t = rohlikNastroj(nastroje, ['cart', 'add']) || rohlikNastroj(nastroje, ['add', ['item', 'product']], ['list', 'recipe']);
+    if (!t) throw new RohlikChyba('Rohlík: nástroj pro košík nenalezen (viz diagnostika).');
+  } catch (err) { err.nicNepridano = true; throw err; }
+  let hotovych = 0;
+  for (const args of rohlikArgKosik(t, polozky)) {
+    let r;
+    try { r = await rohlikRpc('tools/call', { name: t.name, arguments: args }); }
+    catch (err) { if (!hotovych && err.prihlaseni) err.nicNepridano = true; throw err; }
+    if (r && r.isError) {
+      const txt = (r.content || []).map(c => c && c.text).filter(Boolean).join(' ');
+      const err = new RohlikChyba('Rohlík: ' + rohlikTajne(txt || 'košík odmítl položku').slice(0, 160));
+      if (!hotovych && /přihl[aá]|log ?in|unauthori[sz]ed|authenti|credential/i.test(txt)) err.nicNepridano = true;
+      throw err;
+    }
+    hotovych++;
+  }
+  const k = over && rohlikNastroj(nastroje, ['cart', 'get']);
+  if (!k) return { nedostupne: [] };
+  let vKosiku = new Set();
+  try {
+    const r = await rohlikRpc('tools/call', { name: k.name, arguments: {} });
+    rohlikIdVKosiku(r && r.structuredContent, vKosiku);
+    for (const c of (r && Array.isArray(r.content) ? r.content : [])) {
+      try { rohlikIdVKosiku(JSON.parse(c.text), vKosiku); } catch {}
+    }
+  } catch { vKosiku = new Set(); }
+  // Košík nejde přečíst nebo čísla nepoznáme → bere se, že přidání prošlo
+  if (!polozky.some(p => vKosiku.has(String(p.productId)))) return { nedostupne: [] };
+  return { nedostupne: polozky.filter(p => !vKosiku.has(String(p.productId))) };
+}
+
+// ---- Košík plní úloha v Claude ----
+// Když Rohlík appku nepřihlásí, předá se košík úloze „Košík na Rohlíku“ v účtu Claude,
+// která má Rohlík připojený oficiálním konektorem. Úloha výsledek nahlásí na
+// POST /api/rohlik/uloha s jednorázovým klíčem. Zadání úlohy je v rohlik/UKOL.md.
+// Render: ROHLIK_ULOHA_URL (Fire URL) a ROHLIK_ULOHA_KLIC (token úlohy).
+const ROHLIK_ULOHA_URL = rohlikUdaj(process.env.ROHLIK_ULOHA_URL);
+const ROHLIK_ULOHA_KLIC = rohlikUdaj(process.env.ROHLIK_ULOHA_KLIC);
+const ROHLIK_ULOHA_MAX_MS = 20 * 60000;   // pak se bere, že se nepovedla
+const rohlikUlohaZapnuta = /^https:\/\/api\.anthropic\.com\/v1\/claude_code\/routines\/[\w-]+\/fire$/.test(ROHLIK_ULOHA_URL) && !!ROHLIK_ULOHA_KLIC;
+const rohlikUlohaBezi = (now = Date.now()) => !!(state.rohlikUloha && state.rohlikUloha.stav === 'bezi' && now - state.rohlikUloha.od < ROHLIK_ULOHA_MAX_MS);
+
+function rohlikUlohaZmena() {
+  broadcast('rohlik', { rohlik: rohlikPayload() });
+  if (typeof storeUlozBrzy === 'function') storeUlozBrzy();
+}
+
+async function rohlikUlohaSpust(polozky, now = Date.now()) {
+  const u = { id: rohlikB64(crypto.randomBytes(9)), klic: rohlikB64(crypto.randomBytes(24)), stav: 'bezi', od: now,
+    polozky: polozky.map(p => ({ nakupId: p.nakupId || null, productId: p.productId, nazev: String(p.nazev || '').slice(0, 120), mnozstvi: p.mnozstvi,
+      obrazek: p.obrazek || null, cena: typeof p.cena === 'number' ? p.cena : null, jednotka: p.jednotka || null })) };
+  state.rohlikUloha = u;   // hned, ať druhé klepnutí nespustí druhou
+  const text = JSON.stringify({ id: u.id, klic: u.klic,
+    polozky: u.polozky.map(p => ({ productId: p.productId, nazev: p.nazev, mnozstvi: p.mnozstvi })) });
+  let r = null;
+  try {
+    r = await rohlikJson(ROHLIK_ULOHA_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + ROHLIK_ULOHA_KLIC,
+      'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }) });
+  } catch (err) {
+    // Bez odpovědi není jisté, jestli se úloha nespustila → počká se na její hlášení, nespouští se znovu
+    if (/včas/.test(err.message)) { rohlikUlohaZmena(); return u; }
+    r = { status: 0, text: err.message };
+  }
+  if (r.status !== 200) {
+    state.rohlikUloha = null;
+    if (typeof problem === 'function') problem('rohlik-uloha', { zdroj: 'Rohlík', zprava: 'úloha v Claude se nespustila', api: 'POST routines/…/fire', http: r.status, odpoved: rohlikTajne(String(r.text || '')) });
+    rohlikUlohaZmena();
+    throw new RohlikChyba(r.status === 429 ? 'Claude má teď vyčerpaný limit, zkus to později.' : 'Úlohu v Claude se nepodařilo spustit.');
+  }
+  rohlikUlohaZmena();
+  return u;
+}
+
+const rohlikUlohaZprava = (nadpis, text) => {
+  if (typeof sendPushToAll === 'function') sendPushToAll(nadpis, text, { kam: 'Recepty/Nákup' }).catch(() => {});
+};
+
+// Hlášení z úlohy. Platí jen výrobky, které se jí opravdu poslaly.
+app.post('/api/rohlik/uloha', (req, res) => {
+  const b = req.body || {}, u = state.rohlikUloha;
+  const a = Buffer.from(String(b.klic || '')), k = Buffer.from(String((u && u.klic) || ''));
+  if (!u || b.id !== u.id || !k.length || a.length !== k.length || !crypto.timingSafeEqual(a, k)) return res.status(401).json({ error: 'Neznámá úloha.' });
+  if (u.stav === 'hotovo') return res.status(409).json({ error: 'Tahle úloha už je nahlášená.' });
+  if (!Array.isArray(b.pridano)) return res.status(400).json({ error: 'Chybí pole pridano.' });
+  const ids = new Set(b.pridano.slice(0, 100).map(String));
+  const vyprodaneIds = new Set((Array.isArray(b.nepridano) ? b.nepridano : []).slice(0, 100)
+    .filter(x => x && x.duvod === 'vyprodano').map(x => String(x.productId)));
+  const pridane = u.polozky.filter(p => ids.has(String(p.productId)));
+  const zbylo = u.polozky.filter(p => !ids.has(String(p.productId)));
+  rohlikVyrid(pridane, zbylo.filter(p => vyprodaneIds.has(String(p.productId))));
+  u.stav = 'hotovo';
+  u.pridano = pridane.length;
+  rohlikDiag.cesta = { kosik: 'úloha v Claude', kdy: Date.now() };
+  if (!pridane.length) {
+    if (typeof problem === 'function') problem('rohlik-uloha', { zdroj: 'Rohlík', zprava: 'úloha v Claude nic nepřidala: ' + rohlikTajne(String(b.chyba || 'bez důvodu')).slice(0, 200) });
+    rohlikUlohaZprava('🛒 Košík na Rohlíku se nenaplnil', 'Claude do něj nic nepřidal. Seznam zůstal v appce.');
+  } else {
+    if (typeof problemOk === 'function') problemOk('rohlik-uloha');
+    rohlikUlohaZprava('🛒 Košík na Rohlíku je připravený', `Přidáno ${pridane.length} z ${u.polozky.length}. Objednávku dokonči v appce Rohlík.`
+      + (zbylo.length ? ` Chybí: ${zbylo.map(p => p.nazev).join(', ').slice(0, 120)}.` : ''));
+  }
+  rohlikUlohaZmena();
+  res.json({ ok: true, pridano: pridane.length });
+});
+
+function rohlikUlohaHlidej(now = Date.now()) {
+  const u = state.rohlikUloha;
+  if (!u || u.stav !== 'bezi' || now - u.od < ROHLIK_ULOHA_MAX_MS) return;
+  u.stav = 'chyba';
+  if (typeof problem === 'function') problem('rohlik-uloha', { zdroj: 'Rohlík', zprava: 'úloha v Claude do 20 minut nenahlásila výsledek' });
+  rohlikUlohaZprava('🛒 Košík na Rohlíku', 'Claude nenahlásil, jestli košík naplnil. Než ho pošleš znovu, podívej se do appky Rohlík.');
+  rohlikUlohaZmena();
+}
+if (typeof scheduleEvery === 'function') scheduleEvery(() => rohlikUlohaHlidej(), 60000, 60000);
 
 // Paměť výběrů: „mléko" → konkrétní výrobek. Klíč bez diakritiky a velikosti písmen.
 const rohlikKlic = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -21666,11 +21810,11 @@ if (typeof scheduleEvery === 'function') {
   scheduleEvery(() => { if (Object.keys(state.rohlikNauceno).length) rohlikNaucenoVyres().catch(() => {}); }, 10 * 60000, 3 * 60000);
 }
 
-const rohlikOdpovezChybou = (res, err) => {
+const rohlikOdpovezChybou = (res, err, navic = {}) => {
   rohlikDiag.chyba = rohlikTajne(err && err.message || String(err)).slice(0, 200);
   rohlikDiag.kdy = Date.now();
   res.status(err instanceof RohlikChyba ? 502 : 500).json({ error: err instanceof RohlikChyba ? err.message : 'Rohlík: chyba.',
-    ...(err && err.prihlaseni ? { prihlaseni: true } : {}) });   // appka nabídne přihlášení přímo u Rohlíku
+    ...(err && err.prihlaseni ? { prihlaseni: true } : {}), ...navic });   // appka nabídne seznam pro Claude
 };
 
 const ROHLIK_STRANKA = 6;          // výrobků na jedno „Další"
@@ -21699,32 +21843,45 @@ app.post('/api/rohlik/kosik', async (req, res) => {
   const polozky = vstup.filter(p => p && (typeof p.productId === 'number' || (typeof p.productId === 'string' && p.productId.length <= 40)))
     .map(p => ({ ...p, mnozstvi: Number.isInteger(p.mnozstvi) && p.mnozstvi >= 1 && p.mnozstvi <= 20 ? p.mnozstvi : 1 }));
   if (!polozky.length) return res.status(400).json({ error: 'Nic k přidání.' });
+  if (rohlikUlohaBezi()) return res.status(409).json({ error: 'Košík se právě plní, počkej na upozornění.' });
   let vysledek;
   try {
     vysledek = await rohlikDoKosiku(polozky);
-  } catch (err) { return rohlikOdpovezChybou(res, err); }
-  // Vyprodané zůstanou na seznamu (bez rozpracovaného výběru, s poznámkou), ať se vybere jiný
+  } catch (err) {
+    // Část už v košíku být může → ze seznamu pryč, ať se nepřidá podruhé
+    const uz = err.pridane || [];
+    if (uz.length) rohlikVyrid(uz, []);
+    const zbytek = polozky.filter(p => !uz.includes(p));
+    if (!err.prihlaseni || !rohlikUlohaZapnuta || !zbytek.length) return rohlikOdpovezChybou(res, err, uz.length ? { pridane: uz.map(p => p.nakupId), nakup: state.nakup } : {});
+    if (rohlikUlohaBezi()) return res.status(409).json({ error: 'Košík se právě plní, počkej na upozornění.' });
+    try { await rohlikUlohaSpust(zbytek); } catch (e) { e.prihlaseni = true; return rohlikOdpovezChybou(res, e, uz.length ? { pridane: uz.map(p => p.nakupId), nakup: state.nakup } : {}); }
+    return res.json({ ok: true, uloha: true, pocet: zbytek.length, rohlik: rohlikPayload(), nakup: state.nakup });
+  }
   const nedostupne = (vysledek && vysledek.nedostupne) || [];
-  const vyprodane = new Set(nedostupne.map(p => String(p.productId)));
-  // Co je v košíku, ze seznamu zmizí — seznam je pak „co ještě zbývá"
-  const ted = Date.now();
-  const odeslane = new Set();
-  for (const p of polozky) {
+  rohlikVyrid(polozky.filter(p => !nedostupne.includes(p)), nedostupne);
+  res.json({ ok: true, pridano: polozky.length - nedostupne.length,
+    nedostupne: nedostupne.map(p => ({ nakupId: p.nakupId || null, nazev: p.nazev || String(p.productId) })), nakup: state.nakup });
+});
+
+// Co je v košíku, ze seznamu zmizí (seznam je pak „co ještě zbývá"); vyprodané zůstanou
+// bez rozpracovaného výběru a s poznámkou, ať se vybere jiný výrobek
+function rohlikVyrid(pridane, nedostupne, ted = Date.now()) {
+  for (const p of nedostupne) {
     const n = state.nakup.find(x => x.id === p.nakupId);
     if (!n) continue;
-    if (vyprodane.has(String(p.productId))) {
-      delete n.vyber;
-      n.vyprodano = String(p.nazev || p.productId).slice(0, 120);
-      continue;
-    }
+    delete n.vyber;
+    n.vyprodano = String(p.nazev || p.productId).slice(0, 120);
+  }
+  const odeslane = new Set();
+  for (const p of pridane) {
+    const n = state.nakup.find(x => x.id === p.nakupId);
+    if (!n) continue;
     odeslane.add(n.id);
     rohlikZapamatuj(n.nazev || n.text, p, ted);
   }
   state.nakup = state.nakup.filter(x => !odeslane.has(x.id));
   broadcast('nakup', { nakup: state.nakup });
-  res.json({ ok: true, pridano: polozky.length - nedostupne.length,
-    nedostupne: nedostupne.map(p => ({ nakupId: p.nakupId || null, nazev: p.nazev || String(p.productId) })), nakup: state.nakup });
-});
+}
 
 // Adresa, kam se prohlížeč po přihlášení u Rohlíku vrátí
 function rohlikNavrat(req) {
@@ -21817,6 +21974,7 @@ app.get('/api/rohlik/diagnostika', async (req, res) => {
   if (!requireAuth(req, res)) return;
   const o = state.rohlikOauth || {};
   const out = { enabled: rohlikEnabled, url: ROHLIK_URL, chyba: rohlikDiag.chyba, ukazka: rohlikDiag.ukazka,
+    cesta: rohlikDiag.cesta || null, uloha: { zapnuta: rohlikUlohaZapnuta, ...(rohlikPayload().uloha || {}) },
     oauth: { prihlaseno: rohlikPrihlasen(), klient: o.clientId || null, redirect: o.redirect || null, obnovovaciToken: !!o.refresh,
       vyprsi: o.exp ? new Date(o.exp).toISOString() : null, meta: o.meta || null, staraRegistrace: rohlikDiag.staraRegistrace || null },
     prihlaseni: rohlikDiag.prihlaseni, registrace: rohlikDiag.registrace || null, start: rohlikDiag.start || null,

@@ -12,7 +12,7 @@ function build(o = {}) {
   const snap = {
     v: 1, at: 123,
     posts: { '/api/log/restore': { entries: [{ t: 1, msg: 'x' }] }, '/api/sauna/nahrev/restore': { zaznamy: [{ start: 1 }] } },
-    primo: { wbAuto: true, rohlikOauth: { token: 'TAJNE' }, rohlikWebCookies: 'COOKIE', push: [{ endpoint: 'e' }], saunaRelace: { od: 0 } }
+    primo: { wbAuto: true, rohlikOauth: { token: 'TAJNE' }, rohlikWebCookies: 'COOKIE', rohlikUloha: { klic: 'K' }, push: [{ endpoint: 'e' }], saunaRelace: { od: 0 } }
   };
   const app = { get: (c, ...h) => { routy['GET ' + c] = h[h.length - 1]; }, post: (c, ...h) => { routy['POST ' + c] = h[h.length - 1]; } };
   const api = new Function('require', '__dirname', 'app', 'express', 'requireAuth', 'storeSnapshot', 'state', 'pragueDateString',
@@ -42,7 +42,7 @@ function build(o = {}) {
   check('starý JSON (?format=json) ke stažení s datem', r.hlavicky['Content-Disposition'], 'attachment; filename="solinator-zaloha-2026-11-02.json"');
   const d = r.out.data;
   check('data: snímek jako do Upstash + topení', [Object.keys(d.posts).length, d.topeni.zaznamy.length, d.primo.wbAuto].join(' '), '2 1 true');
-  check('bez přihlášení k Rohlíku a push odběrů', ['rohlikOauth', 'rohlikWebCookies', 'push'].filter(k => k in d.primo).join(',') || 'nic', 'nic');
+  check('bez přihlášení k Rohlíku a push odběrů', ['rohlikOauth', 'rohlikWebCookies', 'rohlikUloha', 'push'].filter(k => k in d.primo).join(',') || 'nic', 'nic');
   check('  ani nikde v datech', /TAJNE|COOKIE/.test(JSON.stringify(r.out.data)), false);
   const s = r.out.aplikace.soubory;
   check('aplikace: server, appka, data, jídelníček', ['server.js', 'package.json', 'public/index.html', 'public/sw.js', 'data/spotreba-historie.json',

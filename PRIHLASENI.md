@@ -85,6 +85,7 @@ Tyhle adresy volají zařízení, která se přihlásit neumí, nebo mají vlast
 |---|---|---|
 | `POST /api/zkratka` | zkratky iPhonu | klíč `ZKRATKY_KLIC` |
 | `POST /api/jidelnicek/import` | naplánovaná úloha | klíč `JIDELNICEK_KLIC` |
+| `POST /api/rohlik/uloha` | úloha „Košík na Rohlíku“ v Claude | jednorázový klíč košíku |
 | `GET /api/jidelnicek/historie` | naplánovaná úloha | bez klíče, jen názvy jídel |
 | `GET /api/auto/nabijeni` | druhá appka | klíč `AUTO_KLIC` |
 | `GET /api/auto/nabijeni/fin` | appka Moje finance | její přihlášení Firebase (`FIN_EMAILS`) |
