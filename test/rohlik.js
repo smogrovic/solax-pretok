@@ -501,6 +501,18 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     check('  chyba detailu nevadí', r2.kod + ' ' + r2.out.vyrobky.length, '200 1');
   }
   {
+    // Přihlášení přímo u Rohlíku má u košíku přednost před e-mailem a heslem
+    const m = falesny({ nastroje: NASTROJE_A, kosik: () => ({ result: { content: [] } }) });
+    const h = build(m, { env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
+    const r = await h.volej('POST /api/rohlik/kosik', { body: { polozky: [{ nazev: 'x', productId: 1, mnozstvi: 2 }] } });
+    check('košík jde přes oficiální napojení', r.kod + ' ' + m.log.some(x => x.telo && x.telo.params && x.telo.params.name === 'add_items_to_cart') + ' ' + m.log.some(x => /login/.test(x.url)), '200 true false');
+    const s = falesny({ nastroje: NASTROJE_A });
+    const h2 = build(s, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } });
+    h2.state.rohlikOauth = { clientId: 'stary', redirect: 'http://localhost/callback' };
+    const u = new URL((await h2.volej('POST /api/rohlik/prihlasit')).out.url);
+    check('stará registrace se neposílá, udělá se nová', u.searchParams.get('client_id'), 'klient-1');
+  }
+  {
     // Hledání vrátí jen čísla výrobků → názvy a ceny se dočtou zvlášť, v pořadí Rohlíku
     const env = { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO };
     const jenId = { status: 200, data: { productIds: [22, 11], categories: [{ id: 9, name: 'Zelenina' }] } };
@@ -529,6 +541,7 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     const k = await h.volej('POST /api/rohlik/kosik', { body: { polozky: [{ nazev: 'x', productId: 1, mnozstvi: 1 }] } });
     check('  košík: důvod od Rohlíku, jediný pokus o přihlášení', k.out.error + ' ' + f.log.filter(x => /login/.test(x.cesta)).length,
       'Rohlík (přihlášení): HTTP 403 — Bezpečnostní kontrolu se nepodařilo dokončit. Zkuste to prosím znovu. 1');
+    check('  a appka má nabídnout přihlášení u Rohlíku', k.out.prihlaseni, true);
     // Po nasazení: uložené přihlášení pořád platí → znovu se nepřihlašuje
     const f2 = falesnyWeb();
     const a = build(f2, { prihlasen: false, env });

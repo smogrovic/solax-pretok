@@ -5448,6 +5448,10 @@
     <div class="potvrz-text">Známé výrobky jdou rovnou, ostatní vybereš jeden po druhém. Objednávku dokončíš v appce Rohlík.</div>
     <div class="rohlik-seznam" id="pruvodceObsah"></div>
     <div class="potvrz-text" id="pruvodceStav"></div>
+    <div class="rohlik-tlacitka" id="pruvodceNahrada" hidden>
+      <button class="rohlik-btn" id="pruvodcePrihlasit" type="button">Přihlásit u Rohlíku</button>
+      <button class="rohlik-btn rohlik-btn-krok" id="pruvodceKopie" type="button">Kopírovat pro Claude</button>
+    </div>
     <button class="rohlik-odhlasit" id="pruvodceZavrit" type="button">zavřít</button>
     <div class="potvrz-btns">
       <button class="potvrz-zpet" id="pruvodceZpet" type="button">‹ Zpět</button>
@@ -18695,8 +18699,8 @@ const rohlikPrihlaseniEl = document.getElementById('rohlikPrihlaseni');
 const rohlikOdhlasitEl = document.getElementById('rohlikOdhlasitBtn');
 
 // Bez přihlášení je v okně jen tlačítko „Přihlásit se k Rohlíku"
-function rohlikPrihlasenyStav() {
-  const ano = !!(rohlikData && rohlikData.prihlaseno);
+function rohlikPrihlasenyStav(znovu = false) {
+  const ano = !znovu && !!(rohlikData && rohlikData.prihlaseno);
   if (rohlikPrihlaseniEl) rohlikPrihlaseniEl.hidden = ano;
   if (rohlikOdhlasitEl) rohlikOdhlasitEl.hidden = !ano;
   return ano;
@@ -18722,9 +18726,10 @@ async function rohlikPrihlasit() {
 }
 
 // Okno Rohlíku už jen na přihlášení / odhlášení; výběr výrobků je v průvodci
-function rohlikOtevri() {
+// (znovu = přihlášení přímo u Rohlíku, i když je v Renderu e-mail a heslo)
+function rohlikOtevri(znovu = false) {
   if (!rohlikOknoEl) return;
-  rohlikPrihlasenyStav();
+  rohlikPrihlasenyStav(znovu);
   rohlikStavEl.textContent = '';
   rohlikOknoEl.hidden = false;
 }
@@ -19276,6 +19281,7 @@ async function pruvodceOtevri(jenPolozka = null, { vse = false } = {}) {
   pruvodce = { radky: polozky.map(p => ({ polozka: p, vyber: null, vysledky: null, hledam: false, chyba: '', mnozstvi: 1, preskocit: false, znamy: false })),
     kroky: [], krok: 0, souhrn: false, jen: !!jenPolozka || vse };
   pruvodceStavEl.textContent = 'Načítám…';
+  pruvodceNahradaEl.hidden = true;
   pruvodceOknoEl.hidden = false;
   renderPruvodce();
   try { rohlikZname = (await rohlikGet('/api/rohlik/vyber')).vyber || {}; }
@@ -19455,19 +19461,31 @@ function renderPruvodce() {
   dal.hidden = false; dal.textContent = 'Přidat do košíku (' + n + ')'; dal.disabled = !n;
 }
 
+const pruvodceNahradaEl = document.getElementById('pruvodceNahrada');
+const pruvodceVybrane = () => (pruvodce ? pruvodce.radky : []).filter(r => r.vyber && !r.preskocit && !r.smazano);
+// Když Rohlík appku nepřihlásí: seznam pro Claude s napojeným Rohlíkem
+function pruvodceProClaude() {
+  return 'Přidej mi přes Rohlík do košíku tyhle výrobky. Nic neobjednávej, jen naplň košík a napiš, co se nepovedlo.\n'
+    + pruvodceVybrane().map(r => '- ' + r.mnozstvi + '× ' + r.vyber.nazev + (r.vyber.jednotka ? ', ' + r.vyber.jednotka : '') + ' (číslo výrobku ' + r.vyber.productId + ')').join('\n');
+}
+
 async function pruvodcePridej() {
-  const radky = pruvodce.radky.filter(r => r.vyber && !r.preskocit && !r.smazano);
+  const radky = pruvodceVybrane();
   const polozky = radky.map(r => ({ nakupId: r.polozka.id, productId: r.vyber.productId, nazev: r.vyber.nazev,
     obrazek: r.vyber.obrazek || null, cena: typeof r.vyber.cena === 'number' ? r.vyber.cena : null, jednotka: r.vyber.jednotka || null, mnozstvi: r.mnozstvi }));
   if (!polozky.length) return;
   document.getElementById('pruvodceDal').disabled = true;
   pruvodceStavEl.textContent = 'Přidávám…';
+  pruvodceNahradaEl.hidden = true;
   try {
     const res = await fetch('/api/rohlik/kosik', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Auth-Token': authToken },
       body: JSON.stringify({ polozky }) });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) { setLocked(true); throw new Error('Odemkni appku kódem.'); }
-    if (!res.ok) throw new Error(data.error || 'Nepodařilo se přidat.');
+    if (!res.ok) {
+      pruvodceNahradaEl.hidden = !data.prihlaseni;
+      throw new Error(data.error || 'Nepodařilo se přidat.');
+    }
     if (Array.isArray(data.nakup)) nakupData = data.nakup;
     const nedostupne = Array.isArray(data.nedostupne) ? data.nedostupne : [];
     const vyprodaneId = new Set(nedostupne.map(x => x.nakupId));
@@ -19502,6 +19520,11 @@ if (pruvodceOknoEl) {
   document.getElementById('pruvodceDal').addEventListener('click', () => {
     if (!pruvodce) return;
     if (pruvodce.souhrn) pruvodcePridej(); else pruvodceJdi(pruvodce.krok + 1);
+  });
+  document.getElementById('pruvodcePrihlasit').addEventListener('click', () => { pruvodceOknoEl.hidden = true; rohlikOtevri(true); });
+  document.getElementById('pruvodceKopie').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(pruvodceProClaude()); pruvodceStavEl.textContent = 'Zkopírováno, vlož to do Claude.'; }
+    catch { pruvodceStavEl.textContent = 'Schránka nejde.'; }
   });
   document.getElementById('pruvodceZavrit').addEventListener('click', () => { pruvodceOknoEl.hidden = true; });
 }

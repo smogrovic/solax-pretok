@@ -227,6 +227,27 @@ setTimeout(async () => {
   check('Krok po kroku ukáže i známé (předvybrané)', document.querySelector('#pruvodceObsah .pruvodce-krok').textContent + ' ' + document.querySelector('#pruvodceObsah .pruvodce-titul-nazev').textContent
     + ' ' + document.querySelector('#pruvodceObsah .rohlik-vyrobek.vybrany').textContent.includes('Kunín'), '1 / 2 Mléko true');
   document.getElementById('pruvodceZavrit').click();
+  // Rohlík appku nepřihlásí → přihlášení přímo u Rohlíku, nebo seznam pro Claude
+  {
+    const puvodni = odpoved, nahr = document.getElementById('pruvodceNahrada');
+    let kopie = '';
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async t => { kopie = t; } } });
+    odpoved = (url, telo) => url === '/api/rohlik/kosik' ? { error: 'Rohlík (přihlášení): HTTP 403', prihlaseni: true } : puvodni(url, telo);
+    rohlikData = { enabled: true, prihlaseno: true };
+    await pruvodceOtevri();
+    check('náhradní cesta je schovaná', nahr.hidden, true);
+    pruvodce.radky.forEach(r => { r.vyber = r.vyber || { productId: 55, nazev: 'Chléb Šumava' }; });
+    pruvodce.souhrn = true;
+    await pruvodcePridej();
+    check('  po odmítnutém přihlášení se ukáže', nahr.hidden + ' ' + document.getElementById('pruvodceStav').textContent, 'false Rohlík (přihlášení): HTTP 403');
+    document.getElementById('pruvodceKopie').click();
+    await pockej(20);
+    check('  kopie pro Claude: množství, název, číslo, nic neobjednávat', /Nic neobjednávej/.test(kopie) && /- \\d+× Chléb Šumava \\(číslo výrobku 55\\)/.test(kopie), true);
+    document.getElementById('pruvodcePrihlasit').click();
+    check('  přihlášení u Rohlíku jde i s údaji v Renderu', document.getElementById('rohlikOkno').hidden + ' ' + document.getElementById('rohlikPrihlaseni').hidden, 'false false');
+    document.getElementById('rohlikZavrit').click();
+    odpoved = puvodni;
+  }
   check('staré „S výběrem" a „Jako naposled" pryč', !!document.getElementById('rohlikBtn') + ' ' + !!document.getElementById('rohlikNaposledBtn'), 'false false');
 
   R.push('\\n4) Pravidelně kupované');

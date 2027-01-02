@@ -20868,7 +20868,8 @@ let rohlikRpcId = 1;
 const rohlikDiag = { chyba: null, kdy: 0, ukazka: null, prihlaseni: null };
 
 // Přihlášeno = vyplněné údaje pro web (viz níž), nebo platný OAuth token
-const rohlikPrihlasen = () => rohlikWebZapnuto || !!(state.rohlikOauth && state.rohlikOauth.access);
+const rohlikOauthPrihlasen = () => !!(state.rohlikOauth && state.rohlikOauth.access);
+const rohlikPrihlasen = () => rohlikWebZapnuto || rohlikOauthPrihlasen();
 
 function rohlikTajne(text) {
   let t = String(text || '');
@@ -20970,7 +20971,7 @@ async function rohlikOauthKlient(meta, redirectNas) {
     });
     if (r.status < 300 && r.j && r.j.client_id) {
       rohlikDiag.registrace = { prosla: redirect, pokusy, kdy: Date.now() };
-      state.rohlikOauth = { ...o, meta, clientId: r.j.client_id, clientSecret: r.j.client_secret || null, redirect };
+      state.rohlikOauth = { ...o, meta, clientId: r.j.client_id, clientSecret: r.j.client_secret || null, redirect, regKdy: Date.now() };
       return state.rohlikOauth;
     }
     // Proč Rohlík registraci odmítl — bez toho se nedá nic opravit
@@ -20986,7 +20987,13 @@ async function rohlikOauthKlient(meta, redirectNas) {
 const rohlikB64 = buf => Buffer.from(buf).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
 // Začátek přihlášení: vrátí adresu, na kterou appka pošle prohlížeč
+const ROHLIK_REGISTRACE_MS = 24 * 3600000;
 async function rohlikOauthStart(redirect, now = Date.now()) {
+  // Stará registrace u Rohlíku nemusí platit („client_id“) → nové přihlášení se registruje znovu
+  const o = state.rohlikOauth;
+  if (o && !o.access && o.clientId && !(now - (o.regKdy || 0) < ROHLIK_REGISTRACE_MS)) {
+    delete o.clientId; delete o.clientSecret; delete o.redirect; delete o.meta;
+  }
   const meta = await rohlikOauthMetadata();
   const k = await rohlikOauthKlient(meta, redirect);
   redirect = k.redirect;
@@ -21045,11 +21052,13 @@ async function rohlikObnovToken() {
   catch { return false; }
 }
 
-function rohlikOdhlas() {
+function rohlikOdhlas({ jenOauth = false } = {}) {
   if (state.rohlikOauth) { delete state.rohlikOauth.access; delete state.rohlikOauth.refresh; delete state.rohlikOauth.exp; }
   rohlikSezeni = null;
-  state.rohlikWebCookies = {};
-  rohlikWebPrihlasen = false;
+  if (!jenOauth) {
+    state.rohlikWebCookies = {};
+    rohlikWebPrihlasen = false;
+  }
   broadcast('rohlik', { rohlik: rohlikPayload() });
 }
 
@@ -21099,7 +21108,7 @@ async function rohlikInit() {
 // Jedno volání. Bez sezení se naváže; vypršené sezení (400/404) se naváže znovu;
 // odmítnutý token (401) se jednou obnoví obnovovacím tokenem.
 async function rohlikRpc(method, params) {
-  if (!rohlikPrihlasen()) throw new RohlikChyba('Rohlík: nejdřív se přihlas (tlačítko v okně Rohlíku).');
+  if (!rohlikOauthPrihlasen()) throw new RohlikChyba('Rohlík: nejdřív se přihlas (tlačítko v okně Rohlíku).');
   let obnoveno = false;
   for (let pokus = 0; pokus < 3; pokus++) {
     let r = null;
@@ -21117,7 +21126,7 @@ async function rohlikRpc(method, params) {
     }
     if (r.status === 401 && !obnoveno && await rohlikObnovToken()) { obnoveno = true; rohlikSezeni = null; continue; }
     const chyba = rohlikOdmitnuti(r);
-    if (r.status === 401) rohlikOdhlas();
+    if (r.status === 401) { rohlikOdhlas({ jenOauth: true }); chyba.prihlaseni = true; }
     throw chyba;
   }
   throw new RohlikChyba('Rohlík: spojení se nepodařilo obnovit.');
@@ -21320,7 +21329,11 @@ const ROHLIK_ODMITNUTO_MS = 2 * 60000, ROHLIK_ODMITNUTO_POZADI_MS = 6 * 3600000;
 let rohlikOdmitnuto = null;      // { kdy, zprava }
 let rohlikLoginBezi = null;      // souběžná hledání čekají na jedno přihlášení
 function rohlikWebLogin() {
-  if (!rohlikLoginBezi) rohlikLoginBezi = rohlikWebLoginJednou().finally(() => { rohlikLoginBezi = null; });
+  if (!rohlikLoginBezi) {
+    rohlikLoginBezi = rohlikWebLoginJednou()
+      .catch(err => { if (err instanceof RohlikChyba) err.prihlaseni = true; throw err; })
+      .finally(() => { rohlikLoginBezi = null; });
+  }
   return rohlikLoginBezi;
 }
 async function rohlikWebLoginJednou() {
@@ -21548,7 +21561,8 @@ async function rohlikHledej(dotaz, { od = 0, pocet = 8 } = {}) {
 }
 
 async function rohlikDoKosiku(polozky) {
-  if (rohlikWebZapnuto) return rohlikWebKosik(polozky);
+  // Oficiální přihlášení má přednost: web chce u přihlášení bezpečnostní kontrolu
+  if (rohlikWebZapnuto && !rohlikOauthPrihlasen()) return rohlikWebKosik(polozky);
   const nastroje = await rohlikNastroje();
   const t = rohlikNastroj(nastroje, ['cart', 'add']) || rohlikNastroj(nastroje, ['add', ['item', 'product']], ['list', 'recipe']);
   if (!t) throw new RohlikChyba('Rohlík: nástroj pro košík nenalezen (viz diagnostika).');
@@ -21655,7 +21669,8 @@ if (typeof scheduleEvery === 'function') {
 const rohlikOdpovezChybou = (res, err) => {
   rohlikDiag.chyba = rohlikTajne(err && err.message || String(err)).slice(0, 200);
   rohlikDiag.kdy = Date.now();
-  res.status(err instanceof RohlikChyba ? 502 : 500).json({ error: err instanceof RohlikChyba ? err.message : 'Rohlík: chyba.' });
+  res.status(err instanceof RohlikChyba ? 502 : 500).json({ error: err instanceof RohlikChyba ? err.message : 'Rohlík: chyba.',
+    ...(err && err.prihlaseni ? { prihlaseni: true } : {}) });   // appka nabídne přihlášení přímo u Rohlíku
 };
 
 const ROHLIK_STRANKA = 6;          // výrobků na jedno „Další"
