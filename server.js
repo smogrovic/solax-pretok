@@ -21205,6 +21205,11 @@ function rohlikObrazek(x) {
   return null;
 }
 
+function rohlikCena(x) {
+  const v = x.price?.full ?? x.price ?? x.prices?.price ?? x.prices?.salePrice ?? x.prices?.originalPrice ?? x.priceWithVat ?? x.actualPrice;
+  return typeof v === 'number' ? v : (v && typeof v === 'object' && typeof v.amount === 'number' ? v.amount : null);
+}
+
 function rohlikVyrobky(result) {
   const zdroje = [];
   if (result && result.structuredContent) zdroje.push(result.structuredContent);
@@ -21214,7 +21219,6 @@ function rohlikVyrobky(result) {
     }
   }
   const out = [], videno = new Set();
-  const cislo = v => (typeof v === 'number' ? v : (v && typeof v === 'object' && typeof v.amount === 'number' ? v.amount : null));
   const projdi = (x, hloubka) => {
     if (!x || hloubka > 6) return;
     if (Array.isArray(x)) { for (const y of x) projdi(y, hloubka + 1); return; }
@@ -21226,7 +21230,7 @@ function rohlikVyrobky(result) {
       out.push({
         productId: id,
         nazev: nazev.slice(0, 120),
-        cena: cislo(x.price?.full ?? x.price ?? x.prices?.price ?? x.priceWithVat ?? x.actualPrice),
+        cena: rohlikCena(x),
         jednotka: typeof (x.textualAmount ?? x.unit ?? x.amount) === 'string' ? String(x.textualAmount ?? x.unit ?? x.amount).slice(0, 30) : null,
         obrazek: rohlikObrazek(x)
       });
@@ -21376,13 +21380,78 @@ async function rohlikWeb(cesta, opts) {
 }
 
 async function rohlikWebHledej(dotaz, { od = 0, pocet = 8 } = {}) {
-  const q = new URLSearchParams({ search: dotaz, offset: String(od), limit: String(Math.max(pocet, 10)), companyId: '1', canCorrect: 'true' });
-  const r = await rohlikWeb('/services/frontend-service/search-metadata?' + q.toString());
-  if (r.status >= 300 || !r.j) throw rohlikWebChyba(r, 'hledání');
-  const vyrobky = rohlikVyrobky({ structuredContent: r.j }).slice(0, pocet);
-  if (!vyrobky.length) rohlikDiag.ukazka = rohlikTajne(r.text).slice(0, 600);
-  else if (!vyrobky.some(v => v.obrazek)) await rohlikWebFotky(vyrobky);
+  const q = new URLSearchParams({ search: dotaz, offset: String(od), limit: String(Math.max(pocet, 10)), companyId: '1',
+    filterData: JSON.stringify({ filters: [] }), canCorrect: 'true' });
+  const api = '/services/frontend-service/search-metadata';
+  const r = await rohlikWeb(api + '?' + q.toString());
+  const zapis = (zprava, x = r, kde = api) => {
+    if (typeof problem === 'function') problem('rohlik-hledani', { zdroj: 'Rohlík', zprava, api: 'GET ' + kde, http: x.status, odpoved: rohlikTajne(String(x.text || '')) });
+  };
+  if (r.status >= 300 || !r.j || (typeof r.j.status === 'number' && r.j.status >= 300)) {
+    const err = rohlikWebChyba(r, 'hledání');
+    zapis(err.message);
+    throw err;
+  }
+  // Výrobky jen ze seznamu výrobků, když tam je (jinde v odpovědi jsou i kategorie a filtry)
+  const seznam = r.j.data && Array.isArray(r.j.data.productList) && r.j.data.productList.length ? r.j.data.productList : null;
+  const ids = rohlikIdVyrobku(r.j);
+  let vyrobky = rohlikVyrobky({ structuredContent: seznam || r.j });
+  if (ids.length) vyrobky = vyrobky.filter(v => ids.includes(String(v.productId)));
+  vyrobky = vyrobky.slice(0, pocet);
+  // Jen čísla výrobků bez názvů → názvy a ceny se dočtou zvlášť
+  if (!vyrobky.length && ids.length) {
+    vyrobky = await rohlikWebDetaily(ids.slice(0, pocet), zapis);
+    if (!vyrobky.length) throw new RohlikChyba('Rohlík našel výrobky, ale nevrátil jejich názvy.');
+  }
+  if (!vyrobky.length) {
+    rohlikDiag.ukazka = rohlikTajne(r.text).slice(0, 600);
+    if (!od) zapis(`hledání „${dotaz}“ nevrátilo žádný výrobek`);
+    return vyrobky;
+  }
+  if (typeof problemOk === 'function') problemOk('rohlik-hledani');
+  if (!vyrobky.some(v => v.obrazek)) await rohlikWebFotky(vyrobky);
   return vyrobky;
+}
+
+// Čísla výrobků z odpovědi hledání v pořadí Rohlíku: pole productIds / productList /
+// products, v nich čísla nebo objekty s productId (id)
+function rohlikIdVyrobku(x, out = [], hloubka = 0) {
+  if (!x || typeof x !== 'object' || hloubka > 6) return out;
+  for (const [k, v] of Object.entries(x)) {
+    if (/^(productIds|productList|products)$/i.test(k) && Array.isArray(v)) {
+      for (const y of v) {
+        const id = y && typeof y === 'object' ? (y.productId ?? y.id) : y;
+        if (/^\d{1,12}$/.test(String(id)) && !out.includes(String(id))) out.push(String(id));
+      }
+    } else if (v && typeof v === 'object') rohlikIdVyrobku(v, out, hloubka + 1);
+  }
+  return out;
+}
+
+// Názvy, ceny a fotky podle čísel; výsledek v pořadí `ids`
+async function rohlikWebDetaily(ids, zapis) {
+  const q = ids.map(id => 'products=' + encodeURIComponent(id)).join('&');
+  const nacti = async cesta => {
+    try { return await rohlikWebFetch(cesta); } catch (err) { return { status: 0, j: null, text: String(err && err.message || err) }; }
+  };
+  let posledni = null, kde = '';
+  for (const cesta of ['/api/v1/products/card?' + q + '&categoryType=normal', '/api/v1/products?' + q]) {
+    kde = cesta.split('?')[0];
+    posledni = await nacti(cesta);
+    const nalezene = posledni.status >= 200 && posledni.status < 300 && posledni.j ? rohlikVyrobky({ structuredContent: posledni.j }) : [];
+    const vyrobky = ids.map(id => nalezene.find(v => String(v.productId) === id)).filter(Boolean);
+    if (!vyrobky.length) continue;
+    if (vyrobky.every(v => v.cena === null)) {
+      const c = await nacti('/api/v1/products/prices?' + q);
+      for (const x of (Array.isArray(c.j) ? c.j : [])) {
+        const v = x && vyrobky.find(y => String(y.productId) === String(x.productId ?? x.id));
+        if (v) v.cena = rohlikCena(x);
+      }
+    }
+    return vyrobky;
+  }
+  if (posledni) zapis('hledání vrátilo jen čísla výrobků a jejich názvy se nenačetly', posledni, kde);
+  return [];
 }
 
 // Hledání nevrátilo fotky → jedno dávkové volání detailu výrobků; selhání nevadí

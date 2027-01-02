@@ -95,7 +95,7 @@ function build(f, { prihlasen = true, odemceno = true, env = {} } = {}) {
 // Falešný web Rohlíku (neveřejné rozhraní): přihlášení e-mailem → cookie, hledání, košík
 const EMAIL = 'jana.test@example.cz', HESLO = 'Heslo-Tajne-987';
 function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vyprsiPo = 0, spatneHeslo = false, kosikChyba = false, neuklada = false, bezCookie = false,
-    produkty = null, detaily = null, vyprodane = [], staraRelace = false } = {}) {
+    produkty = null, detaily = null, vyprodane = [], staraRelace = false, hledani = null, karty = null, ceny = null } = {}) {
   const log = [];
   const kosik = {};
   const zar = { schvaleno: false };
@@ -127,6 +127,7 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
     volani++;
     if (vyprsiPo && volani === vyprsiPo) { prihlaseni += 100; return odpovez(401, { status: 401 }); }
     if (u.pathname === '/services/frontend-service/search-metadata') {
+      if (hledani) return odpovez(200, hledani);
       return odpovez(200, { status: 200, data: { productList: produkty || [
         { productId: 1349777, productName: 'Kunín Mléko polotučné 1,5%', price: { full: 24.9, currency: 'CZK' }, textualAmount: '1 l', imageUrl: 'https://cdn.rohlik.cz/1.jpg' },
         { productId: 1234, productName: 'Olma mléko', price: { full: 22.5, currency: 'CZK' } }] } });
@@ -142,6 +143,8 @@ function falesnyWeb({ schvaleni = false, nedokonceno = false, html = false, vypr
     if (u.pathname === '/services/frontend-service/v2/cart') {
       return odpovez(200, { status: 200, data: { items: kosik, totalPrice: 0 } });
     }
+    if (u.pathname === '/api/v1/products/card' && karty) return odpovez(200, karty);
+    if (u.pathname === '/api/v1/products/prices' && ceny) return odpovez(200, ceny);
     if (u.pathname === '/api/v1/products') {
       if (!detaily) return odpovez(500, { status: 500 });
       return odpovez(200, detaily);
@@ -494,6 +497,24 @@ const VYSLEDEK_A = { content: [{ type: 'text', text: JSON.stringify({ products: 
     const f2 = falesnyWeb({ produkty: [{ productId: 1, productName: 'A' }] });
     const r2 = await build(f2, { prihlasen: false, env: { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO } }).volej('GET /api/rohlik/hledat', { query: { q: 'x' } });
     check('  chyba detailu nevadí', r2.kod + ' ' + r2.out.vyrobky.length, '200 1');
+  }
+  {
+    // Hledání vrátí jen čísla výrobků → názvy a ceny se dočtou zvlášť, v pořadí Rohlíku
+    const env = { ROHLIK_EMAIL: EMAIL, ROHLIK_HESLO: HESLO };
+    const jenId = { status: 200, data: { productIds: [22, 11], categories: [{ id: 9, name: 'Zelenina' }] } };
+    const hledej = async f => { const h = build(f, { prihlasen: false, env }); return h.volej('GET /api/rohlik/hledat', { query: { q: 'hrášek' } }); };
+    const a = await hledej(falesnyWeb({ hledani: jenId, karty: [
+      { productId: 11, name: 'Hrášek B', prices: { originalPrice: 30 }, image: { path: '/b.jpg' } }, { productId: 22, name: 'Hrášek A', prices: { originalPrice: 40, salePrice: 35 }, image: { path: '/a.jpg' } }] }));
+    check('jen čísla výrobků: doplní názvy a ceny, kategorie ne', JSON.stringify(a.out.vyrobky.map(v => [v.nazev, v.cena, v.obrazek])),
+      JSON.stringify([['Hrášek A', 35, 'https://cdn.rohlik.cz/a.jpg'], ['Hrášek B', 30, 'https://cdn.rohlik.cz/b.jpg']]));
+    const b = await hledej(falesnyWeb({ hledani: jenId, detaily: [{ id: 22, name: 'Hrášek A', images: ['/a.jpg'] }], ceny: [{ productId: 22, price: { amount: 41 } }] }));
+    check('  bez karet: detail a ceny zvlášť', JSON.stringify(b.out.vyrobky.map(v => [v.nazev, v.cena])), '[["Hrášek A",41]]');
+    const c = await hledej(falesnyWeb({ hledani: jenId }));
+    check('  názvy se nenačtou: chyba, ne „nic se nenašlo"', c.kod + ' ' + c.out.error, '502 Rohlík našel výrobky, ale nevrátil jejich názvy.');
+    const d = await hledej(falesnyWeb({ hledani: { status: 500, messages: [{ content: 'Interní chyba' }] } }));
+    check('chyba uvnitř odpovědi 200 se ukáže', d.kod + ' ' + d.out.error, '502 Rohlík (hledání): HTTP 200 — Interní chyba');
+    const e = await hledej(falesnyWeb({ hledani: { status: 200, data: { productList: [] } } }));
+    check('opravdu nic: prázdný seznam', e.kod + ' ' + e.out.vyrobky.length, '200 0');
   }
   {
     // Vypršelé přihlášení: jednou se přihlásí znovu a zkusí to zase
